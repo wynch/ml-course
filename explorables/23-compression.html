@@ -152,7 +152,7 @@
     </div>
     <div class="two">
       <div>
-        <p class="panel-title">Which weights go, in the same 32 × 512 block (dark = zeroed)</p>
+        <p class="panel-title">Which weights go, in the same 32 × 512 block (each mark = a zeroed weight)</p>
         <canvas id="maskc" width="512" height="32" style="width:100%;height:auto;aspect-ratio:512/64"></canvas>
         <div class="notice" id="pchips" style="margin-top:10px"></div>
       </div>
@@ -314,7 +314,7 @@ function drawGroup(){
     el("circle",{cx:x,cy:Y(w[i]),r:2.3,fill:css("--orig")},svg); }
   el("text",{x:(x0+x1)/2,y:244,"text-anchor":"middle","font-size":11},svg).textContent=
     (grp>64?"first 64 weights of a "+grp+"-weight group":"one group of "+grp+" weights")+", row "+row+"; "+
-    (res.levels.length<=40?res.levels.length+" levels drawn":"256 levels, too many to draw");
+    (res.levels.length<=40?res.levels.length+" levels drawn":res.levels.length+" levels, too many to draw");
 }
 function bitsPerWeight(){ return rule===0? bits+32/grp : bits+16/grp; }
 function updateQuant(){

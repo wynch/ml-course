@@ -10,7 +10,7 @@ At 2 bits, which layout errs less? Does the rotation help per token? Per
 channel? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_kv_layout.py
-    uv run pytest tests/test_solutions.py -k layout -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k layout -v
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ def hadamard(n: int, seed: int = 0) -> torch.Tensor:
     """Sylvester's Hadamard matrix / sqrt(n), rows times random signs: orthogonal."""
     H = torch.ones(1, 1)
     # TODO(you): grow H to n x n by the block rule [[H, H], [H, -H]].
+    raise NotImplementedError("exercise_c_kv_layout.py: hadamard is not written yet")  # delete this line once it is
     signs = torch.randint(0, 2, (n,), generator=torch.Generator().manual_seed(seed)) * 2 - 1
     return signs[:, None].float() * H / n**0.5
 
@@ -45,7 +46,7 @@ def fq(K: torch.Tensor, bits: int, layout: str, R: torch.Tensor | None = None) -
     """Round K (tokens, dim) in groups of 64: along each token's channels, or along each channel's tokens."""
     # TODO(you): rotate if R is given; round with quantize_affine(X, bits, 64)[0], which works
     # along rows (transpose for "channel"); rotate back with R.T.
-    ...
+    raise NotImplementedError("exercise_c_kv_layout.py: fq is not written yet")
 
 
 def rel_error(K: torch.Tensor, K_hat: torch.Tensor) -> float:

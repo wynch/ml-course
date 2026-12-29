@@ -13,7 +13,7 @@ one level up: [`../README.md`](../README.md).
 - `src/ppo.py`: section 4, PPO on CartPole, 3 seeds; `--lr` and `--no-clip` for the clip comparison
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: CartPole against hand-worked values and the Euler–Lagrange equations; the solutions against the scripts; the results against the budget, known answers and the explorable
+- `tests/`: CartPole against hand-worked values and the Euler–Lagrange equations; the solutions against the scripts; the results against the budget, known answers and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

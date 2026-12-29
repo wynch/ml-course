@@ -13,7 +13,7 @@ Predict before you run: what is the L0 of a TopK SAE with k = 4, before any
 training? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_topk.py
-    uv run pytest tests/test_solutions.py -k topk -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k topk -v
 """
 
 from __future__ import annotations
@@ -36,19 +36,19 @@ def topk_encode(x, W_enc, b_enc, b_pre, k: int) -> torch.Tensor:
     pre = F.relu((x - b_pre) @ W_enc.T + b_enc)
     # TODO(you): keep the k largest entries of each row of `pre` (torch.topk),
     # put them back in place in a tensor of zeros (Tensor.scatter), return it.
-    ...
+    raise NotImplementedError("exercise_b_topk.py: topk_encode is not written yet")
 
 
 def fve(x: torch.Tensor, x_hat: torch.Tensor) -> float:
     """Fraction of variance explained: 1 - sum ||x - x_hat||^2 / sum ||x - mean(x)||^2."""
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_b_topk.py: fve is not written yet")
 
 
 def project_grad(grad: torch.Tensor, W_dec: torch.Tensor) -> torch.Tensor:
     """Remove from each column's gradient its part along that (unit) column. W_dec, grad: (d, n)."""
     # TODO(you): per column j, subtract (grad_j . W_dec_j) * W_dec_j.
-    ...
+    raise NotImplementedError("exercise_b_topk.py: project_grad is not written yet")
 
 
 def main() -> None:

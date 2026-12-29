@@ -1,10 +1,17 @@
 """The reference solutions against the module's code, and the module's two forms against each other.
 
 Everything here runs on the CPU with small random inputs, in a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -12,7 +19,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
@@ -20,6 +30,12 @@ import torch  # noqa: E402
 import memory  # noqa: E402
 import models  # noqa: E402
 from m18_selective import selective_matrix_form  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_delta_step, or exercise_a_delta_step when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 def _inputs(T=128, B=2, H=3, dk=16, dv=24, seed=0):
@@ -34,7 +50,7 @@ def _inputs(T=128, B=2, H=3, dk=16, dv=24, seed=0):
 
 # ------------------------------------------------------------- (a) delta step
 def test_delta_step_solution():
-    import solution_a_delta_step as sol
+    sol = load("a_delta_step")
 
     torch.manual_seed(0)
     S = torch.randn(8, 6, dtype=torch.float64)
@@ -59,7 +75,7 @@ def test_delta_overwrites_linear_blends():
 
 # ------------------------------------------------------------- (b) one chunk
 def test_chunk_solution():
-    import solution_b_chunk as sol
+    sol = load("b_chunk")
 
     q, k, v, beta, _ = _inputs(T=32)
     loop, _ = memory.recurrent(q, k, v, beta, torch.zeros_like(beta), delta=True)
@@ -74,7 +90,7 @@ def test_chunk_solution():
 
 # ------------------------------------------------------- (c) cache bytes
 def test_cache_solution():
-    import solution_c_cache as sol
+    sol = load("c_cache")
 
     lib = common.read_results("library")
     for key, p in lib["models"].items():

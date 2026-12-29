@@ -17,7 +17,7 @@ DeltaNet layers of 16 heads of 128 x 128. Past how many tokens is Qwen3's cache
 the larger? How large is each at 16,384 tokens?
 
     uv run python ../exercises/exercise_c_cache.py
-    uv run pytest tests/test_solutions.py -k cache -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k cache -v
 """
 
 from __future__ import annotations

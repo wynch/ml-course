@@ -9,7 +9,7 @@ Predict before you run: which of the four pairs below give exactly 1? Which
 lands near 0? Fill in the ``# TODO(you):`` line, then:
 
     uv run python ../exercises/exercise_c_cka.py
-    uv run pytest tests/test_solutions.py -k cka -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k cka -v
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def linear_cka(x: np.ndarray, y: np.ndarray) -> float:
     """Linear CKA between x (n, p) and y (n, q), rows the same n inputs."""
     # TODO(you): centre the columns of x and y, then the formula above (np.linalg.norm
     # of a matrix is its Frobenius norm).
-    ...
+    raise NotImplementedError("exercise_c_cka.py: linear_cka is not written yet")
 
 
 def main() -> None:

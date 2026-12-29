@@ -13,7 +13,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/cka.py`: section 4, linear CKA between two seeds of module 02's MLP, trained and at init
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the estimator check on sets of known dimension; the solutions against the scripts; the results against the budget and the explorable
+- `tests/`: the estimator check on sets of known dimension; the solutions against the scripts; the results against the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

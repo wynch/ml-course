@@ -1,6 +1,6 @@
 # course map
 
-A standalone one-page dashboard of the whole course — 39 module cards with their real measured
+A standalone one-page dashboard of the whole course — 40 module cards with their real measured
 numbers, a figure on each but 05½, links to every explorable and quiz, and a localStorage progress bar.
 
 Build it with `uv run build_map.py` from this directory (or `uv run tools/coursemap/build_map.py`

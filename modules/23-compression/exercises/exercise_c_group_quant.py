@@ -9,7 +9,7 @@ bits per weight? Will 3-bit with groups of 16 beat 4-bit with groups of 128,
 at a higher or a lower cost? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_group_quant.py
-    uv run pytest tests/test_solutions.py -k quant -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k quant -v
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def quantize_minmax(W: torch.Tensor, bits: int, group: int) -> tuple[torch.Tenso
     # TODO(you): lo and hi per group (amin, amax over the last dim, keepdim);
     # s from them (clamp_min(1e-12) avoids a division by zero); q; rebuild w'.
     # Return (w' reshaped to (out, d_in), bits per weight).
-    ...
+    raise NotImplementedError("exercise_c_group_quant.py: quantize_minmax is not written yet")
 
 
 def rel_error(W: torch.Tensor, W_hat: torch.Tensor) -> float:

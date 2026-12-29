@@ -13,7 +13,7 @@ a large spread along it. Which meter sees the collapse, and does the variance
 hinge? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_meters.py
-    uv run pytest tests/test_solutions.py -k meters -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k meters -v
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import torch.nn.functional as F
 def std_normalised(z: torch.Tensor) -> float:
     """Std over the batch of the L2-normalised latents, averaged over dims, times sqrt(d)."""
     # TODO(you): two lines (F.normalize, then .std(0)).
-    ...
+    raise NotImplementedError("exercise_b_meters.py: std_normalised is not written yet")
 
 
 def effective_rank(z: torch.Tensor) -> float:
@@ -40,13 +40,13 @@ def effective_rank(z: torch.Tensor) -> float:
     zc = z - z.mean(0)
     ev = torch.linalg.eigvalsh(zc.T @ zc / (len(z) - 1)).clamp_min(0)
     # TODO(you): normalise ev to sum to 1, drop the zeros, return exp(-sum q log q).
-    ...
+    raise NotImplementedError("exercise_b_meters.py: effective_rank is not written yet")
 
 
 def variance_hinge(z: torch.Tensor, gamma: float = 1.0) -> torch.Tensor:
     """VICReg's variance term: mean over dims of max(0, gamma - std), std over the batch."""
     # TODO(you): one line; use sqrt(var + 1e-4) for the std, as VICReg does.
-    ...
+    raise NotImplementedError("exercise_b_meters.py: variance_hinge is not written yet")
 
 
 def main() -> None:

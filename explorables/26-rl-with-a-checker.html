@@ -268,17 +268,17 @@ $("#g-long").addEventListener("click",()=>{len[0]=len[0]>4?4:28; renderGroup();}
 let metric="reward";
 function drawCurve(){
   const svg=$("#curve"); svg.innerHTML="";
-  const W=640,H=260,l=48,r=12,t=12,b=34;
+  const W=640,H=260,l=48,r=18,t=12,b=34;
   const ys=ARMS.map(a=>DATA.arms[a][metric]);
   const steps=DATA.arms.grpo.steps;
   const ymax=metric==="kl"?Math.max(...ys.flat())*1.08:1, ymin=0;
-  const X=s=>l+(W-l-r)*s/steps[steps.length-1], Y=v=>t+(H-t-b)*(1-(v-ymin)/(ymax-ymin));
+  const X=s=>l+(W-l-r)*s/300, Y=v=>t+(H-t-b)*(1-(v-ymin)/(ymax-ymin));
   for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i/4;
     el("line",{x1:l,x2:W-r,y1:Y(v),y2:Y(v),stroke:"var(--line)"},svg);
     const tx=el("text",{x:l-6,y:Y(v)+4,"text-anchor":"end","font-size":11},svg);
     tx.textContent=metric==="kl"?v.toFixed(1):Math.round(100*v)+"%";}
-  [0,100,200,300].forEach(s=>{const tx=el("text",{x:X(s),y:H-12,"text-anchor":"middle","font-size":11},svg);tx.textContent=s;});
-  const lab=el("text",{x:W/2,y:H-0,"text-anchor":"middle","font-size":11},svg); lab.textContent="RL step";
+  [0,100,200,300].forEach(s=>{const tx=el("text",{x:X(s),y:H-20,"text-anchor":"middle","font-size":11},svg);tx.textContent=s;});
+  const lab=el("text",{x:W/2,y:H-5,"text-anchor":"middle","font-size":11},svg); lab.textContent="RL step";
   ARMS.forEach((a,i)=>{
     const d=ys[i].map((v,j)=>(j?"L":"M")+X(steps[j]).toFixed(1)+","+Y(v).toFixed(1)).join("");
     el("path",{d:d,fill:"none",stroke:COL[a],"stroke-width":2,"stroke-dasharray":a.startsWith("random")?"5 4":""},svg);
@@ -301,8 +301,8 @@ function drawPass(){
   const X=i=>l+(W-l-r)*i/7, Y=v=>t+(H-t-b)*(1-v);
   for(let i=0;i<=5;i++){const v=i/5; el("line",{x1:l,x2:W-r,y1:Y(v),y2:Y(v),stroke:"var(--line)"},svg);
     const tx=el("text",{x:l-6,y:Y(v)+4,"text-anchor":"end","font-size":11},svg); tx.textContent=Math.round(100*v)+"%";}
-  KS.forEach((k,i)=>{const tx=el("text",{x:X(i),y:H-14,"text-anchor":"middle","font-size":11},svg); tx.textContent=k;});
-  const lab=el("text",{x:(W+l)/2,y:H-1,"text-anchor":"middle","font-size":11},svg); lab.textContent="k, tries per sum";
+  KS.forEach((k,i)=>{const tx=el("text",{x:X(i),y:H-20,"text-anchor":"middle","font-size":11},svg); tx.textContent=k;});
+  const lab=el("text",{x:(W+l)/2,y:H-5,"text-anchor":"middle","font-size":11},svg); lab.textContent="k, tries per sum";
   el("line",{x1:X(ki),x2:X(ki),y1:t,y2:H-b,stroke:"var(--muted)","stroke-dasharray":"3 3"},svg);
   const series=[["base",DATA.base.right],[arm,DATA.arms[arm].right_s0]];
   series.forEach(([name,right])=>{

@@ -7,7 +7,10 @@ that here from scratch with numpy. Get the shapes right and the rest of a ViT is
 
 Run a self-check with:
     uv run python ../exercises/exercise_a_patchify.py
-(or point pytest at tests/test_solutions.py once you're done).
+
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k patchify -v
 """
 from __future__ import annotations
 
@@ -38,7 +41,7 @@ def patchify(image: np.ndarray, patch: int = 16) -> np.ndarray:
     * finally reshape to (n_h * n_w, patch * patch * C)
     """
     # TODO(you): implement the four steps in the hints above.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_a_patchify.py: patchify is not written yet")
 
 
 if __name__ == "__main__":

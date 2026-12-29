@@ -2661,6 +2661,70 @@
     }
    ]
   },
+  "36": {
+   "name": "The proof house",
+   "why": "Through the greenhouse's back door, the strictest checker: the proof house tests each proof it is handed, step by step, and never looks for one. The walk leaves the way it came.",
+   "keep": [
+    {
+     "from": "36-1",
+     "idea": "A kernel checks a proof and does not look for one: the check walks the proof once, while a search must try terms whose number multiplies at every step.",
+     "image": "A bench with a narrow gate: a chain of eight links is drawn through it in a blink. The cloud beside it is every chain a blind search forged first.",
+     "formation": "P.kernel()",
+     "moves": [],
+     "moves_ok": true,
+     "card": {
+      "title": "Check, do not search",
+      "text": "A formal proof is a tree of small steps, each one rule from a short list. The kernel walks it once and says what it proves, or stops at the first bad step. A blind search builds every proof term of 1 step, then 2, then 3, and checks each. The check grows with the size of the proof; the search with the number of terms of that size, which multiplies at every step. So the finder need not be trusted: a wrong guess costs one cheap check.",
+      "measured": "(A → B) → (B → C) → A → C, a proof of 8 steps: found after 1,427,524 terms and 6.1 s; one check of it takes 2.58 µs."
+     },
+     "checked": "README §1 (formal proof as a tree, kernel.py's check walks the term once and raises at the first bad step, search.py, table row 8 steps / 1,427,524 terms / 6.1 s / 2.58 µs, 'multiplies at every step', 'need not be trusted'); REGISTER, Map card chips. P.kernel(): the fan's points per size are a picture of the growth, only the total is quoted."
+    },
+    {
+     "from": "36-2",
+     "idea": "In Lean you build a proof tactic by tactic, reading the goal state after each; the tactics build a term, and the kernel checks the term, not the script.",
+     "image": "A smith forges a chain one link at a time; after each blow a slate beside him shows what is still to make, until it reads 'no goals'.",
+     "formation": "P.tactics()",
+     "moves": [],
+     "moves_ok": true,
+     "card": {
+      "title": "Tactic by tactic",
+      "text": "A tactic is a command that builds a piece of the proof term. Lean shows what you have above the ⊢ and what is left to prove after it. For 0 + n = n, induction gives two cases: rfl closes 0 + 0 = 0; for k + 1 you hold ih, the claim for k, and two rewrites close it. A tactic may be as buggy as it likes: the kernel checks the term it built. You still trust the kernel, the axioms, and that the statement says what you meant.",
+      "formula": "ih : 0 + k = k   ⊢ 0 + (k + 1) = k + 1"
+     },
+     "checked": "README §2 (a tactic builds a piece of the term, 'The kernel checks that term, not the tactic script', goal-state table for 0 + n = n from results/goal_states.json, ih), §1 What you still trust (kernel, axioms, statement). P.tactics(): the six rows are the table's, in order."
+    },
+    {
+     "from": "36-3",
+     "idea": "Set a small model against the checker on 72 public statements, with a floor that uses no model: eleven one-line proofs proved 62, the model's best arm 5.",
+     "image": "Four heaps of chains that passed the gate: a tall one from eleven stock blows and no smith, three small ones from the guest smith: one try, six, and six told why.",
+     "formation": "vbars({max:72,cols:6,head:'proved, of 72',bars:[{x:-.72,v:62,c:GD,top:'62',lab:'no model'},{x:-.28,v:2.5,c:BL,top:'2.5',lab:'1 try'},{x:.12,v:3.5,c:BL,top:'3.5',lab:'6 tries'},{x:.66,v:5,c:BL,top:'5',lab:'6 + error'}]})",
+     "moves": [],
+     "moves_ok": true,
+     "card": {
+      "title": "The floor to beat",
+      "text": "The 72 statements come from two public lists: 43 exercises from Theorem Proving in Lean 4 and 29 lemmas of the Natural Number Game. A 4B model writes a tactic block; Lean checks it in a sandbox. The floor has no model: eleven one-line proofs such as simp and grind, tried in order. Every statement the model proved, the floor proves too. Lean's error added 1.5, which two seeds cannot tell from luck; both lists are on the web, so a pass may be recall.",
+      "measured": "Statements proved of 72, means of two seeds: one sample 2.5, six samples 3.5, six tries with Lean's error 5. Eleven one-line proofs with no model: 62."
+     },
+     "checked": "README §3 (sets P 43 and N 29, 'a pass here may be recall', checker layers, the four arms, table 62 / 2.5 / 3.5 / 5, 'Every statement the model proved, the floor proves too', +1.5 with band −1 to +5); REGISTER, Map card chips. Bar values are the table's 'All, of 72' column."
+    },
+    {
+     "from": "36-4",
+     "lesson": "36-a-swarm-on-a-blueprint",
+     "idea": "On a blueprint of 29 lemmas, swarms of 1 to 8 agents all ended with 1 or 2 proved; the model as judge refused every right proof it was shown and let in a wrong one.",
+     "image": "A wall chart of 29 hooks: one smith or eight, the same one chain gets hung. At the gate a guest judge turns it away and passes a broken one.",
+     "formation": "P.blueprint() then P.judge()",
+     "moves": [],
+     "moves_ok": true,
+     "card": {
+      "title": "More agents, the same end",
+      "text": "A blueprint lists lemmas and which proof leans on which; a lemma is ready when all it leans on is proved. Swarms of 1, 2, 4 and 8 copies of the model each spent 116 tries: every run proved 0 ^ 0 = 1, one a second lemma, and no lemma behind the eight ready at the start ever became ready. More agents meant fewer rounds, not faster proving. As judge in Lean's place, the model refused every right proof it was shown and let in a wrong one. One small model, two seeds: no verdict on swarms or model judges.",
+      "measured": "1 or 2 of 29 lemmas proved at every swarm size; 6 of the 8 lemmas ready at the start never proved, in 807 tries. The judge: NO to all 28 right proofs, YES to 2 wrong ones."
+     },
+     "checked": "PART-2 §4 (blueprint, ready front of 8, 116 agent-steps, table 1, 1 / 1, 1 / 1, 1 / 1, 2, 'not a measured speed-up of proving', 807 attempts, 'No lemma behind the front ever became ready', judge-4: YES to 2 of 232, one in each seed, NO to all 28, every one rw [pow_zero]), What this shows ('the claim board's arithmetic, not faster proving'; does not show 'that swarms cannot help' or 'that model judges are useless'); REGISTER, Map card chips. The half time is left off the card, as the review took it off the map. P.blueprint(): the graph is data/set_n.json's deps."
+    }
+   ],
+   "demote": []
+  },
   "25": {
    "name": "The sand table",
    "why": "Instead of trying moves in the world, try them in a model of it: the sand table plans before acting.",

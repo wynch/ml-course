@@ -1,7 +1,8 @@
 # Module 32: Is the explanation real?
 
 Modules 11 and 12 read neurons and trained a sparse autoencoder, and found
-units that looked clean. Looking clean is not proof. This module asks one
+units that looked clean; module 13 read vision models against a
+random-weight control. Looking clean is not proof. This module asks one
 question:
 
 > **Which interpretability findings survive a random-weight model, a second
@@ -19,8 +20,9 @@ beside it:
 6. **The library way**: SAELens on GPT-2 small and on two random-weight GPT-2s.
 
 Before any run we wrote down what each experiment should show
-([`results/expectations.json`](results/expectations.json)); the last section
-scores them. Eight of sixteen were met. Every number in this README comes from
+([`results/expectations.json`](results/expectations.json)); the
+[lab notes](#lab-notes) score them, and the last section says what survives.
+Eight of sixteen were met. Every number in this README comes from
 a JSON file in [`results/`](results/), written by the script that measured it.
 
 This is the fourth module of track 4, **Looking inside**, after
@@ -49,58 +51,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/32-is-the-explanation-real/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| `roneneldan/TinyStories`, revision `f54c09fd`, file `TinyStories-valid.txt` | 19.4 MB | Hugging Face cache, on the first run of any script |
-| GPT-2 small (`gpt2`), tokenizer and weights | 548 MB | Hugging Face cache; module 12 already fetched it |
-| GPT-2 SAE, layer 8 (`jbloom/GPT2-Small-SAEs-Reformatted`) | 151 MB | Hugging Face cache; module 12 already fetched it |
-| The trained sparse model | 3.5 MB | committed: `artifacts/sparse.pt` (float16) |
-| The dense baseline | 1.9 MB | committed: `artifacts/dense.pt` (float16) |
-| Our vocabulary (our id to GPT-2 id) | 26 KB | committed: `artifacts/vocab.json` |
-
-TinyStories (Eldan and Li, 2023) holds short stories written by GPT-3.5 and
-GPT-4 in the words a small child knows. We use one file of it, 21,990 stories:
-the first 90% train, the last 10% are held out. GPT-2's tokenizer splits them
-into 4,162,954 training and 504,198 held-out tokens. We keep the 4,095 most
-frequent tokens of the training stories, plus one id for any other token,
-which covers all but 1.3% of held-out tokens. The story separator stays a
-token; on the page it shows as ¶.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.3`: the Apple GPU may take at most
-0.3 of the working set Metal recommends, 3.55 GB on this 16 GB Mac, so a run
-that grows past the module's 4 GB budget stops with an error instead of
-pushing the Mac into swap. That happened twice while we built this module,
-and both times the fix was to hold less at once. Every long job stops and
-saves once 4.5 minutes have passed, after finishing the step or dictionary in
-hand (so one chunk ran 4.8), and picks up where it stopped on the next call. Each
-chunk's time and peak memory is logged in `results/*_log.jsonl`:
-
-| Script | Chunks | Minutes in all | Longest chunk | Peak RSS | Peak MPS driver |
-|---|---|---|---|---|---|
-| `src/train.py sparse` | 5 | 20.6 | 4.5 | 0.52 GB | 1.23 GB |
-| `src/train.py dense` | 3 | 9.5 | 4.5 | 0.51 GB | 1.21 GB |
-| `src/dicts.py` (12 dictionaries) | 3 | 13.9 | 4.8 | 0.50 GB | 3.06 GB |
-| `src/dicts.py --long` (2 dictionaries) | 2 | 4.9 | 2.5 | 0.52 GB | 3.06 GB |
-| `src/analyse_dicts.py` | 1 | 1.1 | 1.1 | 1.84 GB | 2.05 GB |
-| `src/attribution.py` | 1 | 0.3 | 0.3 | 1.57 GB | 0 (CPU) |
-| `src/library.py train` (3 SAEs) | 3 | 11.0 | 4.6 | 1.87 GB | 3.02 GB |
-| `src/library.py eval` | 1 | 1.6 | 1.6 | 2.75 GB | 0 |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, while other jobs shared the
-GPU, so the times are on the slow side. The first dictionary chunk saved its
-four dictionaries and then stopped at the MPS cap while recording the random
-model; its row in `results/dicts_log.jsonl` says so and has no memory figure.
-`results/library_log.jsonl` keeps two discarded runs, each with a note: a
-smoke test, and a random GPT-2 built with its weights left unset (section 6).
+You need TinyStories, fetched on first run, and GPT-2 small with its SAE from
+module 12. Module 11's laptop guard runs here too, set tighter to keep the
+module under 4 GB; every long job stops and saves after 4.5 minutes, then
+picks up where it stopped. You can read the lesson without running anything.
+Fetches, chunks, timings and memory are in [Run it](#run-it); how the guard is
+built and the runs that crashed or were discarded, in the [lab notes](#lab-notes).
 
 ## 1 · A model whose neurons are the truth
 
@@ -219,7 +175,7 @@ Pythia models whose weights were random, and found that automatic
 interpretability scores could not tell them from SAEs on the trained models.
 Their reading: random models still have easy single-token features. We run
 the control on our testbed: the same architecture with every weight at its
-initial random value (`model.random_copy`, torch seed 1), and the same twelve
+initial random value (`model.random_copy`, torch seed 1), and the same six
 dictionaries (two kinds, three seeds).
 
 The random copy has true neurons too, since its gate is the same. So we can
@@ -247,7 +203,7 @@ Three readings:
   is sparse in some basis.
 - **Here the detection score does tell them apart**, for neurons and SAE
   latents: 0.80 against 0.60. We expected Heap et al.'s result, within 0.05,
-  and the gap is 0.19. Our setup differs from theirs in three ways that could
+  and the gap is 0.19 (0.7963 against 0.6045 before rounding). Our setup differs from theirs in three ways that could
   matter: our explainer is a token rule, not a language model; our random
   copy keeps the small initial weights rather than redrawing each matrix at
   its trained scale; and our model has two layers, not up to 32. Section 6
@@ -276,7 +232,8 @@ partner sits at cosine 0.7 or more.
 | SAE, random copy | 82.3% | 91.6% of 1,571 | 10.5% of 38 | 25.2% of 214 |
 | Transcoder, random copy | 54.6% | 83.8% of 643 | 17.7% of 215 | 42.0% of 846 |
 
-Shares are of the first seed's alive latents. The other columns compare
+Shares are of the first seed's alive latents: those that fire on at least 1 in
+100,000 held-out tokens. One that fires, but more rarely, is neither alive nor dead. The other columns compare
 seeds 0 and 1.
 
 **Seed agreement tracks the truth.** On the trained model, a latent that
@@ -383,7 +340,7 @@ our TinyStories training stories tokenised by GPT-2:
   weights drawn by its GPT-2 init (normal, std 0.02);
 - **random (matched)**: added after the first results, not planned before:
   every parameter (weight matrices, biases, LayerNorm gains, embeddings)
-  redrawn from a Gaussian with that parameter's trained mean and spread. This is Heap et al.'s main scheme.
+  redrawn from a Gaussian with that parameter's trained mean and standard deviation. This is Heap et al.'s main scheme.
 
 A bug worth knowing: a TransformerLens model built from a loaded GPT-2's
 config inherits `init_weights=False`, so its weights are left as whatever
@@ -414,28 +371,13 @@ and 79 latents; and our SAE on the trained model reads as a token detector
 children's stories gives a different dictionary than 300M tokens of web text.
 This lane shows the library call; it does not settle the question.
 
-## What held, what did not
+## What survives
 
-| | Expected before the runs | Result |
-|---|---|---|
-| T1 | Sparse model within 0.10 nats of dense; ≥ 90% of neurons alive | **met**: 0.048 nats; 1,995 and 2,013 of 2,048 |
-| T2 | Sparse neurons beat dense on detection by ≥ 0.05 | **met**: 0.76 against 0.56 |
-| G1 | Transcoder MMCS ≥ SAE + 0.10 | **missed, reversed**: 0.625 against 0.802 |
-| G2 | Seed spread smaller than the method gap | **met**: spreads 0.004, gap 0.18 |
-| G3 | Transcoder recovers ≥ half the neurons, the SAE fewer | **missed**: 34.9%, SAE 63.0% |
-| R1 | Random copy's SAE detection within 0.05 of trained | **missed**: 0.60 against 0.80 |
-| R2 | Dictionaries recover the random copy's neurons as well (MMCS within 0.10) | **met**: 0.840 and 0.627 against 0.802 and 0.625 |
-| R3 | Token R² higher for the random copy by ≥ 0.10 | **missed**: 0.00 against 0.05 |
-| S1 | SAE seeds share < 80%; transcoder seeds share more | **half**: SAE 79.3%; transcoder 70.4%, less |
-| S2 | ≥ 90% of on-truth latents shared, < 50% of off-truth | **met for the SAE** (94.5%, 0%); transcoder 87.7%, 0% |
-| A1 | Attribution against real ablation, r ≥ 0.8 | **met**: 0.88 |
-| A2 | Top 10 beat random 10 on every prompt, median ≥ 5× | **met**: 20 of 20, 73× |
-| A3 | Top 20 keep ≥ 0.8 of P(target) | **met**: 0.96 |
-| A4 | Random copy also r ≥ 0.8 | **missed**: 0.42 |
-| L1 | Random GPT-2's SAE detection within 0.05 of trained | **missed**: 0.52 against 0.70 |
-| L2 | Token R² higher for random GPT-2 by ≥ 0.10 | **missed**: −0.02 against 0.62 |
-
-Counting S1 as a miss and S2 as met, eight of sixteen held.
+Before the runs we wrote down sixteen expectations. Counting the half-met one
+as a miss, eight held. The misses were the transcoder's advantage (twice), the
+random copy's look-alike scores (twice), the transcoder seeds' agreement,
+attribution on the random copy, and both random GPT-2 checks. The full
+scorecard is in the [lab notes](#lab-notes).
 
 So, to the question. **Survives**: seed agreement as a sign that a latent is
 real (on this testbed it tracked the truth almost perfectly); attribution
@@ -446,7 +388,53 @@ at our scale and budget. **Open here**: whether auto-interp scores separate
 trained from random. Ours did, on both models, against the published result,
 but with a token rule for a judge, short SAE runs and small models.
 
+That also answers the track's question. When a tool says a unit of the model
+means something, you know it is true not from how clean the unit looks, but
+from a random-weight copy, a second seed, an ablation and, where you can
+build one, a known truth.
+
 ## Run it
+
+```bash
+cd modules/32-is-the-explanation-real/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| `roneneldan/TinyStories`, revision `f54c09fd`, file `TinyStories-valid.txt` | 19.4 MB | Hugging Face cache, on the first run of any script |
+| GPT-2 small (`gpt2`), tokenizer and weights | 548 MB | Hugging Face cache; module 12 already fetched it |
+| GPT-2 SAE, layer 8 (`jbloom/GPT2-Small-SAEs-Reformatted`) | 151 MB | Hugging Face cache; module 12 already fetched it |
+| The trained sparse model | 3.5 MB | committed: `artifacts/sparse.pt` (float16) |
+| The dense baseline | 1.9 MB | committed: `artifacts/dense.pt` (float16) |
+| Our vocabulary (our id to GPT-2 id) | 26 KB | committed: `artifacts/vocab.json` |
+
+TinyStories (Eldan and Li, 2023) holds short stories written by GPT-3.5 and
+GPT-4 in the words a small child knows. We use one file of it, 21,990 stories:
+the first 90% train, the last 10% are held out. GPT-2's tokenizer splits them
+into 4,162,954 training and 504,198 held-out tokens. We keep the 4,095 most
+frequent tokens of the training stories, plus one id for any other token,
+which covers all but 1.3% of held-out tokens. The story separator stays a
+token; on the page it shows as ¶.
+
+Each chunk's time and peak memory, from `results/*_log.jsonl`:
+
+| Script | Chunks | Minutes in all | Longest chunk | Peak RSS | Peak MPS driver |
+|---|---|---|---|---|---|
+| `src/train.py sparse` | 5 | 20.6 | 4.5 | 0.52 GB | 1.23 GB |
+| `src/train.py dense` | 3 | 9.5 | 4.5 | 0.51 GB | 1.21 GB |
+| `src/dicts.py` (12 dictionaries) | 3 | 13.9 | 4.8 | 0.50 GB | 3.06 GB |
+| `src/dicts.py --long` (2 dictionaries) | 2 | 4.9 | 2.5 | 0.52 GB | 3.06 GB |
+| `src/analyse_dicts.py` | 1 | 1.1 | 1.1 | 1.84 GB | 2.05 GB |
+| `src/attribution.py` | 1 | 0.3 | 0.3 | 1.57 GB | 0 (CPU) |
+| `src/library.py train` (3 SAEs) | 3 | 11.0 | 4.6 | 1.87 GB | 3.02 GB |
+| `src/library.py eval` | 1 | 1.6 | 1.6 | 2.75 GB | 0 |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, while other jobs shared the
+GPU, so the times are on the slow side.
 
 Everything from the committed results, no model needed:
 
@@ -510,6 +498,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All run on the CPU in seconds, from the committed model.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_truth.py`**: write the best-cosine score and the
   one-to-one seed matching. Then shuffle W_out and flip the sign of half its
   columns: the MMCS of W_out against itself falls to 0.66, and only 48% match
@@ -530,7 +522,7 @@ you run. All run on the CPU in seconds, from the committed model.
 uv run pytest
 ```
 
-Twenty-two tests, about 10 seconds, no training. They check the solutions
+Twenty-two tests, about 10 seconds, no training. They check our solutions
 against `src/`, the chunk logs against the 5-minute and 4 GB budget, the
 results against each other, and the explorable against the results.
 
@@ -557,6 +549,23 @@ results against each other, and the explorable against the results.
 - explain why activation × gradient is exact in the frozen model (while no kept neuron's input crosses zero) and only close in the real one;
 - say why a faithfulness ratio near 1 can mean nothing.
 
+## Next
+
+**Track 4 in one look.** *When a tool says a unit of the model means
+something, how would you know it is true?* Module 11 read neurons with hooks,
+probes and patching, and found that three neurons prove nothing and a probe
+needs a random-weight control. Module 12 found that "neurons beat random
+directions" needs an untrained copy or a GELU null before it means "learned".
+Module 13's two planned measurements both missed, and its random-weight
+control showed that a network that learned nothing already tells photos from
+flat drawings. This module graded the
+tools against a known truth: eight of sixteen expectations held, and a random
+model gives units as clean as a trained one.
+
+[Module 14](../14-how-training-finds-a-solution/README.md) opens track 5. You
+have read what training leaves in a model; track 5 asks how training got
+there.
+
 ## Links
 
 - Korznikov, Dontsov and Tutubalina, [Sparse Transformer: a Controlled Testbed for Mechanistic Interpretability](https://arxiv.org/abs/2610.19907) (2026)
@@ -569,3 +578,49 @@ results against each other, and the explorable against the results.
 - Leask et al., [Sparse Autoencoders Do Not Find Canonical Units of Analysis](https://arxiv.org/abs/2502.04878) (2025)
 - Eldan and Li, [TinyStories](https://arxiv.org/abs/2305.07759) (2023) · [roneneldan/TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories)
 - [SAELens](https://github.com/jbloomAus/SAELens) · [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.3`: the Apple GPU may take at most
+0.3 of the working set Metal recommends, 3.55 GB on this 16 GB Mac, so a run
+that grows past the module's 4 GB budget stops with an error instead of
+pushing the Mac into swap. That happened twice while we built this module,
+and both times the fix was to hold less at once. Every long job stops and
+saves once 4.5 minutes have passed, after finishing the step or dictionary in
+hand (so one chunk ran 4.8), and picks up where it stopped on the next call. Each
+chunk's time and peak memory is logged in `results/*_log.jsonl`; the table is in
+[Run it](#run-it).
+
+### Crashed and discarded runs
+
+The first dictionary chunk saved its
+four dictionaries and then stopped at the MPS cap while recording the random
+model; its row in `results/dicts_log.jsonl` says so and has no memory figure.
+`results/library_log.jsonl` keeps two discarded runs, each with a note: a
+smoke test, and a random GPT-2 built with its weights left unset (section 6).
+
+### The scorecard
+
+| | Expected before the runs | Result |
+|---|---|---|
+| T1 | Sparse model within 0.10 nats of dense; ≥ 90% of neurons alive | **met**: 0.048 nats; 1,995 and 2,013 of 2,048 |
+| T2 | Sparse neurons beat dense on detection by ≥ 0.05 | **met**: 0.76 against 0.56 |
+| G1 | Transcoder MMCS ≥ SAE + 0.10 | **missed, reversed**: 0.625 against 0.802 |
+| G2 | Seed spread smaller than the method gap | **met**: spreads 0.004, gap 0.18 |
+| G3 | Transcoder recovers ≥ half the neurons, the SAE fewer | **missed**: 34.9%, SAE 63.0% |
+| R1 | Random copy's SAE detection within 0.05 of trained | **missed**: 0.60 against 0.80 |
+| R2 | Dictionaries recover the random copy's neurons as well (MMCS within 0.10) | **met**: 0.840 and 0.627 against 0.802 and 0.625 |
+| R3 | Token R² higher for the random copy by ≥ 0.10 | **missed**: 0.00 against 0.05 |
+| S1 | SAE seeds share < 80%; transcoder seeds share more | **half**: SAE 79.3%; transcoder 70.4%, less |
+| S2 | ≥ 90% of on-truth latents shared, < 50% of off-truth | **met for the SAE** (94.5%, 0%); transcoder 87.7%, 0% |
+| A1 | Attribution against real ablation, r ≥ 0.8 | **met**: 0.88 |
+| A2 | Top 10 beat random 10 on every prompt, median ≥ 5× | **met**: 20 of 20, 73× |
+| A3 | Top 20 keep ≥ 0.8 of P(target) | **met**: 0.96 |
+| A4 | Random copy also r ≥ 0.8 | **missed**: 0.42 |
+| L1 | Random GPT-2's SAE detection within 0.05 of trained | **missed**: 0.52 against 0.70 |
+| L2 | Token R² higher for random GPT-2 by ≥ 0.10 | **missed**: −0.02 against 0.62 |
+
+Counting S1 as a miss and S2 as met, eight of sixteen held.

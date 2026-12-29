@@ -3,10 +3,17 @@
 (a), (b) and (d) run on the CPU in a second or two. (c) needs the GPT-2 SAE file
 in the Hugging Face cache (src/gpt2_sae.py fetches it) and is skipped
 without it.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -14,16 +21,26 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_toy, or exercise_a_toy when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ----------------------------------------------------------------- (a) toy
 def test_toy_forward_matches_script():
-    import solution_a_toy as sol
     import toy
+
+    sol = load("a_toy")
 
     g = torch.Generator().manual_seed(1)
     W, b, x = torch.randn(2, 5, generator=g), torch.randn(5, generator=g), torch.rand(64, 5, generator=g)
@@ -34,7 +51,7 @@ def test_toy_forward_matches_script():
 
 
 def test_toy_represented_on_results():
-    import solution_a_toy as sol
+    sol = load("a_toy")
 
     for setup in common.read_results("toy")["setups"].values():
         for f in setup["frames"]:
@@ -42,7 +59,7 @@ def test_toy_represented_on_results():
 
 
 def test_toy_trains_dense_vs_sparse():
-    import solution_a_toy as sol
+    sol = load("a_toy")
 
     assert sol.represented(sol.train_one(0.0)) == 2
     assert sol.represented(sol.train_one(0.99)) == 5
@@ -51,7 +68,8 @@ def test_toy_trains_dense_vs_sparse():
 # --------------------------------------------------------------- (b) topk
 def test_topk_matches_script():
     import sae
-    import solution_b_topk as sol
+
+    sol = load("b_topk")
 
     torch.manual_seed(0)
     x = torch.randn(32, 512)
@@ -64,8 +82,8 @@ def test_topk_matches_script():
     assert int((mine > 0).sum(-1).max()) <= 32
 
 
-def test_fve_and_projection():
-    import solution_b_topk as sol
+def test_topk_fve_and_projection():
+    sol = load("b_topk")
 
     x = torch.randn(100, 8)
     assert sol.fve(x, x) == pytest.approx(1.0)
@@ -78,13 +96,14 @@ def test_fve_and_projection():
 # ------------------------------------------------------------ (c) by hand
 def _cached() -> bool:
     from huggingface_hub import try_to_load_from_cache
-    import solution_c_sae_by_hand as sol
+
+    sol = load("c_sae_by_hand")
 
     return isinstance(try_to_load_from_cache(sol.REPO, sol.FILE), str)
 
 
 def test_sae_by_hand_matches_saelens():
-    import solution_c_sae_by_hand as sol
+    sol = load("c_sae_by_hand")
 
     if not _cached():
         pytest.skip("GPT-2 SAE not in the Hugging Face cache; run src/gpt2_sae.py first")
@@ -103,9 +122,10 @@ def test_sae_by_hand_matches_saelens():
 
 
 # ------------------------------------------------------------- (d) basis
-def test_basis_topk_matches_script():
+def test_basis_matches_script():
     import basis
-    import solution_d_basis as sol
+
+    sol = load("d_basis")
 
     torch.manual_seed(0)
     h, P, Q = torch.randn(64, 512), torch.randn(128, 512), basis.rotation(0, 0)

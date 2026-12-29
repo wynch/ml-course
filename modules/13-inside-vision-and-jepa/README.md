@@ -12,9 +12,10 @@ the numbers beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
-Sections 1 and 4 repeat two measurements that were planned, with their
-expected results written down, before they ran. Both missed what was
-expected. This module shows them as they came out; its scripts reproduce the
+For the track's question, this module adds one lesson: a reading can fail its
+test without being wrong. Sections 1 and 4 run two measurements that were
+planned, with their expected results written down, before they ran. Both
+missed. This module shows them as they came out; its scripts reproduce the
 numbers to the last digit, and a test checks that.
 
 This is the third module of track 4, **Looking inside**, after
@@ -46,58 +47,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/13-inside-vision-and-jepa/python
-```
-
-```bash
-uv sync
-```
-
-```bash
-uv run python src/fetch_imagenette.py
-```
-
-| Need | Size | Where |
-|---|---|---|
-| InceptionV1 (Lucent's copy of the TensorFlow weights, `inception5h.pth`) | 27 MB | `~/.cache/torch/hub/checkpoints/`, fetched by Lucent on first use |
-| CLIP ViT-B/32 (`openai/clip-vit-base-patch32`) | ~600 MB | Hugging Face cache; module 08 already fetched it |
-| imagenette2-160 (fast.ai) | 99 MB download, 129 MB unpacked | `~/.cache/huggingface/mlcourse/imagenette/`, by `src/fetch_imagenette.py` (checks the SHA-256) |
-| Cats (`Bingsu/Cat_and_Dog`) and cars (`uoft-cs/cifar10`) | 435 MB and 274 MB cached | Hugging Face cache; modules 05a and 08 already fetched them |
-| gridjepa's encoder and 10,000 frames | 1.4 MB and 0.2 MB | committed: [`artifacts/`](artifacts/README.md) |
-
-The Hugging Face copy of imagenette (`frgfm/imagenette`) is a loading script
-that downloads the same fast.ai file, so the module fetches the file itself.
-Its 160 px version keeps every image's shorter side at 160 pixels; the scripts
-upscale to 224.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half
-of the working set Metal recommends, 5.92 GB on this 16 GB Mac) and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. Each script logs its peak memory and
-its time into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/v_neuron.py` | 0.16 | 2.04 GB | 3.22 GB |
-| `src/feature_vis.py` | 1.24 | 0.56 GB | 0 (runs on the CPU) |
-| `src/clip_inside.py` | 0.38 | 2.21 GB | 1.36 GB |
-| `src/jepa_probe.py` | 0.49 | 0.85 GB | 0 (runs on the CPU) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. Two forward passes checked
-on MPS against the CPU, both in `results/`:
-
-- InceptionV1, 8 drawn Vs, channels 45 to 65 of 4e: max abs difference
-  0.00098, on activations that span −15.1 to 1788.1;
-- CLIP, 16 images, the final CLS vector: max abs difference 1.7 × 10⁻⁵, on
-  values that span −1.82 to 1.65.
-
-**Tools.** InceptionV1 and feature visualisation come from
-[Lucent](https://github.com/greentfrapp/lucent) 0.1.8, the PyTorch port of
-Lucid. It imports and runs on torch 2.14.1. It picks its device as "CUDA or
-CPU", so its renders run on the CPU. CLIP comes from `transformers` 5.20; in
-that version `CLIPVisionModel` holds the encoder directly (`model.encoder`),
-not under `model.vision_model` as in 4.x.
+You need InceptionV1 (Lucent fetches it), CLIP ViT-B/32 from module 08,
+imagenette, cats and cars, and the committed JEPA encoder. The same laptop
+guard as module 11 caps GPU memory; no script takes more than a minute and a
+half. You can read the lesson without running anything. What to fetch,
+timings and memory are in [Run it](#run-it); the guard, the MPS-against-CPU
+checks and the tool notes are in the [lab notes](#lab-notes).
 
 ## 1 · The V neuron
 
@@ -122,6 +77,9 @@ h = model.mixed4e_1x1_pre_relu_conv.register_forward_hook(
 model(x * 255 - 117)                          # Lucent's InceptionV1 input range
 a = seen["a"][:, 45:66].amax(dim=(2, 3))      # (N, 21): spatial max per channel
 ```
+
+Expected before the run: median on Vs at least the median on cats and on cars,
+Os lowest and negative, 4e:55 first of 21.
 
 ![4e:55 on six image sets, trained and random weights, and the gap of channels 45 to 65](figures/v_neuron.png)
 
@@ -166,10 +124,8 @@ control failed too.
 `figures/v_examples.png` shows each set's five highest and five lowest
 images for 4e:55.
 
-**This is a measurement with a miss.** The expectation, written before the
-run, was "median on Vs at least the median on cats and on cars, Os lowest and
-negative, 4e:55 first of 21". Vs came out below both, Os lowest but positive,
-4e:55 last.
+**This is a measurement with a miss.** Vs came out below cats and cars, Os
+lowest but positive, 4e:55 last.
 
 **What the miss does and does not show.** The unit is the right one: Lucent
 loads the same TensorFlow weights Lucid used and joins the branches of
@@ -245,7 +201,7 @@ random weights still mixes patch content into CLS, enough for a line to read
 a little.
 
 **Three neurons drawn at random.** In each block's MLP, a neuron's value is
-the 3,072-wide hidden layer after its activation (quick GELU, x·sigmoid(1.702x), a cheap stand-in for GELU). We draw one neuron in blocks 3, 7
+one entry of the 3,072-wide hidden layer after its activation (quick GELU, x·sigmoid(1.702x), a cheap stand-in for GELU). We draw one neuron in blocks 3, 7
 and 11 with `numpy.random.default_rng(0)`, score each of the 1,500 images by
 the neuron's largest value over the 49 patches, and show the top eight.
 
@@ -295,6 +251,9 @@ Controls: three encoders of the same shape with random weights (seeds 0, 1,
 2), a probe on shuffled labels, and a probe on the raw window (2,250 one-hot
 inputs).
 
+Expected before the run: trained R² 0.5 to 0.75, at least 0.10 above the
+best random encoder.
+
 ![Probe scores by encoder, and path-length guesses against the truth](figures/jepa_probe.png)
 
 | Encoder | Position R² | Neighbours, accuracy | Path length R² |
@@ -322,24 +281,56 @@ anything, the input included. 5.65% of labels sit at the cap, all of them
 frames whose goal cannot be reached; in the scatter they form the column at
 30.
 
-Expected before the run: trained R² 0.5 to 0.75, at least 0.10 above the
-best random encoder. Measured: −0.347, 0.138 *below* it.
+Measured: −0.347, 0.138 *below* the best random encoder (before rounding).
 
 **What went wrong, read after the fact.** 10,000 frames sound like many, but
 they come from 97 arenas, and 85% of the label's variance lies between arenas.
-The plan fixed the number of frames, not of arenas; 97 came from reusing
-gridjepa's own collection settings, a choice made before the run.
 A likely reason: the probe fits the 67 training arenas and does not carry over to the 30 new ones. A
 second reading, made after the first and not planned, drew 10,000 frames
 from 875 arenas instead. Every R² turned positive: trained 0.092, random 0.022
 to 0.031, raw window 0.353; on reachable frames only, trained 0.234 against
-0.066 to 0.083 random. That second run used gridjepa's world generator, which
-this module does not ship, so its numbers are copied in
-`results/measured.json`, not reproduced here. Even with many arenas, path
+0.066 to 0.083 random. That run is not reproduced here; the
+[lab notes](#lab-notes) say why. Even with many arenas, path
 length stays far below position: in that reading the latent keeps *where*
 much better than *how far*.
 
 ## Run it
+
+```bash
+cd modules/13-inside-vision-and-jepa/python
+```
+
+```bash
+uv sync
+```
+
+```bash
+uv run python src/fetch_imagenette.py
+```
+
+| Need | Size | Where |
+|---|---|---|
+| InceptionV1 (Lucent's copy of the TensorFlow weights, `inception5h.pth`) | 27 MB | `~/.cache/torch/hub/checkpoints/`, fetched by Lucent on first use |
+| CLIP ViT-B/32 (`openai/clip-vit-base-patch32`) | ~600 MB | Hugging Face cache; module 08 already fetched it |
+| imagenette2-160 (fast.ai) | 99 MB download, 129 MB unpacked | `~/.cache/huggingface/mlcourse/imagenette/`, by `src/fetch_imagenette.py` (checks the SHA-256) |
+| Cats (`Bingsu/Cat_and_Dog`) and cars (`uoft-cs/cifar10`) | 435 MB and 274 MB cached | Hugging Face cache; modules 05a and 08 already fetched them |
+| gridjepa's encoder and 10,000 frames | 1.4 MB and 0.2 MB | committed: [`artifacts/`](artifacts/README.md) |
+
+The Hugging Face copy of imagenette (`frgfm/imagenette`) is a loading script
+that downloads the same fast.ai file, so the module fetches the file itself.
+Its 160 px version keeps every image's shorter side at 160 pixels; the scripts
+upscale to 224.
+
+Time and peak memory of each script:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/v_neuron.py` | 0.16 | 2.04 GB | 3.22 GB |
+| `src/feature_vis.py` | 1.24 | 0.56 GB | 0 (runs on the CPU) |
+| `src/clip_inside.py` | 0.38 | 2.21 GB | 1.36 GB |
+| `src/jepa_probe.py` | 0.49 | 0.85 GB | 0 (runs on the CPU) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1.
 
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figures. Run `v_neuron.py` before `feature_vis.py`,
@@ -379,6 +370,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_channel_hook.py`**: write the hook that reads 4e:55's
   spatial max, then run it on eight new Vs and eight new Os. CPU, seconds.
 - **(b) `exercise_b_gap_rank.py`**: compute the gap and the rank of section 1
@@ -393,7 +388,7 @@ you run.
 uv run pytest
 ```
 
-119 tests, about 10 seconds once the weights are cached. They check the
+119 tests, about 10 seconds once the weights are cached. They check our
 solutions against the scripts; the results against the laptop budget; every
 number sections 1 and 4 share with the earlier measurements against the
 module's frozen copy in `results/measured.json` (and against the
@@ -421,6 +416,13 @@ explorable against the results.
 - read a neuron by its top images, with the right hedges;
 - probe a frozen encoder, and read a negative R² as "worse than the mean".
 
+## Next
+
+[Module 32](../32-is-the-explanation-real/README.md). Both planned
+measurements here missed, and with no known truth a miss could not say
+whether the reading or the test was wrong. Module 32 builds a model whose
+units are known and grades the tools against that truth.
+
 ## Links
 
 - [Lucent](https://github.com/greentfrapp/lucent), feature visualisation for PyTorch
@@ -429,3 +431,40 @@ explorable against the results.
 - Szegedy et al., [Going Deeper with Convolutions](https://arxiv.org/abs/1409.4842) (2014), InceptionV1
 - Radford et al., [Learning Transferable Visual Models From Natural Language Supervision](https://arxiv.org/abs/2103.00020) (2021), CLIP
 - LeCun, [A Path Towards Autonomous Machine Intelligence](https://openreview.net/forum?id=BZ5a1r-kVsf) (2022), the JEPA proposal
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half
+of the working set Metal recommends, a cap of 5.92 GB on this 16 GB Mac) and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. Each script logs its peak memory and
+its time into its results file; the table is in [Run it](#run-it).
+
+### MPS against CPU
+
+Two forward passes checked on MPS against the CPU, both in `results/`:
+
+- InceptionV1, 8 drawn Vs, channels 45 to 65 of 4e: max abs difference
+  0.00098, on activations that span −15.1 to 1788.1;
+- CLIP, 16 images, the final CLS vector: max abs difference 1.7 × 10⁻⁵, on
+  values that span −1.82 to 1.65.
+
+### Tools
+
+InceptionV1 and feature visualisation come from
+[Lucent](https://github.com/greentfrapp/lucent) 0.1.8, the PyTorch port of
+Lucid. It imports and runs on torch 2.14.1. It picks its device as "CUDA or
+CPU", so its renders run on the CPU. CLIP comes from `transformers` 5.20; in
+that version `CLIPVisionModel` holds the encoder directly (`model.encoder`),
+not under `model.vision_model` as in 4.x.
+
+### Section 4: how the arenas were set, and the second reading
+
+The plan fixed the number of frames, not of arenas; 97 came from reusing
+gridjepa's own collection settings, a choice made before the run.
+
+The second reading, on 875 arenas, used gridjepa's world generator, which
+this module does not ship, so its numbers are copied in
+`results/measured.json`, not reproduced here.

@@ -170,6 +170,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -194,13 +195,13 @@ const QUESTIONS = [
           "Why is a 96%-sensitive test so unconvincing here?",
     options: [
       "Because 96% sensitivity means the test is wrong 4% of the time, and 4% of a 0.4% prevalence is roughly 4.6%.",
-      "Because the condition is rare: the 8% false-positive rate is applied to 249× more people than the 96% detection rate is, so false positives outnumber true ones about twenty to one.",
+      "Because the condition is rare: the 8% false-positive rate applies to 249× as many people as the 96% detection rate.",
       "Because sensitivity and specificity multiply — 0.96 × 0.92 ≈ 0.88 — and the missing 12% is split between the two kinds of error.",
       "Because one test is statistically meaningless: Bayes' rule only applies once you have repeated, independent measurements."
     ],
     answer: 1,
     explain: "Out of 1,000 people there are 4 with the condition (3.84 of whom test positive) and 996 " +
-             "without (79.68 of whom test positive anyway). 3.84 / 83.52 = 4.6%. The base rate is doing " +
+             "without (79.68 of whom test positive anyway). 3.84 / 83.52 = 4.6%: false positives outnumber true ones about twenty to one. The base rate is doing " +
              "almost all the work — which is exactly why the third option is the classic trap: " +
              "multiplying the two accuracies ignores how many people each one is applied to.",
     source: "modules/00b-bayes-knn-pca/python/scripts/bayes_screening.py · figures/bayes_posterior.png panel (a) · README part 1"
@@ -227,7 +228,7 @@ const QUESTIONS = [
           "Which pair of test accuracies did it measure?",
     options: [
       "0.8760 and 0.8412 — both pairs are moderately hard, since raw pixels are a weak feature set.",
-      "1.0000 and 0.7225 — the first pair is separated perfectly, the second barely better than a coin flip on one class.",
+      "1.0000 and 0.7225 — the first pair is separated perfectly, the second poorly.",
       "0.9531 and 0.9204 — pixel means are a strong signal for any two clothing classes.",
       "0.7225 and 1.0000 — coats and pullovers differ in average brightness, trousers and sneakers do not."
     ],
@@ -235,7 +236,7 @@ const QUESTIONS = [
     explain: "Trousers and sneakers occupy different pixels, so per-pixel means separate them completely " +
              "(confusion [[1000, 0], [0, 1000]]). Pullovers and coats occupy the <i>same</i> pixels and " +
              "differ in texture and edge placement — information that lives in pixel-to-pixel correlations, " +
-             "which the naive independence assumption deletes. Option D has the pairs the wrong way round: " +
+             "which the naive independence assumption deletes. On one class of that pair the model barely beats a coin flip. Option D has the pairs the wrong way round: " +
              "look at the mean-difference panels, the loud one is the trouser/sneaker pair.",
     source: "modules/00b-bayes-knn-pca/python/scripts/naive_bayes.py — part2() · figures/naive_bayes_fashion.png"
   },
@@ -256,7 +257,7 @@ const QUESTIONS = [
     options: [
       "The <code>for</code> loop over classes — scoring one class at a time assumes the classes are independent of each other.",
       "<code>np.log(2.0 * np.pi * self.var_[i]).sum()</code> — summing the normalising constants assumes every class is equally likely.",
-      "The <code>.sum(axis=1)</code> on the squared z-scores — a product of per-feature densities becomes a sum of per-feature log-densities, and nothing couples the features.",
+      "The <code>.sum(axis=1)</code> on the squared z-scores — adding up one term per feature leaves nothing to couple the features.",
       "<code>self.log_prior_[i]</code> — adding a prior instead of learning one assumes the training set is representative."
     ],
     answer: 2,
@@ -286,13 +287,13 @@ const QUESTIONS = [
     options: [
       "Nothing — the sign of an eigenvector is arbitrary, so removing the check cannot change the result.",
       "The returned vector stops being unit length, because the flip is what compensates for the division by <code>nrm</code>.",
-      "A matrix whose dominant eigenvalue is <b>negative</b> flips <code>v</code> on every pass, so <code>‖w − v‖</code> is about 2 forever and the loop runs to <code>max_iter</code> without converging.",
+      "With a negative dominant eigenvalue, <code>v</code> flips on every pass, so the loop runs to <code>max_iter</code> without converging.",
       "The Rayleigh quotient <code>v @ A @ v</code> comes out with the wrong sign, so eigenvalues are reported as negative."
     ],
     answer: 2,
     explain: "The convergence test measures how far the vector <i>moved</i>. With λ₁ &lt; 0 the true " +
              "iterate alternates between +v and −v, which are the same eigenvector — without aligning " +
-             "signs first, that alternation reads as maximal movement. The module's test " +
+             "signs first, that alternation reads as maximal movement: <code>‖w − v‖</code> is about 2 forever. The module's test " +
              "<code>test_power_iteration_handles_a_negative_dominant_eigenvalue</code> pins exactly this " +
              "case on <code>diag(−5, 1, 0.5)</code>. Option A is the near-miss: the sign really is " +
              "arbitrary, which is why the <i>comparison</i> has to be sign-blind rather than the iterate.",
@@ -306,11 +307,11 @@ const QUESTIONS = [
     options: [
       "That 1-NN converges to the Bayes error as the training set grows — it just needs enough data.",
       "That 1-NN's asymptotic error is exactly twice the Bayes error, whatever the distribution.",
-      "That no classifier trained on the same data can beat 1-NN by more than a factor of two.",
-      "That as n → ∞ the 1-NN error settles somewhere in <span class=\"mono\">[R*, R*(2 − M/(M−1)·R*)]</span> — never below the Bayes error, never worse than about twice it."
+      "That on any finite training set, no classifier can beat 1-NN by more than a factor of two.",
+      "That 1-NN's asymptotic error lies between the Bayes error and about twice the Bayes error."
     ],
     answer: 3,
-    explain: "It is a two-sided sandwich on the <i>limit</i>. For this distribution the module computes " +
+    explain: "It is a two-sided sandwich on the <i>limit</i>: as n → ∞ the error settles somewhere in <span class=\"mono\">[R*, R*(2 − M/(M−1)·R*)]</span>. For this distribution the module computes " +
              "the limit itself, <span class=\"mono\">E[2η(1−η)] = 0.224758</span>, and the ceiling " +
              "<span class=\"mono\">2R*(1−R*) = 0.266968</span>; the measured 1-NN error settles at " +
              "<span class=\"mono\">0.2245</span> by n = 50,000 and never crosses the ceiling. " +
@@ -327,12 +328,12 @@ const QUESTIONS = [
     options: [
       "It converges faster — a round cloud is symmetric, so there is less work to do.",
       "It converges to the same PC1 as before, but arrives pointing 90° away from it.",
-      "It barely moves towards anything: with λ₂/λ₁ → 1 every direction is nearly an eigenvector, so the per-step shrink factor approaches 1 and convergence stalls.",
+      "It barely moves towards anything: every direction is now nearly an eigenvector.",
       "It diverges — the Rayleigh quotient grows without bound once the eigenvalues are equal."
     ],
     answer: 2,
     explain: "Each iteration multiplies the runner-up's share by λ₂/λ₁, so that ratio <i>is</i> the " +
-             "convergence rate; at 0.0728 (the module's 2-D cloud) 13 iterations reach 1e-12, and at " +
+             "convergence rate, and as it nears 1 convergence stalls; at 0.0728 (the module's 2-D cloud) 13 iterations reach 1e-12, and at " +
              "1.0 there is nothing to converge to because every direction has equal variance. This is " +
              "the same effect that made the module's 784-dimensional run take 22 iterations for one " +
              "component and 3,390 for another. Nothing diverges: a covariance matrix is positive " +
@@ -347,13 +348,13 @@ const QUESTIONS = [
           "The five FashionMNIST images are rebuilt live from <span class=\"mono\">mean + Σ zᵢ·PCᵢ</span>. " +
           "<b>Predict</b> what you see.",
     options: [
-      "The dataset mean image, five times over — the same blurry garment-shaped blob, since the sum has no terms left.",
+      "The dataset mean image, five times over: the same blurry garment-shaped blob.",
       "Five black frames: with no components there is nothing to draw.",
       "PC1 rendered as an image, five times — the first component is the default when k is empty.",
       "The originals, unchanged: k only affects the MSE readout, not the pixels."
     ],
     answer: 0,
-    explain: "Reconstruction is <i>mean plus corrections</i>, so with zero corrections every image " +
+    explain: "Reconstruction is <i>mean plus corrections</i>, so with zero corrections the sum has no terms left and every image " +
              "collapses onto the same mean vector — and the MSE readout jumps to 0.08664 across the " +
              "10,000 test images, the total pixel variance per pixel. Then k = 1 splits them by overall " +
              "brightness, k = 2 by tall-and-narrow versus wide-and-short, and by k = 24 the sneaker and " +
@@ -388,13 +389,13 @@ const QUESTIONS = [
           "What is the k = 1 pair telling you?",
     options: [
       "That something is wrong: a classifier cannot have literally zero training error on noisy, overlapping data.",
-      "Maximal overfitting — every training point is its own nearest neighbour, so training accuracy is perfect by construction and says nothing about generalisation.",
+      "That k = 1 overfits as far as it can: each training point is its own nearest neighbour, so the zero is automatic.",
       "That 1,000 points is too few; with more training data the train error would rise towards the test error.",
       "That k-NN is the wrong model here, since the true Bayes error must be close to zero for train error to vanish."
     ],
     answer: 1,
     explain: "Distance zero to itself, so the vote is its own label — zero train error is a property of " +
-             "the algorithm, not evidence about the problem. Meanwhile 0.2274 is close to the 0.224758 " +
+             "the algorithm, not evidence about the problem, and it says nothing about generalisation. Meanwhile 0.2274 is close to the 0.224758 " +
              "that Cover-Hart's limit predicts. Option C inverts the relationship: adding data does not " +
              "raise 1-NN's <i>training</i> error (it stays exactly 0), it moves the <i>test</i> error " +
              "towards that asymptote.",
@@ -412,7 +413,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -434,7 +435,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -738,5 +739,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

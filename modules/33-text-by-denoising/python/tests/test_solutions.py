@@ -1,13 +1,24 @@
-"""The reference solutions against src/, and the samplers' and losses' own invariants. CPU, seconds."""
+"""The three exercises against src/, and the samplers' and losses' own invariants. CPU, seconds.
+
+By default the tests check the reference solutions, so they pass on a fresh
+checkout. Set CHECK=exercises to check your files in exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import pytest  # noqa: E402
@@ -18,6 +29,13 @@ import diffusion as Df  # noqa: E402
 from model import GPT, GPTConfig  # noqa: E402
 
 V = 65
+ours_only = pytest.mark.skipif(CHECK == "exercises", reason="checks the module, not your files")
+
+
+def load(name: str):
+    """Import e.g. solution_a_masked_loss, or exercise_a_masked_loss when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +52,7 @@ def lines():
 
 # ------------------------------------------------------------- (a) the masked loss
 def test_masked_loss_matches_src(nets, lines):
-    import solution_a_masked_loss as sol
-
+    sol = load("a_masked_loss")
     m = nets["mdm"]
     t = torch.tensor([0.05, 0.2, 0.4, 0.5, 0.6, 0.8, 0.9, 1.0])
     a = sol.mask_line(lines, t, m.cfg.mask_id, torch.Generator().manual_seed(3))
@@ -47,6 +64,7 @@ def test_masked_loss_matches_src(nets, lines):
     assert torch.allclose(mine, src, rtol=1e-5)
 
 
+@ours_only
 def test_mask_rate_follows_t(lines):
     xt, masked = Df.mask_line(lines.repeat(50, 1), torch.full((400,), 0.3), V, torch.Generator().manual_seed(0))
     assert abs(masked.float().mean().item() - 0.3) < 0.01
@@ -54,17 +72,15 @@ def test_mask_rate_follows_t(lines):
 
 
 # ------------------------------------------------------------- (b) unmasking
-def test_reveal_counts_match_src():
-    import solution_b_unmask as sol
-
+def test_unmask_reveal_counts_match_src():
+    sol = load("b_unmask")
     for n, s in ((10, 4), (128, 1), (128, 128), (128, 3), (16, 16), (72, 5)):
         assert sol.reveal_counts(n, s) == Df.reveal_counts(n, s)
         assert sum(Df.reveal_counts(n, s)) == n
 
 
 def test_unmask_step_matches_src(nets, lines):
-    import solution_b_unmask as sol
-
+    sol = load("b_unmask")
     m = nets["mdm"]
     x, _ = Df.mask_line(lines, torch.full((8,), 0.6), m.cfg.mask_id, torch.Generator().manual_seed(2))
     with torch.no_grad():
@@ -78,6 +94,7 @@ def test_unmask_step_matches_src(nets, lines):
         assert (row[first] != m.cfg.mask_id).all() and ((row != before).sum() == 3)
 
 
+@ours_only
 def test_sampler_reveals_everything_once(nets):
     x, when = Df.sample_mdm(nets["mdm"], 4, 8, "random", 1.0, gen=torch.Generator().manual_seed(0), trace=True)
     assert (x < V).all() and when.min() == 1 and when.max() == 8
@@ -86,12 +103,12 @@ def test_sampler_reveals_everything_once(nets):
 
 # ------------------------------------------------------------- (c) block diffusion
 def test_block_mask_matches_src():
-    import solution_c_block_mask as sol
-
+    sol = load("c_block_mask")
     for T, L in ((8, 2), (128, 4), (128, 16), (128, 128), (12, 1)):
         assert torch.equal(sol.block_mask(T, L), Df.block_mask(T, L))
 
 
+@ours_only
 def test_block_128_is_plain_masked_diffusion(nets, lines):
     m = nets["mdm"]
     xt, _ = Df.mask_line(lines, torch.full((8,), 0.5), m.cfg.mask_id, torch.Generator().manual_seed(0))
@@ -99,6 +116,7 @@ def test_block_128_is_plain_masked_diffusion(nets, lines):
         assert torch.allclose(Df.bd_forward(m, xt, lines, 128), m(xt), atol=1e-5)
 
 
+@ours_only
 def test_block_1_is_autoregressive(nets, lines):
     """With L = 1 a masked position sees only the clean characters before it: its logits equal a causal
     model's prediction from the previous position, when the weights are shared."""
@@ -113,6 +131,7 @@ def test_block_1_is_autoregressive(nets, lines):
             assert torch.allclose(bd[:, i], causal(seq)[:, i], atol=1e-4)
 
 
+@ours_only
 @pytest.mark.parametrize("L", [4, 16])
 def test_kv_cache_gives_the_same_characters(nets, L):
     a = Df.sample_bd(nets["mdm"], 3, L, L, gen=torch.Generator().manual_seed(1), cache=True)
@@ -120,6 +139,7 @@ def test_kv_cache_gives_the_same_characters(nets, L):
     assert torch.equal(a, b)
 
 
+@ours_only
 def test_ar_cache(nets):
     lu = torch.full((V,), -torch.log(torch.tensor(float(V))))
     a = Df.sample_ar(nets["ar"], 2, lu, T=40, gen=torch.Generator().manual_seed(0), cache=True)
@@ -128,6 +148,7 @@ def test_ar_cache(nets):
 
 
 # ------------------------------------------------------------- scores
+@ours_only
 def test_untrained_scores_near_uniform(nets, lines):
     lu = torch.full((V,), -torch.log(torch.tensor(float(V))))
     for s in (Df.ar_nll(nets["ar"], lines, lu), Df.elbo(nets["mdm"], lines, K=8),
@@ -135,6 +156,7 @@ def test_untrained_scores_near_uniform(nets, lines):
         assert abs(s - 4.174) < 0.4
 
 
+@ours_only
 def test_library_carry_over_and_llada():
     import library as Lb
 

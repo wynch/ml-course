@@ -16,9 +16,9 @@ it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
-This is the second module of track 7, **Why they work**. The suggested next
+This is the second module of track 7, **Scale and context**. The suggested next
 module is [module 22](../22-reasoning-at-test-time/README.md), reasoning at test
-time, then module 21.
+time, then module 34, then module 21.
 
 **🕹 Interactive:** [In-context learning](../../explorables/20-in-context-learning.html):
 place points and watch a trained net's guess and the least-squares line move
@@ -36,49 +36,6 @@ By the end you will be able to:
 - design a control that can only fail through a bug, and read it;
 - read a trained net's "implied weights" and probe its layers, and say what that can and cannot show;
 - score a few-shot prompt on a causal language model from two next-token logits, with an interval.
-
-## Setup
-
-```bash
-cd modules/20-in-context-learning/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| SST-2 (`stanfordnlp/sst2`), train and validation Parquet files | 3.1 MB | Hugging Face cache, on first run of `fewshot.py`; module 11 already fetched it |
-
-Sections 1 to 3 download nothing: the task is made up on the fly. The trained
-nets are committed in [`artifacts/`](artifacts/) (1.6 MB each for the 5-d net
-and its control, 0.1 MB for the explorable's line net).
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`, sampled at the end of each stage) into
-its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/train_icl.py` | 3.23 | 0.54 GB | 0.12 GB |
-| `src/gd_demo.py` | 0.03 | 2.10 GB | 0 (runs on the CPU) |
-| `src/fewshot.py` | 3.23 | 2.49 GB | 3.19 GB |
-| `src/line_net.py` | 0.95 | 0.34 GB | 0 (runs on the CPU) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. `fewshot.py` frees the model
-on MPS before it loads the CPU copy for the check below.
-
-**MPS against CPU.** The 5-d net from section 1 on 250 held-out prompts, on MPS
-and then on the CPU: max abs difference in predictions 8.6 × 10⁻⁶ (predictions
-span −8.6 to 9.2). SmolLM2 on the first 8-shot prompt: max abs difference in
-the last position's logits 2.6 × 10⁻⁵ (logits span −10.8 to 24.6), same
-answer. In `results/icl.json` and `results/fewshot.json`, `mps_vs_cpu`.
 
 ## 1 · A transformer that regresses in context
 
@@ -164,7 +121,7 @@ above 0.2 at 10, did not happen.
 with every few pairs, from 1.04 with none to 0.075 with 10. It beats one
 gradient step (0.372 at 10) by about five times, and 3 nearest neighbours by
 more. Below 5 pairs, where no rule can pin w down, it sits close to least
-squares at 1 and 2 pairs (0.732 against 0.724 at n = 1) and falls behind by 4
+squares at 1 and 2 pairs (0.732 against 0.724 at n = 1) and falls behind by n = 4
 (0.347 against 0.209). From n = 5 on, least squares is exact
 and the net is not: it levels off near 0.03 from n = 15. **What it does not
 show** is why. The training loss was still falling at 20,000 steps, so more
@@ -183,6 +140,10 @@ net does not quite. `tests/test_permutation.py` checks the control net, the
 shuffled prompts, the pair order and the causal mask on the committed nets.
 
 ## 3 · Does a layer look like a gradient step? (a demo)
+
+[Module 27](../27-memory-as-a-matrix/README.md) showed a layer that learns as
+it reads: the delta rule is one gradient step on the loss ½‖S k − v‖², so the
+state learns, one token at a time, to map keys to values.
 
 Von Oswald et al. (2023) showed that one layer of *linear* attention can carry
 out exactly one gradient step on the prompt's pairs, and found trained linear
@@ -245,7 +206,7 @@ seeds and depths, and an expectation fixed before the run.
 
 ## 4 · The library way: few-shot SST-2
 
-The same idea on a real model. `src/fewshot.py` gives SmolLM2-360M-Instruct
+The same idea on a real model. `src/fewshot.py` gives SmolLM2-360M-Instruct, the model of module 05,
 plain-text prompts (no chat template) like this one, with k solved examples:
 
 ```
@@ -313,6 +274,41 @@ tell it the format and the label words as much as the task, and wrong labels
 hurt less than they would if it learned the rule from them. Few-shot
 prompting on a large model would then sit somewhere between these two cases.
 
+## Setup
+
+```bash
+cd modules/20-in-context-learning/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| SST-2 (`stanfordnlp/sst2`), train and validation Parquet files | 3.1 MB | Hugging Face cache, on first run of `fewshot.py`; module 11 already fetched it |
+
+Sections 1 to 3 download nothing: the task is made up on the fly. The trained
+nets are committed in [`artifacts/`](artifacts/) (1.6 MB each for the 5-d net
+and its control, 0.1 MB for the explorable's line net).
+
+Each script
+logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`, sampled at the end of each stage) into
+its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/train_icl.py` | 3.23 | 0.54 GB | 0.12 GB |
+| `src/gd_demo.py` | 0.03 | 2.10 GB | 0 (runs on the CPU) |
+| `src/fewshot.py` | 3.23 | 2.49 GB | 3.19 GB |
+| `src/line_net.py` | 0.95 | 0.34 GB | 0 (runs on the CPU) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. `fewshot.py` frees the model
+on MPS before it loads the CPU copy, to check MPS against the CPU. That check
+and how the memory guard is built are in [lab notes](#lab-notes).
+
 ## Run it
 
 Each script prints its numbers, writes `results/<name>.json`, and with
@@ -362,6 +358,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_rules.py`**: write least squares, ridge and one gradient
   step for one prompt, then their error at n = 3, 5, 10, 20. Runs in a second.
 - **(b) `exercise_b_shuffled.py`**: shuffle y against x and score the two
@@ -376,7 +376,7 @@ you run.
 uv run pytest
 ```
 
-Nineteen tests, about 7 seconds once SmolLM2 is cached. They check the
+Nineteen tests, about 7 seconds once SmolLM2 is cached. They check our
 solutions against the scripts, the committed results
 against the laptop budget, the explorable against the results, and the
 explorable's own JavaScript forward pass against PyTorch (in Node, skipped
@@ -407,6 +407,24 @@ net's error; changing the y being guessed does not change the guess.
 - say what implied weights and a layer probe can and cannot show;
 - score a few-shot prompt from two logits, and read a gain against its interval.
 
+## Next
+
+**Track 7 in one look.** *What does a model gain from more size and data,
+and from examples in its prompt?* Module 19 found that, on six small
+char-GPTs, a wider model had a lower loss at every token count, and that at
+those budgets more tokens beat more parameters. Its toy grid could not
+locate a compute-optimal size, and its exponent, close to Kaplan's, says
+nothing by itself. A mixture of experts split size in two, total and active. At the same
+active size it beat a dense model, mostly through the router's gate at a learning rate of 10⁻³. This module found that a small transformer
+learns a rule from its prompt, about five times better than one gradient
+step at 10 pairs yet short of least squares; on SmolLM2, one example lifted
+sentiment accuracy by 9.3 points and more examples added nothing we could
+tell.
+
+[Module 22](../22-reasoning-at-test-time/README.md) opens track 8. Size,
+data and examples are what a model gains before you ask; track 8 asks how to
+get more from a trained model, and how to make it cheaper to run.
+
 ## Links
 
 - Brown et al., [Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165) (2020)
@@ -421,3 +439,20 @@ net's error; changing the y being guessed does not change the guess.
 - Min et al., [Rethinking the Role of Demonstrations: What Makes In-Context Learning Work?](https://arxiv.org/abs/2202.12837) (2022)
 - Olsson et al., [In-context Learning and Induction Heads](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html) (2022)
 - Socher et al., [SST](https://nlp.stanford.edu/sentiment/) (2013); [`stanfordnlp/sst2`](https://huggingface.co/datasets/stanfordnlp/sst2)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap.
+
+### MPS against CPU
+
+The 5-d net from section 1 on 250 held-out prompts, on MPS
+and then on the CPU: max abs difference in predictions 8.6 × 10⁻⁶ (predictions
+span −8.6 to 9.2). SmolLM2 on the first 8-shot prompt: max abs difference in
+the last position's logits 2.6 × 10⁻⁵ (logits span −10.8 to 24.6), same
+answer. In `results/icl.json` and `results/fewshot.json`, `mps_vs_cpu`.

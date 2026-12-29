@@ -10,6 +10,14 @@ watch a tiny CNN *invent its own edge detectors*, then graduate to ViTs, look at
 where they attend, fine-tune one on a real dataset, and finish with **CLIP**
 classifying images it was never trained to classify.
 
+**Track 3 · Breadth** asks: *Does the same machinery work beyond left-to-right
+text: on pixels, on noise, on actions?* This module tries pixels, with module
+04's block reading image patches; [module 09](../09-diffusion/README.md) trains
+a network to turn noise back into data; [module 33](../33-text-by-denoising/README.md)
+brings denoising to text, written in any order instead of left to right; and
+[module 10](../10-agents/README.md) puts a language model in a loop where its
+outputs are actions.
+
 We follow the [Hugging Face Community Computer Vision Course](https://huggingface.co/learn/computer-vision-course)
 (units 1–3) and keep everything hands-on and graphical.
 
@@ -79,7 +87,8 @@ different structure: vertical edges, horizontal edges, all edges, blur, sharpen.
 ![hand-designed kernels](figures/conv_kernels.png)
 
 **1b — The network invents its own edge detectors.** Nobody hand-picks kernels
-in practice. Train a two-layer CNN on FashionMNIST and its first-layer 5×5
+in practice. Train a two-layer CNN on FashionMNIST, the clothing images
+module 02's MLP learned to sort, and its first-layer 5×5
 filters arrange themselves into oriented edge and blob detectors — the feature
 maps below light up on exactly those structures. This is *learned* feature
 extraction, and it is the reason deep learning displaced hand-engineered vision.
@@ -123,7 +132,7 @@ where information flows, not what the model uses.
 
 **4 — Fine-tuning a ViT on `beans`.** We take ImageNet-pretrained **ViT-tiny**
 (5.7M params), replace its 1000-class head (the final linear layer that maps
-features to class scores) with a fresh 3-class head, and fine-tune all 5.7M
+features to class scores) with a fresh 3-class head, and fine-tune all 5.5M
 weights on the [`beans`](https://huggingface.co/datasets/AI-Lab-Makerere/beans)
 leaf-disease dataset (1034 train images). The cheaper alternative, a *linear
 probe*, freezes the backbone and trains only the new head.
@@ -136,9 +145,11 @@ accuracy climbs to ~98%:
 ![training curves](figures/training_curves.png)
 
 On the held-out test set it reaches **95.3%** (122 of 128; numbers in
-[`results/finetune.json`](results/finetune.json)). The confusion matrix shows the
-few mistakes cluster where you'd expect — the two *diseases* occasionally get
-confused with each other, rarely with "healthy":
+[`results/finetune.json`](results/finetune.json)). The train, validation and
+test splits and the confusion matrix are the tools of
+[lab 05½](../05a-data-evaluation/README.md), now on images. The confusion matrix shows the
+six mistakes: three confuse the two *diseases* with each other, and three
+involve "healthy":
 
 ![confusion matrix](figures/confusion_matrix.png)
 
@@ -146,6 +157,11 @@ Per-class predictions with confidence, including one honest, confident mistake
 (a healthy leaf called `bean_rust`):
 
 ![predictions](figures/predictions.png)
+
+**Guess first.** CLIP learned to match pictures with captions. Describe each
+class of leaf to it in a few words, and give it no training on beans. Chance
+is 33%, and our fine-tuned ViT scored 95.3%: what does CLIP score? Write a
+number down.
 
 **5 — CLIP zero-shot: no training at all.** [CLIP](https://huggingface.co/openai/clip-vit-base-patch32)
 was pretrained to match images with captions. We classify the *same* beans test
@@ -253,7 +269,7 @@ uv run python src/figures.py patches attention
 | `src/attention.py` | ViT-base rollout, 1 image | ~5 s | "military uniform" |
 | `src/finetune.py` | fine-tune ViT-tiny, 4 epochs | ~55 s | **95.3%** test |
 | `src/clip_zeroshot.py` | CLIP zero-shot, 128 images | ~15 s | **43.8%** |
-| `src/figures.py` (all) | retrain + all 10 figures | ~3 min | 10 PNGs |
+| `src/figures.py` (all) | retrain + all 9 figures | ~3 min | 9 PNGs |
 
 (First runs are slower — they download the datasets and the three checkpoints:
 ViT-tiny 23 MB, ViT-base 346 MB, CLIP 605 MB.) Each training script writes its
@@ -264,11 +280,10 @@ numbers to [`results/`](results/): `cnn.json`, `finetune.json`,
 ## Exercises
 
 Skeletons with `# TODO(you):` markers live in [`exercises/`](exercises/);
-verified reference solutions are in [`solutions/`](solutions/). Check your work:
-
-```bash
-uv run pytest tests/test_solutions.py -m "not slow" -v
-```
+verified reference solutions are in [`solutions/`](solutions/). Check (a) from
+`python/` with `CHECK=exercises uv run pytest tests/test_solutions.py -k patchify -v`;
+(b) and (c) show their own result. Without `CHECK=exercises`, the tests check our
+solutions.
 
 - **(a) `exercise_a_patchify.py`** — implement the `patchify` function from
   scratch with numpy (reshape → transpose → reshape). This is a ViT's very first
@@ -318,6 +333,12 @@ dataset-swap solution actually runs (~12 s). Deselect it with `-m "not slow"`.
   a confusion matrix, and confidence-scored predictions;
 - run **CLIP zero-shot** classification and articulate when a generalist
   pretrain beats fine-tuning and when it does not.
+
+## Next
+
+[Module 09](../09-diffusion/README.md): this module classified images. Module 09
+makes them: it trains a network that starts from pure noise and removes it step
+by step.
 
 ## Links
 

@@ -3,11 +3,18 @@
 (a) and (b) run on the CPU in well under a second. (c) loads MiniLM on the
 CPU from the Hugging Face cache (src/embed.py fetches it) and is skipped
 without it.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -15,10 +22,20 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_bm25, or exercise_a_bm25 when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
 
 DOCS = ["a cat sat", "a dog sat on a mat", "cats and dogs"]
 
@@ -37,7 +54,8 @@ def test_bm25_by_hand_value():
 
 def test_bm25_solution_matches_script_and_scan():
     import bm25
-    import solution_a_bm25 as sol
+
+    sol = load("a_bm25")
 
     docs = DOCS + ["The Cat, the dog and the CAT.", "Café au lait", "cafe 2016 cats"]
     postings, lengths = sol.build_index(docs)
@@ -62,7 +80,7 @@ KNOWN = [  # (prediction, gold, exact match, F1), each worked by hand
     ("The Denver Broncos!", "Denver Broncos", 1.0, 1.0),           # article and punctuation dropped
     ("Broncos", "Denver Broncos", 0.0, 2 / 3),                       # P 1, R 1/2
     ("Denver Broncos won", "Denver Broncos", 0.0, 0.8),              # P 2/3, R 1
-    ("cat cat", "the cat", 0.0, 2 / 3),                              # shared 1: P 1/2, R 1
+    ("cat cat cat", "the cat cat", 0.0, 0.8),                        # shared 2: P 2/3, R 1
     ("1,000 men", "1000 men", 1.0, 1.0),                             # the comma goes
     ("an apple", "apple", 1.0, 1.0),
     ("theatre", "the atre", 0.0, 0.0),                               # "the" only as a whole word
@@ -73,8 +91,9 @@ KNOWN = [  # (prediction, gold, exact match, F1), each worked by hand
 
 @pytest.mark.parametrize("pred,gold,em,f1", KNOWN)
 def test_squad_metric_known(pred, gold, em, f1):
-    import solution_b_squad_f1 as sol
     import squad_metric
+
+    sol = load("b_squad_f1")
 
     for mod in (squad_metric, sol):
         assert mod.exact(pred, gold) == em
@@ -95,9 +114,10 @@ def test_rag_extract():
 
 
 # ------------------------------------------------------------ (c) embed
-def test_mean_pool_ignores_padding():
+def test_embed_mean_pool_ignores_padding():
     import embed
-    import solution_c_embed_search as sol
+
+    sol = load("c_embed_search")
 
     torch.manual_seed(0)
     h = torch.randn(2, 5, 8)
@@ -123,7 +143,8 @@ def test_embed_by_hand_matches_cache():
 
     import data
     import embed
-    import solution_c_embed_search as sol
+
+    sol = load("c_embed_search")
 
     cache = embed.cache_dir() / "minilm_paragraphs.npy"
     if not (_minilm_cached() and cache.exists()):

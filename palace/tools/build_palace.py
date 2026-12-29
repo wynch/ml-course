@@ -19,12 +19,18 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "source" / "palace.json"
 COURSE = HERE.parents[1]
 
+# A dotted stem (01-gradient-descent.fr.html) is a built translation, not a page.
 EXPL = {p.stem.split("-")[0]: p.name for p in (COURSE / "explorables").glob("*.html")
-        if p.stem not in ("index", "05b-architecture-explorer")}
+        if p.stem not in ("index", "05b-architecture-explorer") and "." not in p.stem}
 SLUG = {p.name.split("-")[0]: p.name for p in (COURSE / "modules").iterdir() if p.is_dir()}
 
 def links(m):
     return {"module": SLUG[m], "explorable": EXPL[m], "quiz": m}
+
+# The second page of a lesson in two parts, by module: the one other page a stop may open (its "lesson" in loci.json).
+sys.path.insert(0, str(COURSE / "scripts"))
+from build_reader import SECOND_PARTS
+PART_2 = {module: part[0] for module, part in SECOND_PARTS.items()}
 
 FLOORS = [
     {"id": "garden", "level": 0, "name": "The old garden",
@@ -94,6 +100,9 @@ ROOMS = [
     ("24", "The lever shed", "yard", 0, [46, -16, 56, -4], "ink"),
     ("26", "The marking hut", "yard", 0, [34, -16, 46, -4], "ink"),
     ("35", "The greenhouse", "yard", 0, [22, -16, 34, -4], "ink"),
+    # The yard row is full from the tower to the outside stair, so module 36 starts a second row: it stands
+    # behind the greenhouse and has one door, in the greenhouse's back wall. No room of the first row moved.
+    ("36", "The proof house", "yard", 0, [22, -28, 34, -16], "ink"),
     ("25", "The sand table", "yard", 0, [10, -16, 22, -4], "ink"),
     ("31", "The camera obscura", "yard", 0, [0, -16, 10, -4], "ink"),
     ("15", "The map room", "tower", 0, [-10, -16, 0, -4], "faint"),
@@ -124,6 +133,7 @@ DOORS = [
     ("20", "22"), ("22", "34"), ("34", "21"), ("21", "10"),
     ("10", "outside_stair"), ("outside_stair", "yard_path"),
     *[(r, "yard_path") for r in ("24", "26", "35", "25", "31")],
+    ("35", "36"),
     ("31", "15"), ("yard_path", "tower_stair"),
     *[(r, "tower_stair") for r in ("15", "11", "12", "13", "32")],
 ]
@@ -133,11 +143,16 @@ DOORS = [
 # its module.
 ROUTE = ["00a", "00b", "00c", "01", "02", "05a", "14", "16", "30", "03", "04", "08", "05",
          "07", "18", "27", "09", "33", "19", "06", "29", "17", "23", "28", "20", "22", "34",
-         "21", "10", "24", "26", "35", "25", "31", "15", "11", "12", "13", "32"]
+         "21", "10", "24", "26", "35", "36", "25", "31", "15", "11", "12", "13", "32"]
 
 # Steps that do not take the shortest door path. From the gate the walk goes into the
 # stair core and east down the residual corridor, so the stream is met at its source.
-VIA = {("03", "04"): ["core", "residual_corridor"]}
+VIA = {("03", "04"): ["core", "residual_corridor"],
+       # The proof house has one door, so the walk leaves it the way it came: back through the greenhouse.
+       ("36", "25"): ["35", "yard_path"]}
+
+# The only steps that may cross a room, and the room each crosses: one already visited, on the way back out.
+BACK_THROUGH = {("36", "25"): {"35"}}
 
 LOCI = json.loads((HERE.parent / "source" / "loci.json").read_text())["rooms"]
 
@@ -146,6 +161,8 @@ def locus(o, rid, k, kept):
            "image": o["image"], "moves": o["moves"] if o.get("moves_ok", True) else [],
            "moves_unshown": [] if o.get("moves_ok", True) else o["moves"],
            "card": o["card"], "checked": o["checked"], "links": links(rid)}
+    if "lesson" in o:
+        out["links"]["lesson"] = o["lesson"]
     if kept:
         out["formation"] = o["formation"]
     else:
@@ -195,6 +212,7 @@ LANDMARKS = [
     {"id": "glass_over_atrium", "where": "06", "what": "The tailor's room floor is glass over the atrium: thin matrices are added above the frozen block."},
     {"id": "grate_over_shelves", "where": "28", "what": "The north row is one storey high with a skylight roof; from the first-floor gallery outside the three-coin room you look down through the skylight onto the scriptorium's KV shelves (07), which 28 also rounds."},
     {"id": "outside_stair", "where": "outside_stair", "what": "The only way from the house's top floor to the yard is the outside stair from the workshop of hands: agents are where the model starts to act."},
+    {"id": "back_door", "where": "36", "what": "The proof house stands behind the greenhouse and its only door is in the greenhouse's back wall: modules 35 and 36 share one idea, a checker that keeps what passes, and the kernel is the strictest checker. The walk goes in through the greenhouse and comes back out the same way."},
     {"id": "tower", "where": "32", "what": "The tower stands at the south-west corner and is the tallest thing. From the lookout you see the whole roof, the yard and, far east, the garden: the place to rehearse the walk."},
 ]
 
@@ -240,7 +258,8 @@ def validate(p):
         for x, y in zip(chain, chain[1:]):
             if y not in nodes[x]["doors"]:
                 errs.append(f"route step {s1['n']}: no door {x}-{y}")
-        if any(v not in HALL_IDS for v in s1["via"]):
+        back = BACK_THROUGH.get((s0["room"], s1["room"]), set())
+        if any(v not in HALL_IDS and v not in back for v in s1["via"]):
             errs.append(f"route step {s1['n']} crosses a room")
     moves = json.loads((HERE / "moves_index.json").read_text())["moves"]
     for r in p["rooms"]:
@@ -260,6 +279,8 @@ def validate(p):
                 elif moves[mv].get("module") not in (None, r["module"]):
                     errs.append(f"{o['id']}: move {mv} links {moves[mv]['module']}, not {r['module']}")
             L = o["links"]
+            if "lesson" in L and L["lesson"] != PART_2.get(L["module"]):
+                errs.append(f"{o['id']}: {L['lesson']} is not the second page of {L['module']}")
             for f in (COURSE / "explorables" / L["explorable"], COURSE / "quizzes" / f"{L['quiz']}.html", COURSE / "modules" / L["module"] / "README.md"):
                 if not f.exists():
                     errs.append(f"{o['id']}: missing {f}")

@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -211,14 +212,14 @@ const QUESTIONS = [
           "return (1 - alpha) * ce + alpha * T * T * kl",
     file: "modules/23-compression/python/src/distil.py",
     options: [
-      "The soft term's gradients shrink about fourfold against the CE term's, so the teacher counts for less than α says.",
+      "The soft term's gradients shrink about fourfold beside the CE term's.",
       "Nothing: T² is a constant, and constants do not change gradients.",
-      "The loss can turn negative.",
-      "The student copies the teacher's top choice only."
+      "The loss can turn negative once the student beats the teacher.",
+      "The student copies only the teacher's top choice, as with a one-hot label."
     ],
     answer: 0,
     explain: "Dividing logits by T scales the soft term's gradient by about 1/T² (Hinton et al., 2015). The T² " +
-             "puts it back on CE's scale, so α keeps its meaning when you change T. A constant factor on one of " +
+             "puts it back on CE's scale, so α keeps its meaning when you change T; without it, the teacher counts for less than α says. A constant factor on one of " +
              "two terms does change the balance between them.",
     source: "modules/23-compression/README.md §1 · solutions/solution_a_distil_loss.py"
   },
@@ -239,9 +240,9 @@ const QUESTIONS = [
     text: "<b>Predict.</b> Quantise every SmolLM2 weight to 4 bits, once with one scale and bias per row " +
           "(960 or 2,560 weights) and once per group of 64. The untouched model scores 16.07. Which pair is closest?",
     options: [
-      "Per row 17, group 64 16.5: rows are long enough to average out.",
-      "Per row 19.9, group 64 36.1: small groups have too few weights to set a range.",
-      "Both about 20: the bits per weight are nearly the same.",
+      "Per row 17.0, group 64 16.5.",
+      "Per row 19.9, group 64 36.1.",
+      "About 20 both ways.",
       "Per row 36.1, group 64 19.9."
     ],
     answer: 3,
@@ -257,12 +258,12 @@ const QUESTIONS = [
     text: "The hand 4-bit model of section 3 generated 68.7 tokens per second, the untouched one 69.3. Why no gain?",
     options: [
       "The Mac's GPU cannot run 4-bit arithmetic at all.",
-      "It rounds the weights, then stores them back as float32: the model reads as many bytes and does the same work.",
+      "It puts the rounded weights back as float32: same bytes, same work.",
       "The rounding errors force the model to generate more tokens.",
-      "4-bit weights are always slower than float32 ones."
+      "Unpacking 4-bit weights costs the time that reading them saves."
     ],
     answer: 1,
-    explain: "Fake quantisation measures the damage rounding does, not speed or memory. MLX keeps the 4-bit integers " +
+    explain: "This is fake quantisation: the model reads as many bytes as before. It measures the damage rounding does, not speed or memory. MLX keeps the 4-bit integers " +
              "and multiplies with them; its 4-bit copy ran at 398.9 tokens per second against 148.3 for its bf16 one.",
     source: "modules/23-compression/README.md §3, §4 · results/quant.json → rows[*].speed"
   },
@@ -273,7 +274,7 @@ const QUESTIONS = [
           "<b>Type the rise in percent</b>, to the nearest whole number.",
     answer: 24, tol: 1, tolLabel: "± 1",
     placeholder: "e.g. 10",
-    explain: "19.936 / 16.071 = 1.24, a rise of 24%. int8 per row, at twice the bytes, rose only to 16.12. Small models trained " +
+    explain: "19.936 / 16.071 = 1.24, a rise of 24%. int8 per row, at 1.8 times the bytes, rose only to 16.12. Small models trained " +
              "on many tokens for their size, like this 360M one, lose more at low bits (Ouyang et al., 2024); GPTQ and AWQ aim to lose less.",
     source: "modules/23-compression/results/quant.json → rows[*].ppl"
   },
@@ -300,13 +301,13 @@ const QUESTIONS = [
     text: "The distilled student beat the one from scratch by 0.032 to 0.043 nats on three seeds, while the " +
           "scratch students alone spread over 0.029. Why is the gap still readable?",
     options: [
-      "Because three seeds are enough for any comparison.",
+      "Because three seeds are enough for any comparison of two models.",
       "Because the validation split is large.",
-      "Because each pair shares its initial weights and its batches, so the seed's luck cancels within a pair.",
-      "Because the teacher's loss is lower than both."
+      "Because each pair shares its initial weights and its batches.",
+      "Because the teacher's loss is lower than that of both students."
     ],
     answer: 2,
-    explain: "Same start, same 1,000 batches, only the loss differs: within a pair the gap is the loss's doing. " +
+    explain: "Same start, same 1,000 batches, only the loss differs: within a pair the seed's luck cancels, and the gap is the loss's doing. " +
              "Across seeds the level moves by about as much as the gap. Still one setting of T, α and steps: a " +
              "demo, not a measurement of distillation in general.",
     source: "modules/23-compression/results/distil.json → runs, gap_scratch_minus_distil · figures/distil.png"
@@ -328,9 +329,9 @@ const QUESTIONS = [
     text: "Magnitude pruning at 30% zeroed 26.1% of SmolLM2's parameters. How much smaller is the saved model?",
     options: [
       "26.1% smaller: every zero is a weight not stored.",
-      "Not smaller at all as stored: the matrices keep their shape. A gain needs a sparse format or hardware that skips zeros, such as 2:4.",
+      "No smaller as stored: the matrices keep their shape.",
       "Half the size, since zeros compress to nothing.",
-      "Larger, since a mask must be stored as well."
+      "Larger, since a mask must be stored to mark the zeros."
     ],
     answer: 1,
     explain: "The script writes zeros into dense matrices; they take as many bytes as before. Sparse storage, or the " +
@@ -372,7 +373,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -676,5 +677,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

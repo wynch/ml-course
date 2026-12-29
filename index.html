@@ -42,6 +42,11 @@ a{color:var(--accent)}
 .topbar a.back{font-size:.85rem;text-decoration:none;border:1px solid var(--line);
   padding:.28rem .7rem;border-radius:999px;color:var(--ink)}
 .topbar a.back:hover{border-color:var(--accent);color:var(--accent)}
+.topbar .langs{display:flex;gap:.1rem;font-family:var(--mono);font-size:.74rem}
+.topbar .langs a{padding:.24rem .42rem;border-radius:999px;color:var(--muted);text-decoration:none}
+.topbar .langs a[href]:hover{color:var(--accent)}
+.topbar .langs a[aria-current]{color:var(--ink);background:var(--line)}
+.topbar .langs a[aria-disabled]{opacity:.45}
 
 main{max-width:1120px;margin:0 auto;padding:clamp(1rem,3vw,2rem) clamp(.9rem,3vw,2rem) 3rem}
 
@@ -102,7 +107,7 @@ footer p{margin:.3rem 0;max-width:74ch}
 <body>
 <header class="topbar">
   <h1>Build ML From Scratch</h1>
-  <span class="count">39 modules · 39 explorables · 390 quiz questions</span>
+  <span class="count">40 modules · 40 explorables · 400 quiz questions</span>
   <span class="spacer"></span>
   <a class="back" href="reader/">Reader</a>
   <a class="back" href="map.html">Course map</a>
@@ -113,6 +118,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   <a class="back" href="research/index.html">Research</a>
   <a class="back" href="moves/index.html">100 moves</a>
   <a class="back" href="palace/index.html">Model house</a>
+  <nav class="langs" aria-label="Language"><!-- i18n:switcher --><a hreflang="en" lang="en" title="English" href="index.html" aria-current="page">EN</a><a hreflang="fr" lang="fr" title="Français" href="index.fr.html">FR</a><a hreflang="es" lang="es" title="Español" href="index.es.html">ES</a><!-- /i18n:switcher --></nav>
 </header>
 
 <main>
@@ -126,10 +132,18 @@ footer p{margin:.3rem 0;max-width:74ch}
       maps, denoising trajectories — because intuition comes from images, not equations alone. And you
       write the core algorithms in two languages: <code>Python</code> for reach and ecosystem, and
       <code>Zig</code> for understanding, where nothing is hidden and memory is explicit.</p>
-    <p>New: an optional prologue, <strong>Track 0 · Origins</strong> — the classic math behind modern
+    <p>The course has two halves. <strong>Part one: build it</strong> (modules 01–10 and 33) ends
+      with a model that reads, sees, draws and acts. <strong>Part two: question it</strong> (modules
+      11–36) asks what is inside that model, why training works and when a result can be trusted.
+      Each lesson there is a small experiment that runs on a laptop.</p>
+    <p><strong>Before you start:</strong> you need some Python, derivatives and matrix products, and an
+      Apple-silicon Mac for the labs; any browser will do for the lessons, the explorables and the quizzes. Allow
+      about 74 hours, or 31 for part one alone, which is a whole course; no learner has tested these
+      estimates yet.</p>
+    <p>Start at module 01. <strong>Track 0 · Origins</strong> is an optional side track — the classic math behind modern
       ML, after Anil Ananthaswamy's <em>Why Machines Learn</em>. A perceptron with a proof, Bayes,
-      k-NN, PCA, k-means, kernels, Hopfield memories and double descent, all at numpy level. Take it before the
-      main line or alongside it.</p>
+      k-NN, PCA, k-means, kernels, Hopfield memories and double descent, all at numpy level. Take it after
+      Foundations, or dip into it later; it leads back into the main line at module 04.</p>
     <ul class="tracknote">
       <li><span class="dot d0"></span>Origins · 00a–00c (optional)</li>
       <li><span class="dot d1"></span>Foundations · 01–03</li>
@@ -137,10 +151,10 @@ footer p{margin:.3rem 0;max-width:74ch}
       <li><span class="dot d3"></span>Breadth · 08–10, 33</li>
       <li><span class="dot d4"></span>Looking inside · 11–13, 32</li>
       <li><span class="dot d5"></span>How learning works · 14–16, 29–30</li>
-      <li><span class="dot d6"></span>Other recipes · 17–18, 27</li>
-      <li><span class="dot d7"></span>Why they work · 19–20</li>
+      <li><span class="dot d6"></span>Signal and memory · 17–18, 27</li>
+      <li><span class="dot d7"></span>Scale and context · 19–20</li>
       <li><span class="dot d8"></span>Using models well · 21–23, 28, 34</li>
-      <li><span class="dot d9"></span>Acting and planning · 24–26, 31, 35</li>
+      <li><span class="dot d9"></span>Acting and planning · 24–26, 31, 35–36</li>
     </ul>
   </section>
 
@@ -151,7 +165,7 @@ footer p{margin:.3rem 0;max-width:74ch}
       <div class="meta"><span class="pill t0">Read anywhere</span></div>
       <h3>Offline reader — the whole course as an installable offline app</h3>
       <p class="hook">Every lesson, figure, explorable and quiz in one app you can install and keep.
-        Search across all thirty-nine modules, tick labs off as you finish them, and read the entire
+        Search across all forty modules, tick labs off as you finish them, and read the entire
         course on a plane: after the first visit nothing needs the network. Progress lives in this
         browser, and you can export it as JSON to move it to another device.</p>
       <span class="go">Open the reader →</span>
@@ -161,7 +175,7 @@ footer p{margin:.3rem 0;max-width:74ch}
       <span class="glyph" aria-hidden="true">🕹</span>
       <div class="meta"><span class="pill t2">Interactive</span></div>
       <h3>Explorables</h3>
-      <p class="hook">Thirty-seven single-file, in-browser explainers — one per module. Snap a perceptron
+      <p class="hook">Forty single-file, in-browser explainers — one per module. Snap a perceptron
         line onto its bound, roll a ball down a loss surface, step through BPE merges, scrub an attention
         matrix, watch a real 50k-parameter denoiser pull a spiral back out of noise. Where a module
         produced real artifacts, the page inlines them.</p>
@@ -182,7 +196,7 @@ footer p{margin:.3rem 0;max-width:74ch}
       <span class="glyph" aria-hidden="true">✅</span>
       <div class="meta"><span class="pill t1">Check yourself</span></div>
       <h3>Quizzes</h3>
-      <p class="hook">Thirty-seven self-graded quizzes, ten questions each, every one grounded in that module's own
+      <p class="hook">Forty self-graded quizzes, ten questions each, every one grounded in that module's own
         code, figures and measured numbers. Each question locks when you answer and explains why the right
         answer is right — and why the tempting one is not.</p>
       <span class="go">Take a quiz →</span>
@@ -192,7 +206,7 @@ footer p{margin:.3rem 0;max-width:74ch}
       <span class="glyph" aria-hidden="true">📚</span>
       <div class="meta"><span class="pill t3">The course</span></div>
       <h3>Modules, code &amp; figures</h3>
-      <p class="hook">The course itself lives in the repository: thirty-nine module walkthroughs, runnable
+      <p class="hook">The course itself lives in the repository: forty module walkthroughs, runnable
         <code>uv</code> scripts, exercises with solutions, and the generated figures. Clone it and work
         through the modules in order — foundations are load-bearing for everything after.</p>
       <span class="go">Browse the repository →</span>

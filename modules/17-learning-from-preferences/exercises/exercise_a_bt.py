@@ -13,7 +13,7 @@ Predict before you run: with 30 comparisons among 12 items, is Kendall's tau
 between the hidden and fitted scores above or below 0.8? And with 1,000?
 
     uv run python ../exercises/exercise_a_bt.py
-    uv run pytest tests/test_solutions.py -k bt -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k bt -v
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def bt_grad(s: np.ndarray, w: np.ndarray, l: np.ndarray) -> np.ndarray:
     """Gradient of mean(-log sigmoid(s[w] - s[l])) with respect to s. w, l: index arrays."""
     # TODO(you): one value per pair, then add it into the winners' entries
     # and subtract it from the losers' (np.add.at handles repeated indices).
-    ...
+    raise NotImplementedError("exercise_a_bt.py: bt_grad is not written yet")
 
 
 def fit(w: np.ndarray, l: np.ndarray, n_items: int, steps: int = 4000, lr: float = 4.0) -> np.ndarray:
@@ -44,7 +44,7 @@ def fit(w: np.ndarray, l: np.ndarray, n_items: int, steps: int = 4000, lr: float
     for _ in range(steps):
         # TODO(you): a gradient step (add 1e-4 * s to the gradient, so an item
         # that never lost stays finite), then centre s.
-        ...
+        raise NotImplementedError("exercise_a_bt.py: fit is not written yet")
     return s
 
 

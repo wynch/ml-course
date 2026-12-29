@@ -3,10 +3,17 @@
 Tests (a) use module 04's tiny GPT on the CPU and take a second. Tests (b) and
 (c) load SmolLM2-360M once (it is cached in ~/.cache/huggingface after
 module 05) and run a handful of short forward passes.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -15,10 +22,19 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402  (MPS guard before torch)
 import torch  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_hooks, or exercise_a_hooks when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 # --------------------------------------------------------------- (a) hooks
@@ -31,7 +47,8 @@ def tiny():
 
 def test_hooks_read_matches_script(tiny):
     import hooks
-    import solution_a_hooks as sol
+
+    sol = load("a_hooks")
 
     model, tok = tiny
     ids = torch.tensor(tok.encode(sol.TEXT))
@@ -44,7 +61,8 @@ def test_hooks_read_matches_script(tiny):
 
 def test_hooks_are_removed_and_edit_works(tiny):
     import hooks
-    import solution_a_hooks as sol
+
+    sol = load("a_hooks")
 
     model, tok = tiny
     ids = torch.tensor(tok.encode(sol.TEXT))
@@ -74,9 +92,10 @@ def smol():
     return load_hf_model(), load_tokenizer()
 
 
-def test_probe_plain_hooks_match_nnsight(smol):
+def test_probe_residuals_match_nnsight(smol):
     import probe
-    import solution_b_plain_probe as sol
+
+    sol = load("b_plain_probe")
 
     model, tok = smol
     plain = sol.last_token_residuals_plain(model, tok, sol.SENTENCES)
@@ -88,9 +107,10 @@ def test_probe_plain_hooks_match_nnsight(smol):
 
 def test_probe_plateau_rule():
     import probe
-    import solution_b_plain_probe as sol
 
-    acc = [0.5, 0.6, 0.86, 0.80, 0.87, 0.88, 0.86]
+    sol = load("b_plain_probe")
+
+    acc = [0.5, 0.6, 0.86, 0.80, 0.875, 0.88, 0.86]
     assert sol.plateau_layer(acc) == 4
     assert sol.plateau_layer(acc, 3.0) == 2
     res = common.read_results("probe")
@@ -99,7 +119,7 @@ def test_probe_plateau_rule():
 
 
 def test_patch_cells(smol):
-    import solution_c_patch_cell as sol
+    sol = load("c_patch_cell")
 
     model, tok = smol
     assert sol.normalised_score(3.0, 3.0, -1.0) == 1.0

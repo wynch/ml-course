@@ -9,11 +9,16 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n  # noqa: E402
+from build_reader import heading_slugs  # noqa: E402
+
 STRAY_MODULE_LINK = re.compile(r'href="(?:\.\./)*/?modules/[^"]*"')
 # GitHub Pages serves the reader from /ml-course/reader/, so a root-absolute
 # URL escapes the reader and 404s. Every internal reference must be relative.
@@ -49,60 +54,42 @@ def resolves(reader: Path, target: str) -> bool:
     return destination.is_file()
 
 
+def read_payload(reader: Path, lang: str = "en") -> dict:
+    """One language's course text, as its shell loads it."""
+    text = (reader / i18n.sibling("course-content.js", lang)).read_text()
+    return json.loads(text.split("=", 1)[1].rstrip().rstrip(";"))
+
+
+def local_page(path: str, payload: dict) -> str:
+    """app.js localPage(): a bundled page's sibling in the payload's language."""
+    lang = payload.get("lang", "en")
+    if lang == "en":
+        return path
+    if path.endswith(".html"):
+        file = path
+    elif re.search(r"\.[a-z0-9]+$", path, re.I):
+        return path
+    else:
+        file = f"{path.rstrip('/')}/index.html"
+    local = i18n.sibling(file, lang)
+    return local if local in payload.get("pages", []) else path
+
+
 def check_links(reader: Path) -> int:
     """Every link the reader can present must land on a file or a folder page.
 
     This replays what app.js does with a markdown link and what the browser does
     with an href in a bundled page, then resolves the result on disk. It is the
     check that folder links need: a link to exercises/ is only alive because
-    build_reader.py writes an index.html into it.
+    build_reader.py writes an index.html into it. Each language's course text
+    is replayed the same way, with its own translated pages.
     """
-    payload = json.loads(
-        (reader / "course-content.js").read_text().split("=", 1)[1].rstrip().rstrip(";")
-    )
-    pages = payload["guides"] + payload["modules"]
     dead: list[str] = []
     checked = 0
-
-    def page_for(path: str):
-        for candidate in pages:
-            if candidate["path"] in (path, f"{path.rstrip('/')}/README.md"):
-                return candidate
-        return None
-
-    for page in pages:
-        base = "/".join(page["path"].split("/")[:-1])
-        if page.get("explorable"):
-            checked += 1
-            if not resolves(reader, page["explorable"]):
-                dead.append(f"{page['id']} explorable -> {page['explorable']}")
-        for source in MARKDOWN_IMAGE.findall(page["markdown"]):
-            if re.match(r"^(https?:|data:|/)", source):
-                continue
-            target = f"content/{normalize(f'{base}/{source}')}"
-            checked += 1
-            if not resolves(reader, target):
-                dead.append(f"{page['id']} image {source} -> {target}")
-        for raw in MARKDOWN_LINK.findall(page["markdown"]):
-            href = raw.strip().strip("<>")
-            if re.match(r"^(https?:|mailto:|#)", href):
-                continue
-            resolved = normalize(f"{base}/{href.split('#')[0]}")
-            if page_for(resolved):
-                continue  # an in-app lesson route, not a file
-            bundled = any(
-                resolved == root or resolved.startswith(f"{root}/")
-                for root in ASSET_ROOTS
-            )
-            if bundled:
-                target = resolved
-            else:
-                target = f"content/{resolved}"
-                if VIEWABLE.search(resolved):
-                    target += ".html"
-            checked += 1
-            if not resolves(reader, target):
-                dead.append(f"{page['id']} link {href} -> {target}")
+    for lang in i18n.LANGUAGES:
+        count, lost = check_lesson_links(reader, read_payload(reader, lang))
+        checked += count
+        dead += lost
 
     for html in sorted(reader.rglob("*.html")):
         directory = html.parent.relative_to(reader).as_posix()
@@ -123,6 +110,64 @@ def check_links(reader: Path) -> int:
     return checked
 
 
+def check_lesson_links(reader: Path, payload: dict) -> tuple[int, list[str]]:
+    """The links and figures of one language's lessons: (checked, dead)."""
+    label = payload.get("lang", "en")
+    pages = payload["guides"] + payload["modules"] + payload["parts"]
+    dead: list[str] = []
+    checked = 0
+    # app.js opens an id that is not there with its runs of dashes made one.
+    headings = {page["id"]: set(heading_slugs(page["markdown"])) for page in pages}
+
+    def page_for(path: str):
+        for candidate in pages:
+            if candidate["path"] in (path, f"{path.rstrip('/')}/README.md"):
+                return candidate
+        return None
+
+    for page in pages:
+        base = "/".join(page["path"].split("/")[:-1])
+        if page.get("explorable"):
+            checked += 1
+            if not resolves(reader, local_page(page["explorable"], payload)):
+                dead.append(f"{label} {page['id']} explorable -> {page['explorable']}")
+        for source in MARKDOWN_IMAGE.findall(page["markdown"]):
+            if re.match(r"^(https?:|data:|/)", source):
+                continue
+            target = f"content/{normalize(f'{base}/{source}')}"
+            checked += 1
+            if not resolves(reader, target):
+                dead.append(f"{label} {page['id']} image {source} -> {target}")
+        for raw in MARKDOWN_LINK.findall(page["markdown"]):
+            href = raw.strip().strip("<>")
+            if re.match(r"^(https?:|mailto:)", href):
+                continue
+            file, _, anchor = href.partition("#")
+            resolved = normalize(f"{base}/{file}")
+            target_page = page_for(resolved) if file else page
+            if target_page:  # an in-app lesson route, not a file
+                heading = target_page.get("anchors", {}).get(anchor, anchor) if file else anchor
+                if anchor:
+                    checked += 1
+                    if not {heading, re.sub("-+", "-", heading)} & headings[target_page["id"]]:
+                        dead.append(f"{label} {page['id']} link {href} -> no such heading")
+                continue
+            bundled = any(
+                resolved == root or resolved.startswith(f"{root}/")
+                for root in ASSET_ROOTS
+            )
+            if bundled:
+                target = local_page(resolved, payload)
+            else:
+                target = f"content/{resolved}"
+                if VIEWABLE.search(resolved):
+                    target += ".html"
+            checked += 1
+            if not resolves(reader, target):
+                dead.append(f"{label} {page['id']} link {href} -> {target}")
+    return checked, dead
+
+
 # The service worker warms offline-assets.json in this order; explorables,
 # quizzes, research, moves, the palace and games must come straight after the shell.
 OFFLINE_GROUPS = ["core", *ASSET_ROOTS, "lessons", "rest"]
@@ -136,10 +181,23 @@ def check_offline_list(reader: Path) -> list[str]:
     manifest = json.loads((reader / "offline-assets.json").read_text())
     if not isinstance(manifest, dict) or "groups" not in manifest:
         raise RuntimeError("offline-assets.json must hold priority groups")
-    order = [group["id"] for group in manifest["groups"]]
+    # The groups the service worker warms come first, in priority order; then
+    # one group per language, which the reader fetches in that language.
+    order = [group["id"] for group in manifest["groups"] if not group.get("lang")]
     if order != OFFLINE_GROUPS:
         raise RuntimeError(f"offline groups out of order: {order}")
+    local = [group["lang"] for group in manifest["groups"] if group.get("lang")]
+    if local != list(i18n.LANGS) or [group["id"] for group in manifest["groups"]] != order + local:
+        raise RuntimeError(f"offline list needs one group per language, after the others: {local}")
     groups = {group["id"]: group["urls"] for group in manifest["groups"]}
+    for lang in i18n.LANGS:
+        strays = [asset for asset in groups[lang] if i18n.lang_of(asset) != lang]
+        if strays:
+            raise RuntimeError(f"files in the {lang} offline group that are not {lang}: {strays[:5]}")
+    for group in OFFLINE_GROUPS:
+        strays = [asset for asset in groups[group] if i18n.lang_of(asset)]
+        if strays:
+            raise RuntimeError(f"translated files in the {group} offline group: {strays[:5]}")
     assets = [url for group in manifest["groups"] for url in group["urls"]]
     if len(assets) < 250:
         raise RuntimeError(f"offline asset list is unexpectedly small ({len(assets)})")
@@ -159,7 +217,10 @@ def check_offline_list(reader: Path) -> list[str]:
             for path in (reader / root).rglob("*")
             if path.is_file()
         )
-        misplaced = [path for path in files if path in listed and path not in groups[root]]
+        misplaced = [
+            path for path in files
+            if path in listed and path not in groups[i18n.lang_of(path) or root]
+        ]
         if misplaced:
             raise RuntimeError(f"{root} files outside their priority group: {misplaced[:5]}")
 
@@ -173,9 +234,17 @@ def check_offline_list(reader: Path) -> list[str]:
     if missing:
         raise RuntimeError(f"model house files left out of the offline list: {missing}")
 
-    # <lk-review> reloads a quiz by its JSON path, so every quiz file must be saved.
+    # <lk-review> reloads a quiz by its JSON path, so every quiz must have one in
+    # each language, and every one must be saved.
+    pages = [path for path in (reader / "quizzes").glob("*.html") if re.fullmatch(r"\d\w+", path.stem)]
+    missing = [name for path in pages for lang in i18n.LANGUAGES
+               if not (path.parent / (name := i18n.sibling(f"{path.stem}.json", lang))).is_file()]
+    if missing and shutil.which("node"):
+        raise RuntimeError(f"quizzes without a question bank (scripts/build_banks.mjs): {missing[:5]}")
+    if missing:
+        print("note: no node here, so \"Due today\" misses the questions of quizzes 00a to 33")
     quiz_files = sorted(path.relative_to(reader).as_posix() for path in (reader / "quizzes").glob("*.json"))
-    missing = [path for path in quiz_files if path not in groups["quizzes"]]
+    missing = [path for path in quiz_files if path not in groups[i18n.lang_of(path) or "quizzes"]]
     if missing:
         raise RuntimeError(f"quiz JSON files left out of the offline list: {missing}")
 
@@ -184,13 +253,36 @@ def check_offline_list(reader: Path) -> list[str]:
         if core not in groups["core"]:
             raise RuntimeError(f"the reader shell is missing {core} from the offline list")
 
+    # Each language: its shell, its app and its course text, and every page
+    # the course text says exists in that language.
+    for lang in i18n.LANGS:
+        for name in ("index.html", "app.js", "course-content.js"):
+            if i18n.sibling(name, lang) not in groups[lang]:
+                raise RuntimeError(f"the {lang} shell is missing {i18n.sibling(name, lang)} from the offline list")
+        local_payload = read_payload(reader, lang)
+        if local_payload.get("lang") != lang:
+            raise RuntimeError(f"course-content.{lang}.js says its language is {local_payload.get('lang')!r}")
+        for page in local_payload["pages"]:
+            if not (reader / page).is_file():
+                raise RuntimeError(f"course-content.{lang}.js lists a page the reader lacks: {page}")
+            if page not in groups[lang]:
+                raise RuntimeError(f"{lang} page left out of the offline list: {page}")
+        ids = [(page["id"], page.get("track")) for page in local_payload["modules"]]
+        if ids != [(page["id"], page.get("track")) for page in read_payload(reader)["modules"]]:
+            raise RuntimeError(f"course-content.{lang}.js does not hold the same modules as the English one")
+
     lessons = manifest.get("lessons", {})
-    payload = json.loads(
-        (reader / "course-content.js").read_text().split("=", 1)[1].rstrip().rstrip(";")
-    )
+    payload = read_payload(reader)
+    tracks = {track["id"] for track in payload["tracks"]}
+    strays = [module["id"] for module in payload["modules"] if module["track"] not in tracks]
+    if strays:
+        raise RuntimeError(f"modules whose track is not in the track list: {strays[:5]}")
     for module in payload["modules"]:
         if module["id"] not in lessons:
             raise RuntimeError(f"lesson {module['id']} has no entry in the offline list")
+        if module["explorable"] not in groups["explorables"]:
+            raise RuntimeError(f"explorable {module['explorable']} is not saved offline")
+    for module in payload["modules"] + payload["parts"]:
         base = "/".join(module["path"].split("/")[:-1])
         figures = [
             f"content/{normalize(f'{base}/{source}')}"
@@ -200,8 +292,6 @@ def check_offline_list(reader: Path) -> list[str]:
         lost = [figure for figure in figures if (reader / figure).is_file() and figure not in listed]
         if lost:
             raise RuntimeError(f"lesson {module['id']} figures left out of the offline list: {lost[:3]}")
-        if module["explorable"] not in groups["explorables"]:
-            raise RuntimeError(f"explorable {module['explorable']} is not saved offline")
 
     blobs = [asset for asset in assets if OFFLINE_BLOB.search(asset.removesuffix(".html"))]
     if blobs:
@@ -248,6 +338,10 @@ def check_build_stamp(reader: Path) -> str:
         raise RuntimeError("reader/index.html has no build-date meta (YYYY-MM-DD HH:MM)")
     if f'const BUILD = "{build[1]}";' not in (reader / "sw.js").read_text():
         raise RuntimeError(f"reader/sw.js does not carry the page's build id {build[1]}")
+    for lang in i18n.LANGS:
+        name = i18n.sibling("index.html", lang)
+        if f'<meta name="build" content="{build[1]}">' not in (reader / name).read_text():
+            raise RuntimeError(f"reader/{name} does not carry the build id {build[1]}")
     unstamped = [
         path.relative_to(reader).as_posix()
         for path in sorted(reader.rglob("*"))
@@ -268,6 +362,7 @@ def check_reader() -> None:
         reader / "explorables" / "05a-evaluation-lab.html",
         reader / "explorables" / "05b-architecture-explorer.html",
         reader / "quizzes" / "index.html",
+        reader / "quizzes" / "review.html",
         reader / "quizzes" / "00a.html",
         reader / "quizzes" / "01.html",
         reader / "quizzes" / "05a.html",
@@ -281,6 +376,10 @@ def check_reader() -> None:
         reader / "explorables" / "35-evolution-with-an-llm-mutator.html",
         reader / "quizzes" / "35.html",
         reader / "quizzes" / "35.json",
+        reader / "content" / "modules" / "36-proofs-a-machine-can-check" / "README.md",
+        reader / "explorables" / "36-proofs-a-machine-can-check.html",
+        reader / "quizzes" / "36.html",
+        reader / "quizzes" / "36.json",
         reader / "learnkit" / "lk.js",
         reader / "research" / "agenda.html",
         reader / "research" / "index.html",
@@ -293,6 +392,11 @@ def check_reader() -> None:
         reader / "favicon.svg",
         reader / "favicon.ico",
         reader / "apple-touch-icon.png",
+        *(
+            reader / i18n.sibling(name, lang)
+            for lang in i18n.LANGS
+            for name in ("index.html", "app.js", "course-content.js")
+        ),
     ]
     missing = [str(path.relative_to(ROOT)) for path in required if not path.exists()]
     if missing:
@@ -303,6 +407,7 @@ def check_reader() -> None:
     quizzes = sorted((reader / "quizzes").glob("*.html"))
     if len(quizzes) < len(list((ROOT / "quizzes").glob("*.html"))):
         raise RuntimeError("the reader is missing quizzes bundled at the source")
+    english_quizzes = [quiz for quiz in quizzes if not i18n.lang_of(quiz.name)]
 
     absolute = [asset for asset in assets if asset.startswith("/")]
     if absolute:
@@ -311,8 +416,9 @@ def check_reader() -> None:
             f"service worker works under a subpath: {absolute[:3]}"
         )
 
+    shells = [reader / i18n.sibling("index.html", lang) for lang in i18n.LANGUAGES]
     for html in [
-        reader / "index.html",
+        *shells,
         *(reader / "explorables").glob("*.html"),
         *quizzes,
         *(reader / "research").glob("*.html"),
@@ -344,18 +450,30 @@ def check_reader() -> None:
                 f"when the reader is served under /ml-course/reader/: {rooted[:3]}"
             )
 
-    shell = (reader / "app.js").read_text() + (reader / "sw.js").read_text()
+    shell = (reader / "sw.js").read_text() + "".join(
+        (reader / i18n.sibling("app.js", lang)).read_text() for lang in i18n.LANGUAGES
+    )
     if re.search(r'(?:register|fetch|match)\(\s*"/', shell):
         raise RuntimeError("the reader shell still resolves URLs from the domain root")
+    # A language's shell must load its own course text and its own app.
+    for lang in i18n.LANGS:
+        page = (reader / i18n.sibling("index.html", lang)).read_text()
+        loaded = re.findall(r'<script defer src="([^"]+)"', page)
+        if loaded != [i18n.sibling("course-content.js", lang), i18n.sibling("app.js", lang)]:
+            raise RuntimeError(f"reader/index.{lang}.html loads {loaded}, not its own course text and app")
+        if f'<html lang="{lang}"' not in page:
+            raise RuntimeError(f"reader/index.{lang}.html does not declare lang=\"{lang}\"")
 
     links = check_links(reader)
     build = check_build_stamp(reader)
     print(
         f"reader: PASS (build {build}, {len(assets)} offline assets, "
         f"{sum((reader / asset).stat().st_size for asset in assets) / 1e6:.1f} MB, "
-        f"{len(quizzes) - 1} quizzes, "
+        f"{len(english_quizzes) - 2} quizzes, "
         f"{links} links resolved, no remote dependencies, no unrouted module "
-        "links, no root-absolute URLs)"
+        "links, no root-absolute URLs; "
+        + ", ".join(f"{lang} {len(read_payload(reader, lang)['pages'])} pages" for lang in i18n.LANGS)
+        + ")"
     )
 
 
@@ -480,6 +598,7 @@ def main() -> None:
             "33-text-by-denoising",
             "34-prompts-as-parameters",
             "35-evolution-with-an-llm-mutator",
+            "36-proofs-a-machine-can-check",
         ):
             run_offline(
                 ["uv", "run", "--offline", "--frozen", "pytest", "-q"],

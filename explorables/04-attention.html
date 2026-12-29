@@ -173,11 +173,11 @@ footer .path,.path{font-family:var(--mono)}
 <div class="card" style="margin-top:16px">
   <h2 class="sec">What to notice</h2>
   <ul class="notice">
-    <li><b>Turn the causal mask off.</b> The upper triangle lights up and every row changes — because
+    <li><b>Turn the causal mask off.</b> The upper triangle lights up and every row but the last changes — because
       the softmax renormalises over more keys. That is exactly why a decoder-only LM <em>must</em>
       mask: with the future visible, the next-token target leaks into the input, and a model trained
       that way cannot generate, where the future does not exist. (Module 04 exercise <span class="path">ex_b_ablate_causal_mask.py</span> does this ablation
-      for real.) Note token 0 is unaffected: it can only ever see itself.</li>
+      for real.) Note the last token is unaffected: it could already see every key.</li>
     <li><b>Push temperature toward 0.1.</b> The same scores collapse onto a single bright cell per row —
       attention becomes a hard lookup. Push it to 4 and every row flattens toward uniform 1/i,
       i.e. plain averaging. The <code>√d_head</code> in the formula is a fixed version of this knob:
@@ -575,7 +575,9 @@ function strip(x, y, label, vec, scale, bw, col, muted, line){
   const H = 46;
   fc.textAlign = "left"; fc.textBaseline = "alphabetic";
   fc.fillStyle = muted; fc.font = "10px " + MONO;
-  fc.fillText(label, x, y - 8);
+  const fits = fc.measureText(label).width <= (fl.clientWidth || 400) / 2 - 12;
+  const lines = fits ? [label] : label.split(/\s+(?=\()/);      // narrow: the bracket goes below
+  lines.forEach((s, k) => fc.fillText(s, x, y - 8 - 11 * (lines.length - 1 - k)));
   fc.strokeStyle = line; fc.lineWidth = 1;
   fc.beginPath(); fc.moveTo(x, y + H / 2); fc.lineTo(x + bw * vec.length, y + H / 2); fc.stroke();
   for (let d = 0; d < vec.length; d++){

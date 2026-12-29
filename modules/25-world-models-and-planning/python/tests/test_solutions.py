@@ -1,13 +1,24 @@
-"""The reference solutions, checked against src/. CPU only, a few seconds."""
+"""The reference solutions, checked against src/. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import numpy as np  # noqa: E402
@@ -18,9 +29,15 @@ import models as M  # noqa: E402
 import plan  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_grid, or exercise_a_grid when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------- (a) the world
 def test_grid_step_and_bfs_match_src():
-    import solution_a_grid as sol
+    sol = load("a_grid")
 
     rng = np.random.default_rng(5)
     for _ in range(200):
@@ -51,7 +68,7 @@ def test_bfs_agent_follows_a_shortest_path():
 
 # ---------------------------------------------------------- (b) shooting
 def test_shooting_matches_src_perfect_model():
-    import solution_b_shooting as sol
+    sol = load("b_shooting")
 
     for i, ar in enumerate(grid.test_arenas(20, seed=3)):
         obs = grid.observe(ar["walls"], ar["start"], ar["goal"])
@@ -62,10 +79,11 @@ def test_shooting_matches_src_perfect_model():
 
 # ------------------------------------------------------------- (c) JEPA
 def test_jepa_loss_and_ema_match_src():
-    import solution_c_jepa as sol
+    sol = load("c_jepa")
 
     torch.manual_seed(0)
     m = M.JEPA()
+    m.target.load_state_dict(M.Encoder().state_dict())  # it starts as a copy: here the encoder has moved on
     obs = torch.rand(16, grid.OBS_DIM)
     nxt = torch.rand(16, grid.OBS_DIM)
     a = torch.randint(4, (16,))

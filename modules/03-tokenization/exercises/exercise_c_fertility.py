@@ -5,8 +5,13 @@ word. English tends to be cheap (SmolLM3 was trained on lots of it); other
 languages pay a tax. Pick a language, gather a handful of sentences, and see
 how badly SmolLM3 over-tokenizes it versus English.
 
-    uv run pytest tests/test_solutions.py -k fertility
-    uv run python exercises/exercise_c_fertility.py    # writes a PNG
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k fertility -v
+
+Then measure your own language:
+
+    uv run python ../exercises/exercise_c_fertility.py
 
 Reference solution: ../solutions/solution_c_fertility.py.
 """
@@ -23,7 +28,7 @@ def measure_fertility(tokenizer, sentences: list[str]) -> float:
     """
     # TODO(you): sum tokens and words across all sentences and return the ratio
     # (total tokens / total words). Guard against division by zero.
-    raise NotImplementedError("implement measure_fertility")
+    raise NotImplementedError("exercise_c_fertility.py: measure_fertility is not written yet")
 
 
 # TODO(you): replace/extend these with sentences in the language of YOUR choice.

@@ -12,7 +12,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/dinov2_probe.py`: section 4, a linear probe on frozen DINOv2-small features
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against `ssl_core.py`; the results against the budget, each other and the explorable
+- `tests/`: the solutions against `ssl_core.py`; the results against the budget, each other and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

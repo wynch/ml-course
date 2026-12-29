@@ -12,7 +12,7 @@ front? Candidate 0 has the best average. Is it the only parent?
 No model. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_pareto.py
-    uv run pytest tests/test_solutions.py -k pareto -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k pareto -v
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def pareto_parents(rows: list[list[int]]) -> dict[int, int]:
     # TODO(you): for each candidate, how many questions it ties the best on,
     #            counting only questions where the best is 1.
     # TODO(you): drop candidates with no such question, and dominated ones.
-    ...
+    raise NotImplementedError("exercise_a_pareto.py: pareto_parents is not written yet")
 
 
 if __name__ == "__main__":

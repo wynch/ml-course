@@ -9,7 +9,7 @@ to bring the Rosenbrock loss under 1e-3? And Adam? Plain gradient descent
 needs 3,660 at its best rate. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_optimisers.py
-    uv run pytest tests/test_solutions.py -k optimisers -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k optimisers -v
 """
 
 from __future__ import annotations
@@ -27,14 +27,14 @@ from optim_toy import CAP, TARGET, rosenbrock, rosenbrock_grad
 def momentum_step(p, g, state, lr, mu=0.9):
     """Heavy ball: v = mu v + g; p = p - lr v. ``state`` keeps v between calls."""
     # TODO(you): read v from state (zeros the first time), update it, store it, return the new p.
-    ...
+    raise NotImplementedError("exercise_a_optimisers.py: momentum_step is not written yet")
 
 
 def adam_step(p, g, state, lr, b1=0.9, b2=0.999, eps=1e-8):
     """Adam: running means of g and g squared, bias-corrected, then a per-coordinate step."""
     # TODO(you): t = t + 1; m = b1 m + (1 - b1) g; v = b2 v + (1 - b2) g^2;
     # m_hat = m / (1 - b1^t); v_hat = v / (1 - b2^t); return p - lr m_hat / (sqrt(v_hat) + eps).
-    ...
+    raise NotImplementedError("exercise_a_optimisers.py: adam_step is not written yet")
 
 
 def steps_to_target(step_fn, lr, start=(-1.2, 1.0), cap=CAP):

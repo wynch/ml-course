@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -193,12 +194,12 @@ const QUESTIONS = [
     options: [
       "About half of backprop's extra memory.",
       "About the same as backprop, since it runs two forward passes.",
-      "Nothing: 0 MiB at every depth.",
+      "Nothing: its peak is the same as plain inference's.",
       "More than backprop, since it draws a random number for every weight."
     ],
     answer: 2,
     explain: "MeZO keeps no gradient, no optimizer state and no activations for later: it nudges the weights in place " +
-             "along z, measures two losses, and redraws z from its seed when it updates. Its peak equals inference's " +
+             "along z, measures two losses, and redraws z from its seed when it updates. At every depth its peak equals inference's " +
              "to the tenth of a MiB. Backprop holds 246 MiB more.",
     source: "modules/30-learning-without-a-backward-pass/results/memory.json → by_depth.16.rules.mezo.extra_mb",
     tryIt: { href: "../explorables/30-learning-without-a-backward-pass.html", label: "try it — section 1, MeZO's empty meter" }
@@ -215,13 +216,13 @@ const QUESTIONS = [
           "return (lp - lm) / (2 * eps)",
     file: "modules/30-learning-without-a-backward-pass/solutions/solution_a_mezo.py",
     options: [
-      "To measure the loss at θ + εz and θ − εz and end back at θ, without ever storing z or a copy of the weights.",
+      "To measure the loss at θ + εz and θ − εz, then end back at θ.",
       "To average three noisy estimates of the gradient.",
-      "Because the loss must be measured three times for a second derivative.",
+      "To measure the loss at three points and take a second derivative.",
       "To move the weights twice as far as one nudge would."
     ],
     answer: 0,
-    explain: "Redrawing z from the seed costs a few random numbers; storing it would cost one number per weight, as " +
+    explain: "Neither z nor a copy of the weights is ever stored: redrawing z from the seed costs a few random numbers; storing it would cost one number per weight, as " +
              "much as a gradient. The last nudge returns the weights to where they started; the update draws z a fourth time.",
     source: "modules/30-learning-without-a-backward-pass/python/src/rules.py → MeZO.projected_grad"
   },
@@ -259,14 +260,13 @@ const QUESTIONS = [
     id: "q5", kind: "single", tag: "conceptual", topic: "Checkpointing",
     text: "Gradient checkpointing gave exactly the same test accuracy as backprop, seed for seed, to every digit. Why?",
     options: [
-      "Because both used Adam.",
-      "It computes the same gradient: it only throws away some kept activations and recomputes them by running " +
-        "those layers forward again during the backward pass.",
-      "Because FashionMNIST is too easy to tell them apart.",
-      "Because checkpointing only changes the test-time forward pass."
+      "Both used Adam, which evens out small differences in the gradient.",
+      "It recomputes the activations it dropped, so its gradient is the same.",
+      "FashionMNIST is too easy to tell the two of them apart.",
+      "It only changes the forward pass at test time, not the training."
     ],
     answer: 1,
-    explain: "Same sums in the same order, so the same weights after every step (a test checks it to the bit). It costs " +
+    explain: "During the backward pass it reruns the layers whose activations it dropped: same sums in the same order, so the same weights after every step (a test checks it to the bit). It costs " +
              "time instead: 1.38 times backprop's per epoch here. Its memory fell less than expected, to 81% " +
              "of backprop's, because the peak moved to the end of the backward pass.",
     source: "modules/30-learning-without-a-backward-pass/results/train.json → rules.checkpointing · tests/test_rules.py"
@@ -277,13 +277,13 @@ const QUESTIONS = [
     text: "Predictive coding, 8 hidden layers, step size γ = 0.1, started from the forward pass. When does the lowest " +
           "weight matrix first get a non-zero update, and how big is it against backprop's gradient?",
     options: [
-      "At the first step, at full size.",
-      "At step 1, but 0.1 of backprop's size.",
-      "At step 8, far below a millionth of backprop's size: the error moves one layer per step and shrinks by γ each time.",
+      "At step 8, at about the same size as backprop's gradient.",
+      "At step 1, at about a tenth of the size of backprop's.",
+      "At step 8, far below a millionth of backprop's size.",
       "Never: predictive coding cannot train a network this deep."
     ],
     answer: 2,
-    explain: "The update k layers below the top arrives at step k with size 0.1^k. For the lowest, due 10⁻⁸, that is " +
+    explain: "The error moves down one layer per step and shrinks by γ each time, so the update k layers below the top arrives at step k with size 0.1^k. For the lowest, due 10⁻⁸, that is " +
              "below float32's resolution: it arrives as rounding (cosine 0.02 with backprop's) and " +
              "points the right way only from step 12.",
     source: "modules/30-learning-without-a-backward-pass/results/credit.json → nets.8 hidden",
@@ -309,13 +309,13 @@ const QUESTIONS = [
     id: "q8", kind: "single", tag: "numbers", topic: "MeZO from scratch",
     text: "MeZO trained the 784-256-256-256-10 network on FashionMNIST at rate 2 × 10⁻⁴, 3 seeds. What happened?",
     options: [
-      "It rose to about 70% by epoch 10, then its loss climbed and became NaN at epoch 16 or 17: every seed diverged.",
-      "It matched backprop after 20 epochs.",
-      "It never rose above chance.",
-      "It reached 80% and stayed there."
+      "It rose to about 70%, then its loss climbed until every seed diverged.",
+      "It climbed slowly and matched backprop by the last of its 20 epochs.",
+      "It stayed at chance, about 10%, from the first epoch to the last.",
+      "It reached 80% within a few epochs and stayed there to the end."
     ],
     answer: 0,
-    explain: "Each step moves the weights by lr · g · z, and z holds a random number of size about 1 for each of the 335,114 weights; most of " +
+    explain: "The loss became NaN at epoch 16 or 17, after a peak near 70% by epoch 10. Each step moves the weights by lr · g · z, and z holds a random number of size about 1 for each of the 335,114 weights; most of " +
              "that is noise, and the weights drift. At half the rate (a follow-up) no seed diverged in 40 epochs; it reached 74.6%, while the weights' length still grew every epoch.",
     source: "modules/30-learning-without-a-backward-pass/results/train.json → rules.mezo, followup"
   },
@@ -325,13 +325,13 @@ const QUESTIONS = [
     text: "SmolLM2-360M-Instruct, SST-2 sentiment from 1,000 training sentences, 872 validation sentences. What did " +
           "the module measure?",
     options: [
-      "MeZO beat LoRA in accuracy and in memory.",
-      "Both reached the same accuracy in the same number of steps.",
-      "LoRA used less GPU memory than MeZO.",
-      "MeZO, on every weight, rose from 52.3% to 75.7% in 2,000 steps; LoRA reached 91.5% in 300; MeZO held 83% of LoRA's GPU memory."
+      "MeZO was more accurate than LoRA and used less GPU memory.",
+      "The two were equally accurate; MeZO used far less GPU memory.",
+      "LoRA was more accurate, and it also used less GPU memory.",
+      "LoRA was more accurate; MeZO used a little less GPU memory."
     ],
     answer: 3,
-    explain: "MeZO's peak in the Metal driver (2.52 GB) sat next to plain evaluation's (2.48 GB). LoRA's (3.02 GB) is not much higher because LoRA already freezes the 362 million weights: no gradients or Adam buffers for them. MeZO's memory case is against full fine-tuning.",
+    explain: "MeZO, on every weight, rose from 52.3% to 75.7% in 2,000 steps; LoRA reached 91.5% in 300; MeZO held 83% of LoRA's GPU memory. MeZO's peak in the Metal driver (2.52 GB) sat next to plain evaluation's (2.48 GB). LoRA's (3.02 GB) is not much higher because LoRA already freezes the 362 million weights: no gradients or Adam buffers for them. MeZO's memory case is against full fine-tuning.",
     source: "modules/30-learning-without-a-backward-pass/results/library/library.json"
   },
   /* ── 10 ─────────────────────────────────────────────────── conceptual ── */
@@ -340,13 +340,13 @@ const QUESTIONS = [
     text: "A forward-forward network learns to give high goodness to an image with its right label written in. How " +
           "does it classify a new image?",
     options: [
-      "With a 10-way output layer trained by backprop.",
-      "It writes each of the ten labels in turn, runs ten forward passes, and picks the label with the highest total goodness.",
-      "It picks the hidden unit with the largest output.",
-      "It runs one forward pass with no label and reads the goodness."
+      "It reads a 10-way output layer, trained by backprop on top of the others.",
+      "It tries all ten labels and picks the one with the highest total goodness.",
+      "It picks the label whose unit in the last hidden layer has the largest output.",
+      "It runs one forward pass with no label, and reads the goodness of each layer."
     ],
     answer: 1,
-    explain: "Ten passes per image at test time, where the others need one. It ended 4.3 points under backprop here.",
+    explain: "It writes each label into the image in turn: ten passes per image at test time, where the others need one. It ended 4.3 points under backprop here.",
     source: "modules/30-learning-without-a-backward-pass/python/src/rules.py → ForwardForward.predict"
   }
 ];
@@ -361,7 +361,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -383,7 +383,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -687,5 +687,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

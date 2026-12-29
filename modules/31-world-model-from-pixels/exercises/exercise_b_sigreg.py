@@ -13,7 +13,7 @@ smallest to largest. Where do the two latents of a 2-D world land? Fill in
 the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_sigreg.py
-    uv run pytest tests/test_solutions.py -k sigreg -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k sigreg -v
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def sigreg(z: torch.Tensor, A: torch.Tensor, knots: int = 17, t_max: float = 3.0
     # TODO(you): project z on A, multiply by t to get (B, M, knots); take the mean over the batch of cos and
     # of sin; err = (mean cos - phi)^2 + (mean sin)^2; integrate with the weights w * phi (a matrix product);
     # times B; mean over the M directions.
-    ...
+    raise NotImplementedError("exercise_b_sigreg.py: sigreg is not written yet")
 
 
 def lewm_loss(z: torch.Tensor, z_pred: torch.Tensor, A: torch.Tensor, lam: float = 0.1) -> torch.Tensor:
@@ -48,7 +48,7 @@ def lewm_loss(z: torch.Tensor, z_pred: torch.Tensor, A: torch.Tensor, lam: float
     Mean squared error to the encoded next frames, plus lam times SIGReg averaged over the T frames."""
     # TODO(you): the prediction term (F.mse_loss against the encoded frames 1..T-1), plus lam times the mean
     # over the T frames of sigreg of that frame's (B, D) latents.
-    ...
+    raise NotImplementedError("exercise_b_sigreg.py: lewm_loss is not written yet")
 
 
 def main() -> None:

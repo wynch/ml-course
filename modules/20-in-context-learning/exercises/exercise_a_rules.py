@@ -12,7 +12,7 @@ Predict before you run: with d = 5 and no noise, which rule wins at n = 3? At n 
 how far is one gradient step from least squares? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_rules.py
-    uv run pytest tests/test_solutions.py -k rules -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k rules -v
 """
 
 from __future__ import annotations
@@ -28,20 +28,20 @@ import numpy as np
 def least_squares(X: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Minimum-norm least squares: the pseudo-inverse, defined for n < d too."""
     # TODO(you): one line (np.linalg.pinv or np.linalg.lstsq).
-    ...
+    raise NotImplementedError("exercise_a_rules.py: least_squares is not written yet")
 
 
 def ridge(X: np.ndarray, y: np.ndarray, lam: float = 0.1) -> np.ndarray:
     """(X^T X + lam I)^-1 X^T y."""
     # TODO(you): one line with np.linalg.solve.
-    ...
+    raise NotImplementedError("exercise_a_rules.py: ridge is not written yet")
 
 
 def one_gd_step(X: np.ndarray, y: np.ndarray) -> np.ndarray:
     """One gradient step from w = 0 on (1/2) sum (w.x_i - y_i)^2, step 1/(n + d + 1)."""
     n, d = X.shape
     # TODO(you): the gradient of the loss at w = 0, then one step against it.
-    ...
+    raise NotImplementedError("exercise_a_rules.py: one_gd_step is not written yet")
 
 
 def mse_over_d(rule, d: int = 5, n: int = 10, prompts: int = 500, seed: int = 0) -> float:

@@ -8,6 +8,9 @@ prompts it has never seen.
 
 Runtime on the M5: ~3-5 min (tiny dataset, ~60 steps).
 
+No test covers this one. It is right when the answers to your held-out prompts
+come in your voice.
+
 Fill in the TODOs, then:  uv run python exercises/ex_c_your_style.py
 """
 

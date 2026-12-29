@@ -2,10 +2,17 @@
 
 (a) loads InceptionV1 (27 MB, cached by Lucent) on the CPU; (b) reads JSON only;
 (c) loads the 1.4 MB gridjepa encoder from artifacts/. All run in seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -14,16 +21,26 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402  (MPS guard before torch)
 import torch  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_channel_hook, or exercise_a_channel_hook when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ---------------------------------------------------------------- (a) hook
 def test_channel_hook_matches_script():
-    import solution_a_channel_hook as sol
     import v_neuron
+
+    sol = load("a_channel_hook")
 
     model = v_neuron.load_inception(True, torch.device("cpu"))
     rng = np.random.default_rng(0)
@@ -39,7 +56,7 @@ def test_channel_hook_matches_script():
 
 # --------------------------------------------------------- (b) gap and rank
 def test_gap_and_rank_match_results():
-    import solution_b_gap_rank as sol
+    sol = load("b_gap_rank")
 
     r = common.read_results("v_neuron")
     acts = sol.load_acts()
@@ -52,8 +69,8 @@ def test_gap_and_rank_match_results():
 
 
 # ------------------------------------------------- (c) BFS and the path probe
-def test_bfs_toy_grids():
-    import solution_c_path_probe as sol
+def test_path_bfs_toy_grids():
+    sol = load("c_path_probe")
 
     toy = np.array([[0, 0, 1, 6],
                     [0, 1, 0, 0],
@@ -65,8 +82,9 @@ def test_bfs_toy_grids():
 
 
 def test_path_probe_matches_results():
-    import solution_c_path_probe as sol
     from grid_encoder import encode, load_random, load_states, load_trained, split_by_episode
+
+    sol = load("c_path_probe")
 
     r = common.read_results("jepa_probe")["probes"]
     st = load_states()
@@ -75,4 +93,5 @@ def test_path_probe_matches_results():
     tr, te = split_by_episode(st["ep"], seed=0)
     for name, enc in (("trained", load_trained()), ("random_0", load_random(0))):
         Z = encode(enc, st["windows"], st["scalars"])
-        assert sol.ridge_r2(Z, y, tr, te) == pytest.approx(r[name]["path_r2"], abs=1e-4)
+        # Solving in float64 instead of float32 moves this by 0.002; forgetting the bias, by 0.006.
+        assert sol.ridge_r2(Z, y, tr, te) == pytest.approx(r[name]["path_r2"], abs=3e-3)

@@ -7,7 +7,7 @@ Preparing a pack requires a connection once; using and verifying it does not.
 |---|---|---|
 | **Reader** | Lessons, figures, source files, search, progress, quizzes, and every browser explorable | Reading and visual experiments on any laptop |
 | **Core** | Reader + Python 3.12, locked dependencies, FashionMNIST, the SmolLM3 tokenizer, and modules 01–04, 05½, and 07 | The from-scratch path |
-| **Full** | Core + all model snapshots, datasets, and environments used by modules 05–35 | A completely disconnected workshop |
+| **Full** | Core + all model snapshots, datasets, and environments used by modules 05–36 | A completely disconnected workshop |
 
 External models and datasets are downloaded from their original repositories
 on your machine. They are pinned to commit revisions in
@@ -28,6 +28,9 @@ Prepare the static reader:
 python3 scripts/prefetch_offline.py --pack reader
 ```
 
+Without Node on the machine, the reader is built all the same, but its list of
+missed questions, "Due today", stays without those of quizzes 00a to 33.
+
 Then disconnect from the network and serve it:
 
 ```bash
@@ -35,8 +38,9 @@ python3 -m http.server 8000 --directory reader
 ```
 
 Open <http://localhost:8000>. Progress and quiz answers stay in the browser.
-Use **Export JSON** in the top-right progress menu to move them to another
-device.
+**Export JSON**, in the top-right progress menu, moves the lessons you marked
+complete and your answers to the short quizzes inside lessons to another
+device. Your answers to the 40 quizzes and the "Due today" list do not move.
 
 The original files under [`explorables/`](explorables/) also work independently
 and contain no remote runtime assets.
@@ -91,7 +95,8 @@ reader says "Update failed. Try again with a network."
 
 The cache name, `ml-course-reader-v16` in `site/sw.js`, changes only by hand.
 A new name makes every device download the whole offline list again, about
-60 MB, so bump it only when every saved file must be fetched again.
+70 MB (83 MB in French or Spanish), so bump it only when every saved file must
+be fetched again.
 
 ## Core and full lab packs
 
@@ -142,7 +147,7 @@ Then use the normal module commands, adding `--offline --frozen` when invoking
 `uv` directly:
 
 ```bash
-uv run --offline --frozen --project modules/05a-data-evaluation/python pytest -q
+uv run --offline --frozen --directory modules/05a-data-evaluation/python pytest -q
 ```
 
 ## What still needs a connection
@@ -179,6 +184,16 @@ uv run --offline --frozen --project modules/05a-data-evaluation/python pytest -q
   `src/fetch_imagenette.py` or module 15's `src/intrinsic_dim.py`. Lucent's
   InceptionV1 weights (27 MB) land in the torch hub cache on the first run of
   module 13's `src/v_neuron.py`. Run those scripts once while online.
+- Lean 4, for module 36: the `elan` version manager and the toolchain
+  `leanprover/lean4:v4.36.0` (in
+  `~/.elan/toolchains/leanprover--lean4---v4.36.0`). The manifest holds only
+  Hub models and datasets, so the pack builder does not fetch them; install
+  both while online as [the setup page](SETUP.md) shows. Core Lean only: no
+  Mathlib, no Lake fetch. The module never lets `elan` download: without the
+  toolchain folder it reports Lean as absent, and its Lean tests skip with
+  the reason, as they do off macOS. The model is the full pack's Qwen3-4B,
+  needed only to run sections 3 and 4 again; the statements are committed in
+  the module's `data/`.
 - Preparing a pack for a different operating system or CPU architecture.
 
 Python wheels and managed Python builds are platform-specific. Prepare the lab

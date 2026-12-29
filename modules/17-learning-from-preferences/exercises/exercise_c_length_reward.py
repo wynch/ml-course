@@ -16,7 +16,7 @@ Predict before you run: will w come out positive? Will this one-number
 reward reach 0.55 held-out accuracy? How far is it from the 960-feature head?
 
     uv run python ../exercises/exercise_c_length_reward.py
-    uv run pytest tests/test_solutions.py -k length -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k length -v
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def length_feature(pairs: list[dict]) -> np.ndarray:
     """log(chosen reply tokens) - log(rejected reply tokens), one per pair."""
     # TODO(you): use the keys reply_tokens_chosen and reply_tokens_rejected.
     # A reply can be empty: count lengths as at least 1 before the log.
-    ...
+    raise NotImplementedError("exercise_c_length_reward.py: length_feature is not written yet")
 
 
 def fit_w(d: np.ndarray, steps: int = 2000, lr: float = 0.5) -> float:
@@ -47,7 +47,7 @@ def fit_w(d: np.ndarray, steps: int = 2000, lr: float = 0.5) -> float:
     for _ in range(steps):
         # TODO(you): the derivative of -log sigmoid(w d) with respect to w is
         # -(1 - sigmoid(w d)) * d; average it over pairs and step.
-        ...
+        raise NotImplementedError("exercise_c_length_reward.py: fit_w is not written yet")
     return w
 
 

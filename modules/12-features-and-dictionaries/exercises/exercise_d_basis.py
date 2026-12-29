@@ -13,7 +13,7 @@ Predict before you run: for each of the five, is the edge at k = 8 below 1,
 near 1, or above GELU's 1.8x? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_d_basis.py
-    uv run pytest tests/test_solutions.py -k basis -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k basis -v
 """
 
 from __future__ import annotations
@@ -46,13 +46,13 @@ def keep_topk(h: torch.Tensor, k: int, Q: torch.Tensor | None = None) -> torch.T
     # TODO(you): z = h, or h @ Q; take the indices of the k largest |z| per row
     # (Tensor.topk), copy those entries into zeros (gather, scatter); rotate back
     # with Q.T when Q is given.
-    ...
+    raise NotImplementedError("exercise_d_basis.py: keep_topk is not written yet")
 
 
 def output_kept(h: torch.Tensor, P: torch.Tensor, k: int, Q: torch.Tensor | None = None) -> float:
     """1 - sum ||P(h_k - h)||^2 / sum ||P h||^2; P is proj.weight, (128, 512)."""
     # TODO(you): two lines; rows of h are tokens, so P h is h @ P.T.
-    ...
+    raise NotImplementedError("exercise_d_basis.py: output_kept is not written yet")
 
 
 def rate_k8(H, Ps, Qs) -> float:

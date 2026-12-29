@@ -11,7 +11,7 @@ instruction of a run tend to turn up in its first quarter, or near the end?
 Reads results/runs/*.jsonl; no model. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_curve.py
-    uv run pytest tests/test_solutions.py -k curve -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k curve -v
 """
 
 from __future__ import annotations
@@ -28,13 +28,13 @@ def best_so_far(rows: list[dict]) -> list[tuple[int, float]]:
     """[(budget spent after the pass, best accuracy so far)], one per "full" row."""
     # TODO(you): walk the rows in order; skip rows whose "event" is not "full";
     #            keep a running maximum of "acc".
-    ...
+    raise NotImplementedError("exercise_c_curve.py: best_so_far is not written yet")
 
 
 def budget_to_best(rows: list[dict]) -> int:
     """Budget spent when the final best accuracy was first reached."""
     # TODO(you): from best_so_far(rows), the first point whose accuracy equals the last one.
-    ...
+    raise NotImplementedError("exercise_c_curve.py: budget_to_best is not written yet")
 
 
 if __name__ == "__main__":

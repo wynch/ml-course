@@ -137,7 +137,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <body>
 <header class="topbar">
   <h1>Quiz · Scaling laws</h1>
-  <span class="pill">Module 19 · Why they work</span>
+  <span class="pill">Module 19 · Scale and context</span>
   <span class="spacer"></span>
   <a class="back" href="index.html">← All quizzes</a>
 </header>
@@ -167,6 +167,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -192,7 +193,7 @@ const QUESTIONS = [
     options: [
       "All six within 0.05 nats of each other: 4M characters is too little for size to matter.",
       "The smallest ends lowest: small models learn faster per token.",
-      "Every wider model ends lower, from 2.49 to 1.86; the three smallest end near the pair table.",
+      "Every wider model ends lower; the three smallest end near the pair table.",
       "The three largest end below 1.0 nats; the smallest near 2.45."
     ],
     answer: 2,
@@ -211,13 +212,13 @@ const QUESTIONS = [
     file: "modules/19-scaling-laws/python/src/train.py",
     options: [
       "Because the held-out set never changes.",
-      "Because after warmup the rate stays at 3e-4 and never decays, so a run stopped at D tokens would have done exactly the same steps.",
-      "Because AdamW forgets its earlier steps.",
-      "Because every model sees each window twice."
+      "Because the rate never decays after warmup.",
+      "Because AdamW forgets the steps before a checkpoint.",
+      "Because every size reads the same windows in the same order."
     ],
     answer: 1,
     explain: "With a schedule that decays toward a planned end, step 300 of a 977-step run differs from step 300 " +
-             "of a 300-step run, which would have decayed already. With a constant rate they are the same. The cost: " +
+             "of a 300-step run, which would have decayed already. Here the rate stays at 3e-4 after warmup, so a run stopped at D tokens would have done exactly the same steps. The cost: " +
              "a decay at the end would give lower final losses. Checkpoints inside the warmup are left out of the fits.",
     source: "modules/19-scaling-laws/python/src/train.py · README §1, “Why constant”"
   },
@@ -239,9 +240,9 @@ const QUESTIONS = [
           "gives back 0.1003. What does that check rule out?",
     options: [
       "That the real losses do not follow a power law.",
-      "That the seeds are too few.",
-      "That the model was trained badly.",
-      "A bug in the fitter: a sign, a log, a wrong slope. It says nothing about whether the real points lie on a line."
+      "That two seeds are too few to measure the noise.",
+      "That the models stopped before they had learned enough.",
+      "That the fitter has a bug: a sign, a log, a wrong slope."
     ],
     answer: 3,
     explain: "A known answer tests the tool, not the data. Over 1,000 noisy draws the fitter gives 0.090 to 0.111, " +
@@ -255,13 +256,13 @@ const QUESTIONS = [
     text: "<b>Predict.</b> The same L(N) fit, made at each checkpoint instead of only at 4M tokens. What does α do " +
           "from 0.25M to 4M tokens?",
     options: [
-      "It moves: 0.121 at 0.25M, 0.107 at 0.5M, 0.064 at 1M, 0.053 at 2M, 0.074 at 4M.",
+      "It falls from 0.121 to 0.053, then climbs to 0.074.",
       "It stays at 0.074 ± 0.002 at every checkpoint.",
-      "It rises steadily, from 0.02 to 0.074.",
+      "It rises steadily, from 0.02 to 0.074, as the models learn.",
       "It cannot be fitted before 4M tokens."
     ],
     answer: 0,
-    explain: "No model has finished learning at any of these points, and they learn at different speeds, so the " +
+    explain: "0.121 at 0.25M, 0.107 at 0.5M, 0.064 at 1M, 0.053 at 2M, 0.074 at 4M. No model has finished learning at any of these points, and they learn at different speeds, so the " +
              "slope across sizes depends on when you look. α here measures how fast each size learns in 977 steps " +
              "at one learning rate, as much as what each size could reach.",
     source: "modules/19-scaling-laws/results/fit.json → l_of_n.*.exponent"
@@ -299,14 +300,14 @@ const QUESTIONS = [
     text: "At all 40 compute budgets, the best size is the smallest one whose run still reaches that budget. " +
           "Why does this not locate a compute-optimal size?",
     options: [
-      "Because 40 budgets are too few.",
-      "Because the seeds disagree about the winner.",
-      "Because every run stops at 4M tokens: each size wins until its run ends, then hands over. The frontier's loss even rises at each hand-over, which a true optimum never does.",
-      "Because 6ND is the wrong formula for compute."
+      "Because 40 budgets are too few to tell six sizes apart.",
+      "Because the seeds disagree about the winner at most budgets.",
+      "Because each size wins until its run stops at 4M tokens.",
+      "Because 6ND counts the forward pass and leaves out the backward one."
     ],
     answer: 2,
     explain: "d 32 wins up to 1.2 × 10¹², where its run ends, and the frontier jumps from 2.494 to 2.544 when d 48 takes " +
-             "over. With seed 1 for the small sizes the winners are the same at all 40 budgets. The grid shows that, " +
+             "over. It rises at each such hand-over, which a true optimum never does. With seed 1 for the small sizes the winners are the same at all 40 budgets. The grid shows that, " +
              "here, more tokens beat more parameters; the runs end before that turns.",
     source: "modules/19-scaling-laws/results/frontier.json → rows, winners · figures/frontier.png",
     tryIt: { href: "../explorables/19-scaling-laws.html", label: "try it — panel 3, the last row of the table" }
@@ -328,14 +329,13 @@ const QUESTIONS = [
     text: "Kaplan et al. (2020) found N_opt ∝ C^0.73; Chinchilla (2022) found N and D growing about equally, C^0.5. " +
           "Which reason for the gap does the module give?",
     options: [
-      "Chinchilla used characters, Kaplan sub-words.",
-      "Kaplan's intermediate checkpoints came from runs whose learning-rate schedule was set for a longer run; later work adds counting N without embeddings at small scale, and warmup and optimiser tuning.",
-      "Kaplan's models were larger.",
-      "Chinchilla trained each model for one step."
+      "Chinchilla trained on characters, Kaplan on sub-word tokens.",
+      "Kaplan's checkpoints came from schedules set for a longer run.",
+      "Kaplan's models were all larger than the ones Chinchilla trained.",
+      "Chinchilla fitted its law on one model size, Kaplan on many."
     ],
     answer: 1,
-    explain: "A checkpoint taken mid-way through a schedule set for a longer run is not the run that length would have " +
-             "been, so the fit sees wrong losses for the shorter runs. That is why this module uses a constant rate.",
+    explain: "A checkpoint taken mid-way through a learning-rate schedule set for a longer run is not the run that length would have been, so the fit sees wrong losses for the shorter runs. That is why this module uses a constant rate. Later work found more causes: counting N without embeddings at small scale, the cost of the output layer, warmup and optimiser tuning.",
     source: "modules/19-scaling-laws/README.md §4"
   }
 ];
@@ -350,7 +350,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -372,7 +372,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -676,5 +676,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

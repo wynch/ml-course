@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="lk-app" content="ml-course">
+<meta name="lk-build" content="dev">
+<meta name="lk-sw" content="../sw.js">
+<title>Due today · ML course quizzes</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../learnkit/lk.css">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --paper:#f6f8f7; --ink:#1c2422; --accent:#1f918d; --panel:#ffffff; --panel-2:#eef2f0;
+  --line:rgba(28,36,34,.14); --muted:#5c6b67;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --display:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#121816; --ink:#e8eeec; --accent:#37b3ae; --panel:#1a2320; --panel-2:#131a18;
+    --line:rgba(232,238,236,.18); --muted:#9daba7}
+}
+html{background:var(--paper)}
+/* learnkit draws the questions: hand it the gallery's colours. */
+body{--lk-bg:var(--paper);--lk-surface:var(--panel);--lk-fg:var(--ink);--lk-muted:var(--muted);
+  --lk-border:var(--line);--lk-accent:var(--accent);--lk-accent-fg:var(--panel);
+  margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);
+  font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.topbar{display:flex;flex-wrap:wrap;gap:.6rem .9rem;align-items:center;
+  padding:.7rem clamp(.9rem,3vw,2rem);border-bottom:1px solid var(--line);
+  background:var(--panel);position:sticky;top:0;z-index:5}
+.topbar h1{font-family:var(--display);font-size:1.05rem;font-weight:600;margin:0;letter-spacing:.1px}
+.topbar .spacer{flex:1 1 auto}
+.topbar a.back{font-size:.85rem;text-decoration:none;border:1px solid var(--line);
+  padding:.28rem .7rem;border-radius:999px;color:var(--ink)}
+.topbar a.back:hover{border-color:var(--accent);color:var(--accent)}
+main{max-width:840px;margin:0 auto;padding:clamp(1rem,3vw,2rem) clamp(.9rem,3vw,2rem) 3rem}
+.how{color:var(--muted);max-width:70ch}
+#state{font-family:var(--display);font-size:1.12rem}
+.lk-review-count{display:none} /* #state says it, in the page's language */
+.lk-q{min-width:0}
+.lk-q-text{width:100%}
+.lk-q .from{font-size:.85rem;font-weight:400;margin:0 0 .35rem}
+.lk-q code,.lk-q .mono{font-family:var(--mono);font-size:.88em}
+.lk-q .codefile{display:block;font-family:var(--mono);font-size:.74rem;font-weight:400;
+  color:var(--muted);margin:.7rem 0 .3rem}
+.lk-q pre.code{font-family:var(--mono);font-size:.8rem;font-weight:400;line-height:1.5;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:.6rem .75rem;overflow-x:auto;margin:0 0 .3rem}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>Due today</h1>
+  <span class="spacer"></span>
+  <a class="back" href="index.html">← All quizzes</a>
+</header>
+
+<main>
+  <p id="state" role="status">Loading the list. It needs the course's web address: it stays empty when this page is opened as a file.</p>
+  <p class="how">A question you miss in any quiz comes back here the same day. Get it right and it
+    comes back after 1 day, then every 4 days. Miss it and it starts again. The list stays in this browser.</p>
+</main>
+
+<script type="module">
+import "../learnkit/lk.js";
+import { leitnerStore, dueCards } from "../learnkit/lk-leitner.js";
+import { todayKey } from "../learnkit/lk-util.js";
+
+const lang = document.documentElement.lang;
+const suffix = lang === "en" ? "" : `.${lang}`;
+const state = document.getElementById("state");
+
+// A card remembers the file its question was missed in: the course or the
+// reader's copy, in one language. Point each at this folder and this language.
+const boxes = leitnerStore();
+boxes.update((deck) => {
+  for (const card of Object.values(deck.items)) {
+    const id = /^ml-course-(\w+)$/.exec(card.quiz ?? "")?.[1];
+    if (id) card.src = new URL(`${id}${suffix}.json`, location.href).pathname;
+  }
+});
+
+// The banks of quizzes 00a to 33 are not there in a course built without Node
+// (i18n.py), nor offline before they are saved.
+const files = new Map();
+for (const { src } of dueCards(boxes.get(), todayKey())) {
+  if (!files.has(src)) files.set(src, fetch(src).then((answer) => answer.ok, () => false));
+}
+const missing = new Set();
+for (const [src, found] of files) if (!await found) missing.add(src);
+
+// Said again after each answer: a right one takes its question off the list.
+function say() {
+  const cards = dueCards(boxes.get(), todayKey());
+  const lost = cards.filter((card) => missing.has(card.src)).length;
+  const due = cards.length - lost;
+  const count = !due ? "Nothing is due today."
+    : due === 1 ? "1 question is due today." : `${due} questions are due today.`;
+  const hidden = `Not shown: ${lost}. Their question files are missing: go online, or build the course with Node installed.`;
+  const text = !lost ? count : due ? `${count} ${hidden}` : hidden;
+  if (state.textContent !== text) state.textContent = text;
+  return due;
+}
+
+if (say()) {
+  const review = document.createElement("lk-review");
+  // learnkit signs each question "From 04.json, box 1.": say which module, on
+  // top, with a link to its quiz.
+  new MutationObserver(() => {
+    for (const line of review.querySelectorAll(".lk-q > p.lk-small")) {
+      const [, id, box] = line.textContent.match(/^From (\w+)[\w.]*\.json, box (\d)\.$/) ?? [];
+      if (!id) continue;
+      line.className = "from";
+      line.innerHTML = `<a href="${id}${suffix}.html">Module ${id}</a> · box ${box} of 3`;
+      line.parentElement.querySelector("legend").prepend(line);
+    }
+    // The banks' tolerance holds a slack for rounding (build_banks.mjs): hide it.
+    for (const { childNodes: [, said] } of review.querySelectorAll(".lk-feedback")) {
+      if (said?.nodeType === Node.TEXT_NODE) said.data = said.data.replace(/±([\d.]+)/, (_, tol) => `±${Number(Number(tol).toFixed(6))}`);
+    }
+    say();
+  }).observe(review, { childList: true, subtree: true });
+  document.querySelector("main").append(review);
+}
+
+// learnkit reads a typed number strictly: read it first as the quizzes do. "42%"
+// is 42, and in French and Spanish a comma is a decimal mark (0,15) unless it
+// groups thousands (8,256).
+const read = (event) => {
+  if (event.type === "keydown" ? event.key !== "Enter" : !event.target.closest(".lk-btn")) return;
+  const input = event.target.closest(".lk-q")?.querySelector(".lk-input");
+  if (!input) return;
+  let typed = input.value.replace(/[\s_]/g, "");
+  if (lang === "en") typed = typed.replace(/,/g, "");
+  else typed = typed.replace(/^(-?[1-9]\d{0,2})((?:,\d{3})+)(?=\.|$)/, (m, a, b) => a + b.replace(/,/g, "")).replace(",", ".");
+  const number = parseFloat(typed);
+  if (Number.isFinite(number)) input.value = String(number);
+};
+document.addEventListener("click", read, true);
+document.addEventListener("keydown", read, true);
+</script>
+</body>
+</html>

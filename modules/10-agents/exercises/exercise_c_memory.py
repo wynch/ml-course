@@ -7,7 +7,11 @@ one-line summary ("Task ... -> Answer ...") to a running memory string, and
 inject that memory into the system prompt of the next run.
 
 Run:  uv run python ../exercises/exercise_c_memory.py
-Solution: ../../solutions/solution_c_memory.py
+Solution: ../solutions/solution_c_memory.py
+
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k memory -v
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ class MemoryAgent:
         #   2. Call run_react(task, system_prompt=...) and get the trace.
         #   3. Append f"Task: {task} -> Answer: {trace.answer}" to self.memory.
         #   4. Return the trace.
-        raise NotImplementedError("implement MemoryAgent.run")
+        raise NotImplementedError("exercise_c_memory.py: MemoryAgent.run is not written yet")
 
 
 def main():

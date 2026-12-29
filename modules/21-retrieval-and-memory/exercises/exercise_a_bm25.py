@@ -13,7 +13,7 @@ document, which says "cat"?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_bm25.py
-    uv run pytest tests/test_solutions.py -k bm25 -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k bm25 -v
 """
 
 from __future__ import annotations
@@ -38,13 +38,13 @@ def build_index(docs: list[str]) -> tuple[dict[str, list[tuple[int, int]]], list
         toks = tokenize(d)
         # TODO(you): append len(toks) to lengths; for each (term, tf) in Counter(toks),
         # append (i, tf) to postings[term].
-        ...
+        raise NotImplementedError("exercise_a_bm25.py: build_index is not written yet")
     return postings, lengths
 
 
 def idf(n: int, df: int) -> float:
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_a_bm25.py: idf is not written yet")
 
 
 def bm25_scores(postings, lengths, query: str, k1: float = K1, b: float = B) -> list[float]:
@@ -53,7 +53,7 @@ def bm25_scores(postings, lengths, query: str, k1: float = K1, b: float = B) -> 
     out = [0.0] * n
     for term in tokenize(query):
         # TODO(you): for each (doc, tf) in this term's postings, add its BM25 part to out[doc].
-        ...
+        raise NotImplementedError("exercise_a_bm25.py: bm25_scores is not written yet")
     return out
 
 

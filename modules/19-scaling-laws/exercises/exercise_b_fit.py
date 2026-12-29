@@ -10,7 +10,7 @@ factor 62 in N, how far from 0.1 will the fitted alpha typically land?
 0.0003, 0.003 or 0.03?
 
     uv run python ../exercises/exercise_b_fit.py
-    uv run pytest tests/test_solutions.py -k fit -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k fit -v
 """
 
 from __future__ import annotations

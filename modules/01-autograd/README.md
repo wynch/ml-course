@@ -7,10 +7,19 @@
 In this module you build a **scalar automatic-differentiation engine** — a
 `Value` type that records every `+`, `*`, `tanh`, `exp`, `pow`, `relu` you apply
 to it, then differentiates the whole expression with one call to `backward()`.
-On top of it you build a tiny MLP and train it to classify the two-moons dataset
+On top of it you build a tiny MLP (a multilayer perceptron: layers of neurons,
+each a weighted sum passed through a nonlinearity such as tanh) and train it to
+classify the two-moons dataset (two interleaved half-circles of 2-D points)
 to 100% accuracy on its 100 training points (there is no held-out set here;
 module 02 adds one). Then you do it **again in Zig**, so you can see the same
 algorithm with all of its memory and ownership made explicit.
+
+**Track 1 · Foundations** asks: *How does a machine learn from examples, and
+how does text become numbers it can learn from?* This module builds the
+gradient that every model here learns by; [module 02](../02-neural-networks/README.md)
+trains a whole network with it on real images, scored on data it never saw;
+[module 03](../03-tokenization/README.md) turns text into the integer ids a
+model can learn from.
 
 This is a from-scratch reconstruction of Karpathy's
 [micrograd](https://github.com/karpathy/micrograd), extended with a second
@@ -37,11 +46,19 @@ By the end you can:
 
 Every concept in this course produces a figure you can look at. This module ships four.
 
+**Guess first.** Take one neuron, `o = tanh(x1*w1 + x2*w2 + b)`, with `x2 = 0`
+and `w2 = 1`. Nudge `x2` a little; put it back; then nudge `w2`. Which of the
+two nudges leaves `o` exactly where it was? Pick one.
+
 **A computation graph, with forward values (blue) and gradients (red).**
 One tanh neuron, `o = tanh(x1*w1 + x2*w2 + b)`, after `backward()`. Read it
 right-to-left to watch gradient flow from the output back to every input.
 
 ![Computation graph with values and gradients](figures/computation_graph.png)
+
+A node's gradient says how much `o` moves when you nudge that node. The
+gradient of `w2` is 0: this weight reaches `o` only multiplied by `x2`, and
+`x2` is 0.
 
 **The training loss** falling as the MLP learns make_moons:
 
@@ -95,6 +112,21 @@ Each arrow is "multiply the incoming gradient by this local derivative." That is
 the entire algorithm. A full side-by-side derivation in Python **and** Zig lives
 in [ALGORITHM.md](ALGORITHM.md).
 
+### What the gradient is for
+
+The network you train below sorts points into two classes, labelled −1 and +1,
+and the loss is the **hinge** (max-margin) loss: each
+point costs `max(0, 1 − y·score)`, so it stops costing anything once it sits on
+the right side with a margin of 1. The accuracy printed at each step is measured
+on the training points, before that step's update.
+
+What one training step does: the loss scores the current predictions,
+`backward()` gives every weight its gradient, and each weight takes a small
+step downhill, `w ← w − lr · grad`. The **learning rate** `lr` sets the size of
+that step; in `train_moons.py` it shrinks as training goes on.
+([Module 00a](../00a-perceptron/README.md), in the optional Origins track after
+module 03, treats gradient descent at more length.)
+
 ## Hands-on walkthrough (Python lane)
 
 Everything lives in `python/`, a `uv` project. Move there first:
@@ -112,10 +144,6 @@ uv run scripts/computation_graph.py
 ```
 
 Train the MLP on make_moons and produce the loss curve and decision-boundary figures.
-The labels are −1 and +1, and the loss is the **hinge** (max-margin) loss: each
-point costs `max(0, 1 − y·score)`, so it stops costing anything once it sits on
-the right side with a margin of 1. The accuracy printed at each step is measured
-on the training points, before that step's update:
 
 ```bash
 uv run scripts/train_moons.py
@@ -198,7 +226,7 @@ Skeletons are in `exercises/` (look for `# TODO(you):`), full answers in
 - [ ] train a scalar-autograd MLP to separate make_moons and plot its boundary;
 - [ ] read the Zig engine and point to the line that corresponds to any Python line.
 
-## What's next
+## Next
 
 You just built the machinery that PyTorch and JAX scale up to billions of
 parameters. [Module 02](../02-neural-networks/README.md) moves from scalars to

@@ -9,7 +9,7 @@ tied to the token table).
 Predict before you run: d grows 8 times from 32 to 256. How many times does N grow?
 
     uv run python ../exercises/exercise_a_count.py
-    uv run pytest tests/test_solutions.py -k count -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k count -v
 """
 
 from __future__ import annotations

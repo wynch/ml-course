@@ -16,7 +16,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/library.py`: section 5, stable-worldmodel's env, losses and CEM solver against ours
 - `src/figures.py`: redraws every figure from `../results/`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/` and the planner artifact
-- `tests/`: the solutions against `src/`; the results against the budget, each other, the expectations and the explorable
+- `tests/`: the solutions against `src/`; the results against the budget, each other, the expectations and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

@@ -16,7 +16,7 @@ Run everything from this folder with `uv run`. The lesson is the module's
 | `src/analyse.py` | `results/analysis.json` and `results/scored.json` from the logs |
 | `src/figures.py` | the figures in `../figures/` |
 | `src/export_explorable.py` | the data block of the explorable |
-| `tests/` | `uv run pytest`: results and solutions, no model |
+| `tests/` | `uv run pytest`: results and solutions, no model; `CHECK=exercises` checks your files in `../exercises/` instead of the solutions |
 
 OpenEvolve writes its checkpoints to `outputs/openevolve/`, which git ignores;
 its score is in `../results/library.json`.

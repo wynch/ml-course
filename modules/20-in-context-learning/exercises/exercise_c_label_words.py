@@ -13,7 +13,7 @@ for these two clear reviews? Runs on the CPU in a few seconds once the model is 
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_label_words.py
-    uv run pytest tests/test_solutions.py -k label -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k label -v
 """
 
 from __future__ import annotations
@@ -32,13 +32,13 @@ LABELS = {0: "negative", 1: "positive"}
 
 def format_prompt(test: str, demos: list[tuple[str, int]]) -> str:
     # TODO(you): join the example blocks, then add the test block with its label left open.
-    ...
+    raise NotImplementedError("exercise_c_label_words.py: format_prompt is not written yet")
 
 
 def label_ids(tok) -> tuple[int, int]:
     """Token ids of " negative" and " positive" (the leading space matters)."""
     # TODO(you): tok.encode each word; check each gives one id.
-    ...
+    raise NotImplementedError("exercise_c_label_words.py: label_ids is not written yet")
 
 
 @torch.no_grad()
@@ -46,7 +46,7 @@ def margin(model, tok, prompt: str) -> float:
     """logit(" positive") - logit(" negative") for the token after the prompt."""
     neg, pos = label_ids(tok)
     # TODO(you): one forward pass; take the logits of the last position.
-    ...
+    raise NotImplementedError("exercise_c_label_words.py: margin is not written yet")
 
 
 def main() -> None:

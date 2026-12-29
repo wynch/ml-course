@@ -120,7 +120,7 @@ def tower():
     W, H = 520, 470
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="IBM Plex Mono, Menlo, monospace">',
            f'<rect width="{W}" height="{H}" fill="{BG}"/>',
-           f'<text x="20" y="28" font-size="17" font-weight="700" fill="{INK}" font-family="Avenir Next, Helvetica, sans-serif">The tower · section, levels 0 to 4 (route 35 to 39)</text>',
+           f'<text x="20" y="28" font-size="17" font-weight="700" fill="{INK}" font-family="Avenir Next, Helvetica, sans-serif">The tower · section, levels 0 to 4 (route 36 to 40)</text>',
            f'<text x="20" y="46" font-size="11" fill="{MUTED}">footprint 10 × 12 m at the south-west corner; spiral stair on the west side</text>']
     bx, bw, bh = 150, 220, 70
     top = 70
@@ -143,8 +143,8 @@ def tower():
 
 on = lambda level, floors: [i for i, n in nodes.items() if n["level"] == level and n.get("floor") in floors and not (n.get("floor") == "tower" and n["level"] > 0)]
 made = [
-    plan("plan-ground", "Ground level · garden, ground floor, yard, tower foot (route 1–3, 10–18, 30–35)", 0,
-         on(0, {"garden", "ground", "yard", "tower"}) + ["outside_stair"], (-14, -18, 108, 26),
+    plan("plan-ground", "Ground level · garden, ground floor, yard, tower foot (route 1–3, 10–18, 30–36)", 0,
+         on(0, {"garden", "ground", "yard", "tower"}) + ["outside_stair"], (-14, -30, 108, 26),
          [(68.6, -0.4, "↓ steps to cellar (3→4)"), (0.5, 19.5, "↑ 9→10|↓ 18→19|↑ 19→20"), (56.3, -6.2, "↑ outside stair|from 10 (29→30)")]),
     plan("plan-cellar", "Cellar · weights learned; walked west with the gradient (route 4–9)", -1,
          on(-1, {"cellar", "ground"}) + ["core"], (-2, -4, 70, 26),

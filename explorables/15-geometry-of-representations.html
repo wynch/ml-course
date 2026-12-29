@@ -181,7 +181,7 @@
   <h2>4 · Two networks, one geometry? Linear CKA</h2>
   <p class="sub" id="ckasub"></p>
   <div class="card two">
-    <div><svg id="ckachart" viewBox="0 0 440 260" role="img" aria-label="CKA between networks"></svg>
+    <div><svg id="ckachart" viewBox="0 0 440 275" role="img" aria-label="CKA between networks"></svg>
       <div class="legend"><span><i style="background:var(--a)"></i>CKA, hidden layer</span>
         <span><i style="background:var(--b)"></i>CKA, logits</span>
         <span><i style="background:var(--grey)"></i>best single-neuron match</span></div></div>
@@ -222,7 +222,7 @@ function segButtons(box,onPick){
   const bs=box.querySelectorAll("button");
   bs.forEach((b,i)=>b.addEventListener("click",()=>{ bs.forEach((x,j)=>x.setAttribute("aria-pressed",j===i?"true":"false")); onPick(i); }));
 }
-const f1=v=>v.toFixed(1), f2=v=>v.toFixed(2);
+const f1=v=>v.toFixed(1), f2=v=>(v+1e-9).toFixed(2);
 
 /* ------------------------------------------------------------ exact geometry */
 /* A layer is x @ W + b, W stored as rows = inputs (W[i][j]: input i to unit j). */
@@ -330,7 +330,7 @@ function drawTile(){
   [pa,pb].forEach(r=>{ ctx.beginPath(); ctx.arc(r[0],r[1],8,0,7); ctx.fillStyle=css("--panel"); ctx.fill();
     ctx.lineWidth=2.5; ctx.strokeStyle=css("--accent"); ctx.stroke(); });
   $("#nreg").textContent=cells.length; $("#nseg").textContent=s.total; $("#nseg1").textContent=s.layer1;
-  $("#tread").innerHTML="black dots: layer-1 boundaries crossed (<b>"+s.t1.length+"</b>) · orange dots: layer-2 boundaries (<b>"+s.t2.length+"</b>)";
+  $("#tread").innerHTML="dots in the line's colour: layer-1 boundaries crossed (<b>"+s.t1.length+"</b>) · orange dots: layer-2 boundaries (<b>"+s.t2.length+"</b>)";
   const notes=["A fresh random net. Move the width: the square's count grows much faster than the segment's.",
     "The module's moons net before training: "+T.regions_init+" regions in the square.",
     "The same net after 2,000 Adam steps on the moons ("+(T.train_acc*100).toFixed(1)+"% train accuracy): "+T.regions_trained+

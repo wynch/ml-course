@@ -12,8 +12,9 @@ validation set out of train.
 
     uv run python ../exercises/exercise_c_swap_dataset.py
 
-Fill in the marked lines. Expected: about 96% validation and test accuracy in
-under a minute on an M-series Mac with the small subset below.
+Fill in the marked lines. No test covers this one: it is right when it reaches
+about 96% validation and test accuracy, in under a minute on an M-series Mac
+with the small subset below.
 """
 from __future__ import annotations
 
@@ -65,7 +66,7 @@ def main(epochs: int = 2, seed: int = 0):
     #   len(class_names) classes (see finetune.train_beans for the pattern:
     #   num_labels, id2label, label2id, ignore_mismatched_sizes=True).
     model = ...  # replace me
-    raise NotImplementedError
+    raise NotImplementedError("exercise_c_swap_dataset.py: the model is not built yet")
 
     def compute_metrics(pred):
         return {"accuracy": accuracy_score(pred.label_ids, pred.predictions.argmax(-1))}

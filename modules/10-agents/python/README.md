@@ -14,5 +14,6 @@ uv run pytest -q                   # offline-safe tests (mock the LLM)
 ```
 
 Layout: `src/` (loop, tools, model loader, smolagents agent, eval, figures),
-`tests/` (offline), `app.py` (Gradio). Tools and the knowledge base live in
+`tests/` (offline; they check the reference solutions, and `CHECK=exercises`
+checks your files in `../exercises/` instead), `app.py` (Gradio). Tools and the knowledge base live in
 `src/tools.py` and `../knowledge_base.json`.

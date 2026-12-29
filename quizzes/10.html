@@ -165,6 +165,7 @@ a.tryit:hover{background:var(--soft)}
   <span class="score">Score <b id="scoreNum">0</b> / 10</span>
   <span class="spacer"></span>
   <button id="reset">Reset quiz</button>
+  <a href="review.html">Due today</a>
   <div class="verdict" id="verdict"></div>
 </div>
 
@@ -196,11 +197,11 @@ var QUESTIONS = [
     options: [
       "Yes: <code>RESULT: OK</code> means the loop checked the answer against the task.",
       "Yes: the calculator computed the division, and every number came from a tool.",
-      "No: the right answer is 384400 / 6371 ≈ 60.3. The model never looked up the Moon's distance and divided by 1737, the Moon's radius, from its own memory. <code>OK</code> means only that it wrote a <code>Final Answer:</code> line.",
+      "No: it never looked up the Moon's distance and took 1737 from its own memory.",
       "No: the run hit <code>max_steps</code>, and the loop reports <code>OK</code> for any run that ends."
     ],
     answer: 2,
-    explain: "The loop has two exits: <code>_FINAL_RE.search(raw)</code> sets <code>trace.ok = True</code> and breaks, or <code>for _ in range(max_steps)</code> runs out and <code>ok</code> stays false. Nothing compares the answer with the task, so <code>ok</code> means “wrote a Final Answer”, not “right”. Option B is the tempting one: 1737 never came from a tool; the model typed it. Fixing the tool removed the loop but not the error. A success check, like the one in <code>eval_lab.py</code> or <code>check()</code> in the solution, is what catches it.",
+    explain: "The loop has two exits: <code>_FINAL_RE.search(raw)</code> sets <code>trace.ok = True</code> and breaks, or <code>for _ in range(max_steps)</code> runs out and <code>ok</code> stays false. Nothing compares the answer with the task, so <code>ok</code> means “wrote a Final Answer”, not “right”. Option B is the tempting one: 1737, the Moon's radius, never came from a tool; the model typed it. The right answer is 384400 / 6371 ≈ 60.3. Fixing the tool removed the loop but not the error. A success check, like the one in <code>eval_lab.py</code> or <code>check()</code> in the solution, is what catches it.",
     src: "modules/10-agents/transcripts/exercise_b_before_after.txt, third run; python/src/handrolled.py run_react() lines 98-172; solutions/solution_b_break_fix.py check()"
   },
   {
@@ -210,13 +211,13 @@ var QUESTIONS = [
     kind: "single",
     prompt: "Every turn, the loop calls <code>model_local.generate(messages, ..., max_new_tokens=200, stop=[\"Observation:\"])</code>. Why cut the model's reply at that string?",
     options: [
-      "Because otherwise the model happily writes its <em>own</em> Observation — a plausible, invented tool result — and the loop would go on to reason over a hallucination instead of over what the tool actually returned.",
+      "Because otherwise the model writes its own Observation, and the loop reasons over an invented result.",
       "To keep generation inside the 200-token budget, which a long observation would otherwise blow.",
       "Because <code>transformers</code> cannot decode the token “Observation” correctly inside a chat template.",
       "To strip the system prompt's two worked examples back out of the reply before parsing."
     ],
     answer: 0,
-    explain: "This one line is what keeps the tool as the source of truth. The system prompt asks for the same behaviour in words — “Stop after writing an Action; do not write the Observation yourself” — and the cut is what makes it hold, because a 1.7B model does not reliably obey the request. Note that the cut comes <em>after</em> generation: <code>generate()</code> still writes all its tokens, then drops everything from the first <code>Observation:</code> on, so the invented part costs time but never reaches the parser. Option B is the tempting distractor: <code>max_new_tokens=200</code> is a separate, independent guard that would still apply with no stop string at all.",
+    explain: "This one line is what keeps the tool as the source of truth. The system prompt asks for the same behaviour in words — “Stop after writing an Action; do not write the Observation yourself” — and the cut is what makes it hold, because a 1.7B model does not reliably obey the request. Note that the cut comes <em>after</em> generation: <code>generate()</code> still writes all its tokens, then drops everything from the first <code>Observation:</code> on, so the invented part, plausible as it looks, costs time but never reaches the parser. Option B is the tempting distractor: <code>max_new_tokens=200</code> is a separate, independent guard that would still apply with no stop string at all.",
     src: "modules/10-agents/python/src/handrolled.py lines 117-123 and SYSTEM_PROMPT line 50; src/model_local.py generate() lines 74-80"
   },
   {
@@ -229,10 +230,10 @@ var QUESTIONS = [
       "The <code>CodeAgent</code> runs a bigger model; the loop itself is unchanged.",
       "The <code>CodeAgent</code> calls tools over HTTP, so tools can live on another machine.",
       "The <code>CodeAgent</code> emits JSON objects instead of free text, so action parsing can never fail.",
-      "The <code>CodeAgent</code> writes a Python snippet that a restricted Python interpreter runs (not a full sandbox), so several tool calls plus arithmetic and control flow happen in a single step — at the price of executing model-written code."
+      "The <code>CodeAgent</code> writes Python that an interpreter runs, so one step can hold several tool calls."
     ],
     answer: 3,
-    explain: "Same functions from <code>src/tools.py</code>, re-exposed with smolagents' <code>@tool</code> decorator — one source of truth, two frameworks — and the same local brain. The saved trace shows the payoff: the lookup-then-multiply that costs the hand-rolled loop two full ReAct turns is <b>one</b> <code>CodeAgent</code> step. Option C is the tempting one, because JSON tool-calling is a real third style — but that is <code>ToolCallingAgent</code>, not <code>CodeAgent</code>, and it is closer to the hand-rolled loop than to code-as-action.",
+    explain: "Same functions from <code>src/tools.py</code>, re-exposed with smolagents' <code>@tool</code> decorator — one source of truth, two frameworks — and the same local brain. The saved trace shows the payoff: the lookup-then-multiply that costs the hand-rolled loop two full ReAct turns is <b>one</b> <code>CodeAgent</code> step, which can also hold arithmetic and control flow. The price: code written by a model runs, in a restricted Python interpreter that is not a full sandbox. Option C is the tempting one, because JSON tool-calling is a real third style — but that is <code>ToolCallingAgent</code>, not <code>CodeAgent</code>, and it is closer to the hand-rolled loop than to code-as-action.",
     src: "modules/10-agents/README.md § “Two ways to ‘act’”; transcripts/smol_traces.json entry 3"
   },
   {
@@ -260,7 +261,7 @@ var QUESTIONS = [
     prompt: "<code>src/eval_lab.py</code> ran the hand-rolled agent on 5 tasks × 10 runs at temperature 0.5 (<code>transcripts/eval_results.json</code>). Which two tasks came out <b>worst</b>?",
     options: [
       "<code>calc_power</code> at 90% and <code>kb_capital</code> at 80%.",
-      "<code>kb_light</code> (“just report the speed of light”) at 10% and <code>calc_expr</code> (<code>(5 + 7) * 3</code>) at 20%.",
+      "<code>kb_light</code> (look up the speed of light) at 10% and <code>calc_expr</code> (<code>(5 + 7) * 3</code>) at 20%.",
       "<code>two_hop</code> at 100% and <code>calc_power</code> at 90% — chaining two tools is the hardest thing in the suite.",
       "<code>calc_expr</code> at 20% and <code>kb_capital</code> at 80%."
     ],
@@ -287,11 +288,11 @@ var QUESTIONS = [
     options: [
       "Copies <code>earth radius km</code> verbatim and recovers on the very next step.",
       "Gives up cleanly and writes a <code>Final Answer:</code> saying the fact is unavailable.",
-      "Re-issues near-identical rejected keys — <code>Earth's radius km</code>, then <code>Earth's radius km, moon distance km</code> four times over — until the step cap ends the episode with no answer at all.",
+      "Re-sends near-identical keys until it runs out of steps.",
       "Switches to <code>list_module_files</code>, finds <code>knowledge_base.json</code>, and reads the value out of the file listing."
     ],
     answer: 2,
-    explain: "The fourth trace in <code>handrolled_traces.json</code> ends <code>\"ok\": false, \"answer\": null</code> after six actions, with the same suggestion echoed back at it every time. Option A is what a frontier model does — and that gap <em>is</em> the lesson. The tool shares the blame: this run used the first <code>kb_lookup</code> (now <code>kb_lookup_naive</code>), which turned <code>Earth's</code> into <code>earths</code> and listed both keys in one comma-joined string, and the model copied that string whole. The loop is left in on purpose; fixing it from the system prompt, with one recovery rule, is exercise B.",
+    explain: "The fourth trace in <code>handrolled_traces.json</code> ends <code>\"ok\": false, \"answer\": null</code> after six actions: <code>Earth's radius</code>, <code>Earth's radius km</code>, then <code>Earth's radius km, moon distance km</code> four times over. The right key was named back at it every time, and the step cap ended the episode with no answer at all. Option A is what a frontier model does — and that gap <em>is</em> the lesson. The tool shares the blame: this run used the first <code>kb_lookup</code> (now <code>kb_lookup_naive</code>), which turned <code>Earth's</code> into <code>earths</code> and listed both keys in one comma-joined string, and the model sent both back as one key. The loop is left in on purpose; fixing it from the system prompt, with one recovery rule, is exercise B.",
     src: "modules/10-agents/transcripts/handrolled_traces.json, trace 4; README.md § Exercises (B); solutions/solution_b_break_fix.py",
     tryIt: true
   },
@@ -302,13 +303,13 @@ var QUESTIONS = [
     kind: "single",
     prompt: "The hand-rolled loop needs two full Thought→Action→Observation cycles for “look up seconds in a day, then multiply that number by 3”. Hand the same task to the <code>CodeAgent</code>. How many agent steps does the module's saved run take?",
     options: [
-      "1 — the model writes <code>kb_lookup(...)</code>, <code>calculator(f\"...\")</code> and <code>final_answer(...)</code> as one Python snippet, and the interpreter runs all three before the model is prompted again.",
+      "1 — the model writes both tool calls in one Python snippet.",
       "2 — the interpreter still has to round-trip each tool call back through the model.",
       "3 — code-as-action adds a compile/validate step ahead of the two tool calls.",
       "4 — the sandbox re-executes the snippet once to confirm it is deterministic."
     ],
     answer: 0,
-    explain: "One step, answer <code>259200</code>, verbatim in <code>smol_traces.json</code>. Option B is the tempting one, and it is exactly the misconception worth killing: the tool calls happen <em>inside</em> a single interpreter run, so the expensive thing — a forward pass of the 1.7B model — happens once rather than once per tool. On the nested-parentheses task the same structure is why the <code>CodeAgent</code> lands the correct <code>3008</code>.",
+    explain: "One step, answer <code>259200</code>, verbatim in <code>smol_traces.json</code>: the snippet holds <code>kb_lookup(...)</code>, <code>calculator(f\"...\")</code> and <code>final_answer(...)</code>, and all three run before the model is prompted again. Option B is the tempting one, and it is exactly the misconception worth killing: the tool calls happen <em>inside</em> a single interpreter run, so the expensive thing — a forward pass of the 1.7B model — happens once rather than once per tool. On the nested-parentheses task the same structure is why the <code>CodeAgent</code> lands the correct <code>3008</code>.",
     src: "modules/10-agents/transcripts/smol_traces.json entries 1 and 3; README.md § 2; figures/smolagents_trace.png",
     tryIt: true
   },
@@ -324,10 +325,10 @@ var QUESTIONS = [
       "The regex matches anyway: <code>(\\w+)</code> picks up <code>kb_lookup</code> wherever it appears, so the tool still runs.",
       "<code>run_react</code> raises, and the eval lab drops the episode from its success rate.",
       "The retry is free: <code>continue</code> jumps past <code>n_steps += 1</code>, so a drifting model gets unlimited attempts to find the format.",
-      "An <code>error</code> step is recorded, a corrective user turn is appended and the loop goes round again — but that retry has already spent one of the six steps, because <code>n_steps += 1</code> is the first statement in the loop body."
+      "A corrective user turn is appended and the loop goes round again, but the retry costs one of the six steps."
     ],
     answer: 3,
-    explain: "<code>n_steps += 1</code> runs at the top of every iteration, before generation, so the nudge costs a step — which is why format drift shows up as <em>cost</em> in the eval's step histogram as well as a correctness problem. Option A is the tempting misread: the pattern is anchored on the literal string <code>Action:</code>, so a call buried in a Thought is invisible to it. The module's fix is a one-shot example of the exact format in the system prompt, not a looser regex.",
+    explain: "The trace records an <code>error</code> step. <code>n_steps += 1</code> is the first statement in the loop body and runs before generation, so the nudge costs a step — which is why format drift shows up as <em>cost</em> in the eval's step histogram as well as a correctness problem. Option A is the tempting misread: the pattern is anchored on the literal string <code>Action:</code>, so a call buried in a Thought is invisible to it. The module's fix is a one-shot example of the exact format in the system prompt, not a looser regex.",
     src: "modules/10-agents/python/src/handrolled.py line 75 and lines 142-150 (one comment trimmed); n_steps += 1 at line 118; README.md § “Format drift”"
   },
   {
@@ -340,12 +341,12 @@ var QUESTIONS = [
     prompt: "The model hallucinates <code>Action: calculator[__import__('os').system('rm -rf /')]</code>. What does the agent get back as its Observation?",
     options: [
       "A Python traceback that propagates out of <code>run_react</code> and kills the episode.",
-      "The string <code>Error: could not evaluate \"__import__('os').system('rm -rf /')\" (unsupported expression element: Call)</code> — nothing was executed, and the loop carries on.",
+      "An <code>Error: could not evaluate …</code> string; nothing is executed, and the loop carries on.",
       "<code>0</code> — <code>_eval_node</code> treats nodes it does not recognise as zero.",
       "The command runs in a subprocess; only its stdout is discarded before the observation is built."
     ],
     answer: 1,
-    explain: "<code>calculator</code> never calls <code>eval</code>. <code>_eval_node</code> walks the AST and whitelists arithmetic nodes plus a fixed function table, so a method call on an imported module falls straight through to <code>ValueError(\"unsupported expression element: Call\")</code>. Option A is the tempting one, but the broad <code>except Exception</code> turning that error into a <em>string</em> is deliberate design: a bad action becomes an observation the agent can read and correct, not a crash. The same two lines at the bottom are why the demo answer is <code>1036</code> and not <code>1036.0</code>.",
+    explain: "<code>calculator</code> never calls <code>eval</code>. <code>_eval_node</code> walks the AST and whitelists arithmetic nodes plus a fixed function table, so a method call on an imported module falls straight through to <code>ValueError(\"unsupported expression element: Call\")</code>. Option A is the tempting one, but the broad <code>except Exception</code> turning that error into a <em>string</em>, <code>Error: could not evaluate \"__import__('os').system('rm -rf /')\" (unsupported expression element: Call)</code>, is deliberate design: a bad action becomes an observation the agent can read and correct, not a crash. The same two lines at the bottom are why the demo answer is <code>1036</code> and not <code>1036.0</code>.",
     src: "modules/10-agents/python/src/tools.py lines 100-110 (two comments trimmed); AST walker at lines 67-87 — observation string verified by running calculator() on that expression"
   }
 ];
@@ -394,7 +395,7 @@ function answeredCount(qs, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return "solid — move on";
   if (score >= 6) return "review the flagged topics";
-  return "re-run the module notebook first";
+  return "re-run the module's code first";
 }
 function wrongTopics(qs, answers) {
   var out = [];
@@ -685,5 +686,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

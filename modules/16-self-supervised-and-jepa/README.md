@@ -1,9 +1,11 @@
 # Module 16: Self-supervised learning and JEPA
 
-Every model so far learned from labels or from the next token. This module
-trains an image encoder with no labels at all, three ways, and asks what each
-way teaches it. It has four sections, each with a figure and the numbers
-beside it:
+Section 4 of [module 13](../13-inside-vision-and-jepa/README.md) probed a
+JEPA encoder that came already trained. Here you train your own. This module
+trains an image encoder with no labels at all, three ways, one of them a
+small I-JEPA, and asks what each way teaches it; then it shows how a JEPA
+can fail. It has four sections, each with a figure and the numbers beside
+it:
 
 1. **Three objectives, one encoder**: SimCLR, masked reconstruction and a small I-JEPA, against a random encoder and a supervised one.
 2. **Collapse**: the cheap way out of a JEPA loss, shown and blocked four ways.
@@ -13,9 +15,15 @@ beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
+For track 5's question, this module keeps the network and changes the loss.
+What an encoder keeps depends on what its loss asks for, and a loss with a
+cheap way out takes it.
+
 This is the third module of track 5, **How learning works**. Next,
 [module 29](../29-learning-new-keeping-old/README.md) asks what a model
-forgets when it learns something new.
+forgets when it learns something new. Later,
+[module 25](../25-world-models-and-planning/README.md) reuses this module's
+JEPA objective to build a world model and plan in it.
 
 **🕹 Interactive:** [Self-supervised learning and JEPA](../../explorables/16-self-supervised-and-jepa.html):
 train a two-dimensional JEPA in the browser, switch stop-grad, the EMA target
@@ -37,48 +45,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/16-self-supervised-and-jepa/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| CIFAR-10 (`uoft-cs/cifar10`, revision `0b27149`) | 144 MB of parquet; a 185 MB `.npz` of decoded images | Hugging Face cache; the `.npz` in `~/.cache/huggingface/mlcourse/`, on first run |
-| DINOv2-small (`facebook/dinov2-small`, revision `ed25f3a`) | 88 MB (`model.safetensors` and `config.json`) | Hugging Face cache, on first run of `dinov2_probe.py` |
-
-CIFAR-10 has 50,000 training and 10,000 test images of 32 × 32 pixels in ten
-classes. No script reads a label while it trains an encoder, except the
-supervised ceiling.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most half of what Metal recommends, and a run that
-grows past that stops with an error instead of pushing the Mac into swap. Each
-script logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/pretrain.py --objective random` | 0.14 | 0.87 GB | 1.59 GB |
-| `src/pretrain.py --objective supervised` | 4.34 | 0.64 GB | 1.61 GB |
-| `src/pretrain.py --objective simclr` | 4.69 | 0.66 GB | 2.04 GB |
-| `src/pretrain.py --objective mae` | 4.30 | 0.92 GB | 1.61 GB |
-| `src/pretrain.py --objective jepa` | 4.30 | 0.91 GB | 1.61 GB |
-| `src/collapse.py`, each of five variants | 2.04 to 2.06 | 0.64 to 0.70 GB | 1.04 to 2.04 GB |
-| `src/dinov2_probe.py` | 3.15 | 0.76 GB | 2.16 GB |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, one script at a time. Each
-objective trains for a fixed **wall-clock** budget, so another job on the GPU
-would cut its steps; the steps each run reached are in its JSON.
-
-**MPS against CPU.** One DINOv2-small forward pass on eight test images, on
-the CPU and then on MPS: max abs difference in the 384-number CLS output
-4.4 × 10⁻⁵ (outputs span up to 10.7), lowest cosine similarity 0.9999999. In
-`results/dinov2.json`, `mps_vs_cpu`.
+You need CIFAR-10: 50,000 training and 10,000 test images of 32 × 32 pixels in
+ten classes. Section 4 adds DINOv2-small. No script reads a label while it
+trains an encoder, except the supervised ceiling. Every script stays under five
+minutes and caps its own memory; you can read the lesson without running
+anything. Fetches, times and memory: [Run it](#run-it). The cap and an
+MPS-against-CPU check: [lab notes](#lab-notes).
 
 ## 1 · Three objectives, one encoder
 
@@ -105,7 +77,7 @@ families, one of each:
 
 ![What each objective sees for one test image](figures/views.png)
 
-**One encoder.** All five runs train the same CNN (`ssl_core.Encoder`, 295,104
+**One encoder.** All five runs use the same CNN (`ssl_core.Encoder`, 295,104
 parameters): five 3 × 3 convolutions with GroupNorm and ReLU, two of stride 2,
 then a 1 × 1 convolution to 128 numbers per cell of an 8 × 8 map. The pooled
 mean of that map, 128 numbers, is what the probes read. GroupNorm normalises
@@ -122,7 +94,7 @@ colour jitter and no rotation, which matters for section 3.
 
 **One budget.** Each objective trains for 250 seconds of wall time on MPS:
 AdamW, learning rate 10⁻³ × batch / 256, weight decay 0.05, warmup over the
-first 5% of the time, then cosine to zero. The brief asked for five minutes;
+first 5% of the time, then cosine to zero. Not a full five minutes:
 250 seconds keeps each script, data load and probes included, under the
 5-minute laptop limit. The same seconds buy different amounts of training:
 
@@ -139,6 +111,9 @@ classifier (Adam, 100 epochs, on the CPU, so it gives the same answer every
 time). Report its accuracy on the 10,000 test images. Two references frame it:
 the **floor**, the same encoder at its random initial weights, and the
 **ceiling**, the same encoder trained on the labels for the same 250 seconds.
+
+**Guess first.** Before you look, where do you think the random encoder
+lands, against 10% for chance?
 
 ![Linear-probe accuracy for each objective](figures/probes.png)
 
@@ -209,6 +184,9 @@ N(0, 1) with the Epps-Pulley statistic: the gap between the projection's
 empirical characteristic function and exp(−t²/2), weighted and integrated over
 t. `ssl_core.sigreg` is about ten lines; exercise (c) writes it.
 
+**Guess first.** Before you look at the table: which of the five variants,
+if any, will end with a class probe above the random encoder's 40.1%?
+
 ![Normalised std, effective rank and prediction loss over 120 seconds, five variants](figures/collapse.png)
 
 | Variant | Steps | Prediction loss at the end | Normalised std | Effective rank (of 128) | Class probe, 10,000 images |
@@ -269,6 +247,9 @@ A class probe asks one question. Two more, on the same frozen latents:
 - **rotation**: turn each image by 0°, 90°, 180° or 270°; a linear classifier
   must tell which (chance 25%). Trained on 10,000 training images at four
   angles, tested on the 10,000 test images at four angles.
+
+**Guess first.** Before you look: which encoder will keep the mean colour
+best?
 
 ![Class, mean colour and rotation probes for each encoder](figures/keeps.png)
 
@@ -354,6 +335,37 @@ API we have not tested would be untested code.
 
 ## Run it
 
+```bash
+cd modules/16-self-supervised-and-jepa/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| CIFAR-10 (`uoft-cs/cifar10`, revision `0b27149`) | 144 MB of parquet; a 185 MB `.npz` of decoded images | Hugging Face cache; the `.npz` in `~/.cache/huggingface/mlcourse/`, on first run |
+| DINOv2-small (`facebook/dinov2-small`, revision `ed25f3a`) | 88 MB (`model.safetensors` and `config.json`) | Hugging Face cache, on first run of `dinov2_probe.py` |
+
+Each objective trains for a fixed **wall-clock** budget, so another job on the
+GPU would cut its steps; the steps each run reached are in its JSON.
+
+Each script logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`) into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/pretrain.py --objective random` | 0.14 | 0.87 GB | 1.59 GB |
+| `src/pretrain.py --objective supervised` | 4.34 | 0.64 GB | 1.61 GB |
+| `src/pretrain.py --objective simclr` | 4.69 | 0.66 GB | 2.04 GB |
+| `src/pretrain.py --objective mae` | 4.30 | 0.92 GB | 1.61 GB |
+| `src/pretrain.py --objective jepa` | 4.30 | 0.91 GB | 1.61 GB |
+| `src/collapse.py`, each of five variants | 2.04 to 2.06 | 0.64 to 0.70 GB | 1.04 to 2.04 GB |
+| `src/dinov2_probe.py` | 3.15 | 0.76 GB | 2.16 GB |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, one script at a time.
+
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws every figure once all results exist. Run them one at a
 time.
@@ -407,6 +419,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All three run on the CPU in a second.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_nt_xent.py`**: write SimCLR's loss. Predict its value when
   every embedding is the same vector.
 - **(b) `exercise_b_meters.py`**: write the normalised std, the effective rank
@@ -421,7 +437,7 @@ you run. All three run on the CPU in a second.
 uv run pytest
 ```
 
-Twenty-four tests, under 5 seconds, no model loaded. They check the solutions
+Twenty-four tests, under 5 seconds, no model loaded. They check our solutions
 against `src/ssl_core.py`; the committed results against the laptop budget;
 that every objective trained the same encoder for the same seconds and that
 the random floor is there; and the explorable against the results.
@@ -451,6 +467,12 @@ the random floor is there; and the explorable against the results.
 - say what masked reconstruction keeps that SimCLR drops, and why;
 - probe DINOv2 from the Hub, and say why its number is a reference, not a rival.
 
+## Next
+
+[Module 29](../29-learning-new-keeping-old/README.md). Every encoder trained
+here started from random weights. Module 29 starts from a model that already
+knows something, teaches it something new, and measures what it loses.
+
 ## Links
 
 - Chen et al., [A Simple Framework for Contrastive Learning of Visual Representations](https://arxiv.org/abs/2002.05709) (SimCLR, 2020)
@@ -464,3 +486,20 @@ the random floor is there; and the explorable against the results.
 - Oquab et al., [DINOv2](https://arxiv.org/abs/2304.07193) (2023); Siméoni et al., [DINOv3](https://arxiv.org/abs/2508.10104) (2025)
 - Bardes et al., [V-JEPA](https://arxiv.org/abs/2404.08471) (2024); Assran et al., [V-JEPA 2](https://arxiv.org/abs/2506.09985) (2025)
 - Kuhn et al., [LeVJEPA](https://arxiv.org/abs/2608.27395) (2026)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most half of what Metal recommends, and a run that
+grows past that stops with an error instead of pushing the Mac into swap. The
+time and memory of each script are in [Run it](#run-it).
+
+### MPS against CPU
+
+One DINOv2-small forward pass on eight test images, on
+the CPU and then on MPS: max abs difference in the 384-number CLS output
+4.4 × 10⁻⁵ (outputs span up to 10.7), lowest cosine similarity 0.9999999. In
+`results/dinov2.json`, `mps_vs_cpu`.

@@ -313,6 +313,86 @@ P.vbarsz=(spec)=>{const nb=spec.bars.length,per=Math.floor(N/nb),cols=spec.cols|
     spec.bars.forEach((B0,j)=>{const y=Y0+hs[j]*SC;D.text(B0.top,B0.x,y+(B0.v<0?-.08:.08),0,a*sstep(.6,.95,s),{size:.048,c:B0.c===FT?-1:B0.c});if(B0.lab)D.text(B0.lab,B0.x,-.74,0,a,{size:.042});});
     (spec.groups||[]).forEach(g=>D.text(g[1],g[0],-.88,0,a,{size:.046}));if(spec.head)D.text(spec.head,0,.95,0,a,{size:.046});}};};
 
+/* Module 36's four formations. Captions stay short and below y = 0.8: on a phone a line of this type holds about 36
+   characters across the object, and the mini-map covers the top right corner above that height. Each draw sets its own
+   state from s first: at the end of a loop the engine evaluates the same formation at s = 0 before it draws this one. */
+
+/* 36-1 · finding against checking (module 36, results/kernel.json). A blind search tries every proof term of 1 step, then 2,
+   then 3; it reaches the 8-step proof of (A → B) → (B → C) → A → C after 1,427,524 terms and 6.1 s, and one check of that
+   proof takes 2.58 µs. The fan's points per size are a picture of the growth, not the measured counts: only the total is quoted. */
+P.kernel=()=>{const CNT=[2,3,6,10,20,40,80,159],AT=[];CNT.forEach((n,d)=>{for(let k=0;k<n;k++)AT.push(d);});
+  const LX=k=>-.7+k*.2,LY=-.66,Y0=-.38,Y1=.6;let D=0,found=0,chk=0;return{palace:true,
+  prep(s){D=ease(sstep(0,.46,s))*8;found=sstep(.46,.54,s);chk=sstep(.58,.82,s)*8;},
+  p(i,s,o){
+    if(i<320){const d=AT[i],u=(d+1)/8,w=.05+.8*Math.pow(u,1.4);o.x=(H(i,3601)-.5)*2*w;o.y=Y0+u*(Y1-Y0)+(H(i,3603)-.5)*.09;o.c=FG;o.r=.75;o.a=.6*clamp(D-d);return;}
+    if(i<340){const k=i-320,a=k/20*TAU;o.x=.36+.04*Math.cos(a);o.y=Y1+.04*Math.sin(a);o.c=GD;o.r=1.3;o.a=found;return;}
+    const j=i-340,k=Math.floor(j/10),a=(j%10)/10*TAU;o.x=LX(k)+.05*Math.cos(a);o.y=LY+.05*Math.sin(a);const ok=chk>=k+1;o.c=ok?BL:FG;o.r=ok?1.2:.8;o.a=found;},
+  draw(s,a,D3){this.prep(s);D3.line(0,Y0,0,-.86,Y1+.06,0,FT,a*.5);D3.line(0,Y0,0,.86,Y1+.06,0,FT,a*.5);
+    if(found>0){D3.line(LX(0),LY,0,LX(7),LY,0,FG,a*.35*found);const k=Math.min(7,Math.floor(chk));if(chk>0&&chk<8)D3.line(LX(k),LY+.1,0,LX(k),LY+.22,0,BL,a);}
+    if(found<1)D3.text('search: every term, size by size',0,.8,0,a*(1-found),{size:.046});
+    if(found>0)D3.text('found after 1,427,524 terms, 6.1 s',0,.8,0,a*found,{size:.046,c:GD});
+    if(found>0)D3.text(chk<8?'the kernel walks its 8 steps once':'one check: 2.58 µs',0,-.86,0,a*found,{size:.05,c:chk<8?FG:BL});}};};
+
+/* 36-2 · Lean by hand: 0 + n = n by induction, tactic by tactic, with the goal Lean shows after each (module 36, section 2,
+   results/goal_states.json). On the right the same proof as a tree: the goal, its two cases, and each case closing. */
+P.tactics=()=>{const ROW=[['induction n with','two cases'],['| zero =>','⊢ 0 + 0 = 0'],['rfl','no goals'],['| succ k ih =>','⊢ 0 + (k + 1) = k + 1'],['rw [← Nat.add_assoc]','⊢ 0 + k + 1 = k + 1'],['rw [ih]','no goals']];
+  const RY=k=>.58-k*.23;
+  /* nodes: the goal, case zero, case succ, case succ after the first rewrite. [x, y, row that opens it, row that closes it] */
+  const NODE=[[.62,.56,-1,5],[.4,.14,1,2],[.84,.14,3,5],[.84,-.28,4,5]],EDGE=[[0,1,0],[0,2,0],[2,3,4]];
+  let t=0;const open=n=>clamp(t-n[2]),shut=n=>clamp(t-n[3]);return{palace:true,
+  prep(s){t=sstep(.02,.76,s)*6;},
+  p(i,s,o){
+    if(i<300){const n=NODE[Math.floor(i/75)],k=i%75,a=k/75*TAU*3,sh=ease(shut(n)),r=.085*lerp(1,Math.sqrt(H(i,3611)),sh);o.x=n[0]+r*Math.cos(a);o.y=n[1]+r*Math.sin(a);o.c=sh>.5?BL:FG;o.r=.8;o.a=open(n);return;}
+    const j=i-300,k=Math.floor(j/20),cur=Math.floor(t)===k;o.x=-.97;o.y=RY(k)+.045-(j%20)/19*.2;o.c=cur?GD:FT;o.r=cur?1:.7;o.a=clamp(t-k);},
+  draw(s,a,D3){this.prep(s);D3.text('to prove: 0 + n = n',-.92,.8,0,a,{size:.046,align:'left'});
+    ROW.forEach((r,k)=>{const al=a*clamp(t-k);if(al<.01)return;const cur=Math.floor(t)===k;D3.text(r[0],-.92,RY(k),0,al,{size:.046,align:'left',c:cur?GD:FG});D3.text(r[1],-.82,RY(k)-.11,0,al,{size:.044,align:'left',c:r[1]==='no goals'?BL:-1});});
+    EDGE.forEach(([p,q,row])=>{const al=a*clamp(t-row);if(al>.01)D3.line(NODE[p][0],NODE[p][1]-.09,0,NODE[q][0],NODE[q][1]+.09,0,FT,al*.8);});
+    D3.text('the kernel checks the term they build',0,-.9,0,a*sstep(.76,.84,s),{size:.046,c:GD});}};};
+
+/* 36-4 · the blueprint: module 36's 29 lemmas, placed by how deep each sits in data/set_n.json's graph (DEP36: the lemmas each
+   one's reference proof cites). The eight with nothing above them are ready at the start. Swarms of 1, 2, 4 and 8 agents each
+   spent 116 tries: all proved 0 ^ 0 = 1, one run of eight also 0 * m = 0, and no lemma behind the front was ever tried
+   (results/analysis.json, experiment_2.by_k and .front). Each swarm plays in turn and leaves where it ended in the table. */
+const DEP36=[[],[],[0,1],[],[2,3],[0],[],[4],[6,7],[5,8],[7,9],[3],[8,11],[11],[],[],[9],[5],[16],[5,13],[5,8,13],[19],[2,3,8,10,11,12,18],[],[2,23],[0,23],[2,25],[],[2,27]];
+const POS36=(()=>{const dep=DEP36.map(()=>0);DEP36.forEach((d,i)=>{d.forEach(j=>{dep[i]=Math.max(dep[i],dep[j]+1);});});/* every lemma cites earlier ones only */
+  const col=[];dep.forEach((d,i)=>{(col[d]=col[d]||[]).push(i);});const P0=[];
+  col.forEach((c,d)=>c.forEach((i,k)=>{P0[i]=[-.82+d*.215,c.length===1?.08:lerp(.62,-.46,k/(c.length-1))];}));return{P0,front:col[0]};})();
+P.blueprint=()=>{const K=[1,2,4,8],END=['1','1','1','1 or 2'],CX=[-.48,-.2,.08,.44],POW=14,MUL=6,{P0,front}=POS36;let ph=0,u=0,done=0;
+  const got=n=>(n===POW&&u>.25)||(n===MUL&&ph===3&&u>.6);return{palace:true,
+  prep(s){const v=sstep(.02,.84,s)*4;ph=Math.min(3,Math.floor(v));u=v-ph;done=sstep(.84,.9,s);},
+  p(i,s,o){
+    if(i<348){const n=Math.floor(i/12),a=(i%12)/12*TAU,q=P0[n],isF=front.includes(n),g=got(n);
+      const r=g?.045*Math.sqrt(H(i,3621)):.045;o.x=q[0]+r*Math.cos(a);o.y=q[1]+r*Math.sin(a);o.c=g?BL:(isF?FG:FT);o.r=g?1.2:.8;o.a=isF?1:.7;return;}
+    const j=i-348,g=Math.floor(j/9);if(g>=K[ph]){o.a=0;return;}
+    /* agent g stands by a ready lemma, a different one each while there are enough, and moves on each round */
+    const open=front.filter(n=>!got(n));const q=P0[open[(g+Math.floor(u*7))%open.length]],a=(j%9)/9*TAU;
+    o.x=q[0]-.1+.022*Math.cos(a);o.y=q[1]+.022*Math.sin(a);o.c=GD;o.r=1.1;o.a=1-done;},
+  draw(s,a,D3){this.prep(s);DEP36.forEach((d,i)=>d.forEach(j=>D3.line(P0[j][0]+.05,P0[j][1],0,P0[i][0]-.05,P0[i][1],0,FT,a*.45)));
+    D3.text('29 lemmas, 8 ready at the start',0,.8,0,a,{size:.046});
+    D3.text('agents',-.94,-.62,0,a,{size:.046,align:'left'});D3.text('proved',-.94,-.74,0,a,{size:.046,align:'left'});D3.text('of 29',.66,-.74,0,a,{size:.046,align:'left'});
+    K.forEach((k,q)=>{const al=a*clamp(ph-q+(q===ph?1:0));if(al<.01)return;D3.text(String(k),CX[q],-.62,0,al,{size:.046,c:q===ph&&!done?GD:FG});
+      const end=q<ph||u>(q===3?.6:.25)||done;D3.text(end?END[q]:'…',CX[q],-.74,0,al,{size:.046,c:end?BL:-1});});
+    D3.text('116 tries each',0,-.9,0,a*(1-done),{size:.046});D3.text('more agents, the same end',0,-.9,0,a*done,{size:.046,c:GD});}};};
+
+/* 36-4 · the model as judge in Lean's place (module 36, section 4, judge-4, results/analysis.json experiment_2.judge_4.in_loop):
+   over two seeds it said NO to all 28 proofs Lean accepts, every one the same proof of 0 ^ 0 = 1, and YES to 2 that Lean
+   refuses, one in each seed, so each library ended with one lemma, a wrong one. */
+P.judge=()=>{const LX=[.34,.78],BY=[-.22,.12],GX=c=>-.88+c*.13,GY=r=>.42-r*.19;let t=0;return{palace:true,
+  prep(s){t=ease(sstep(.1,.7,s));},
+  p(i,s,o){
+    if(i<336){const n=Math.floor(i/12),a=(i%12)/12*TAU;o.x=GX(n%7)+.04*Math.cos(a);o.y=GY(Math.floor(n/7))+.04*Math.sin(a);o.c=BL;o.r=.9;o.a=lerp(1,.45,clamp(t*28-n));return;}
+    if(i<396){const j=i-336,n=Math.floor(j/30),a=(j%30)/30*TAU,rr=.06*Math.sqrt(H(i,3631));o.x=LX[n]+rr*Math.cos(a);o.y=lerp(.42,-.05,t)+rr*Math.sin(a);o.c=GD;o.r=1.1;return;}
+    o.a=0;},
+  draw(s,a,D3){this.prep(s);
+    LX.forEach((x,n)=>{D3.poly([[x-.15,BY[0],0],[x+.15,BY[0],0],[x+.15,BY[1],0],[x-.15,BY[1],0],[x-.15,BY[0],0]],FG,a*.6);D3.text('library',x,BY[1]+.07,0,a,{size:.044});D3.text('seed '+n,x,BY[0]-.08,0,a,{size:.044});});
+    /* each right proof is struck through as the judge refuses it */
+    for(let n=0;n<28;n++){const al=clamp(t*28-n);if(al<.01)continue;const x=GX(n%7),y=GY(Math.floor(n/7));D3.line(x-.05,y-.05,0,x+.05,y+.05,0,GD,a*al);}
+    D3.text('28 right proofs',-.49,.76,0,a,{size:.046,c:BL});D3.text('of 0 ^ 0 = 1',-.49,.65,0,a,{size:.046,c:BL});
+    D3.text('2 wrong proofs',.56,.76,0,a,{size:.046,c:GD});D3.text('of 0 + n = n',.56,.65,0,a,{size:.046,c:GD});
+    const no=a*sstep(.5,.72,s),yes=a*sstep(.6,.78,s);D3.text('the judge: NO',-.49,-.44,0,no,{size:.046,c:GD});D3.text('to all 28',-.49,-.55,0,no,{size:.046,c:GD});
+    D3.text('the judge: YES',.56,-.44,0,yes,{size:.046,c:GD});D3.text('to both',.56,-.55,0,yes,{size:.046,c:GD});
+    const end=sstep(.76,.84,s);D3.text('the model as judge, in place of Lean',0,-.86,0,a*(1-end),{size:.046});D3.text('each library: one lemma, a wrong one',0,-.86,0,a*end,{size:.046,c:GD});}};};
+
 /* How each locus stands in its room, keyed by its phase 1 id ('from' in source/loci.json). The formation itself is the
    'formation' expression in the data. kind '3d' (the camera looks down at it, it turns slowly) is kept for the two ideas
    that are spatial: least squares as a projection, and the kernel lift. Everything else is a standing panel.

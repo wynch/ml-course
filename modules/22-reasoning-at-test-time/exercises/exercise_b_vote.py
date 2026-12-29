@@ -9,7 +9,7 @@ sample at temperature 0.7 (n = 1) score above or below greedy? And n = 8?
 Reads results/analysis.json; no model. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_vote.py
-    uv run pytest tests/test_solutions.py -k vote -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k vote -v
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def vote(answers: list[str | None]) -> str | None:
     """Most common answer; None does not vote; a tie goes to the answer seen first."""
     # TODO(you): count each non-None answer and note where it first appeared;
     # return the answer with the highest count, the earliest on a tie; None if no answer.
-    ...
+    raise NotImplementedError("exercise_b_vote.py: vote is not written yet")
 
 
 def is_right(a: str | None, gold: str) -> bool:
@@ -42,7 +42,7 @@ def vote_accuracy(problems: list[dict], n: int) -> float:
     subsets = list(itertools.combinations(range(8), n))
     # TODO(you): for each subset, the share of problems where vote() of those
     # samples is right; return the mean over subsets.
-    ...
+    raise NotImplementedError("exercise_b_vote.py: vote_accuracy is not written yet")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ probability does it get? And for an untrained student, which is larger, the
 alpha = 0 loss or the alpha = 1 loss? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_distil_loss.py
-    uv run pytest tests/test_solutions.py -k distil -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k distil -v
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ CONTEXT = "ROMEO:\nWhat light through yonder window b"
 def soften(logits: torch.Tensor, T: float) -> torch.Tensor:
     """softmax(logits / T) over the last dimension."""
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_a_distil_loss.py: soften is not written yet")
 
 
 def distil_loss(student_logits, teacher_logits, targets, T: float = 2.0, alpha: float = 0.5) -> torch.Tensor:
@@ -44,7 +44,7 @@ def distil_loss(student_logits, teacher_logits, targets, T: float = 2.0, alpha: 
     # TODO(you): ce = cross-entropy of s against the targets;
     # kl = sum over the vocabulary of p_t * (log p_t - log softmax(s / T)), averaged over positions,
     # with p_t = soften(t, T). Return the weighted sum, with T * T on the KL term.
-    ...
+    raise NotImplementedError("exercise_a_distil_loss.py: distil_loss is not written yet")
 
 
 def main() -> None:

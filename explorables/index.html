@@ -42,6 +42,11 @@ a{color:var(--accent)}
 .topbar a.back{font-size:.85rem;text-decoration:none;border:1px solid var(--line);
   padding:.28rem .7rem;border-radius:999px;color:var(--ink)}
 .topbar a.back:hover{border-color:var(--accent);color:var(--accent)}
+.topbar .langs{display:flex;gap:.1rem;font-family:var(--mono);font-size:.74rem}
+.topbar .langs a{padding:.24rem .42rem;border-radius:999px;color:var(--muted);text-decoration:none}
+.topbar .langs a[href]:hover{color:var(--accent)}
+.topbar .langs a[aria-current]{color:var(--ink);background:var(--line)}
+.topbar .langs a[aria-disabled]{opacity:.45}
 
 main{max-width:1120px;margin:0 auto;padding:clamp(1rem,3vw,2rem) clamp(.9rem,3vw,2rem) 3rem}
 .intro{max-width:70ch}
@@ -129,16 +134,17 @@ footer p{margin:.3rem 0;max-width:74ch}
 <body>
 <header class="topbar">
   <h1>ML course explorables</h1>
-  <span class="count">40 interactive pages</span>
+  <span class="count">41 interactive pages</span>
   <span class="spacer"></span>
   <a class="back" href="../quizzes/index.html">Quizzes</a>
   <a class="back" href="../index.html">← Course home</a>
+  <nav class="langs" aria-label="Language"><!-- i18n:switcher --><a hreflang="en" lang="en" title="English" href="index.html" aria-current="page">EN</a><a hreflang="fr" lang="fr" title="Français" href="index.fr.html">FR</a><a hreflang="es" lang="es" title="Español" href="index.es.html">ES</a><!-- /i18n:switcher --></nav>
 </header>
 
 <main>
   <section class="intro">
     <p class="lede">Forty single-file, in-browser explainers — one per module, including the optional Origins
-      prologue and the evaluation bridge, plus an explorer of real LLM architectures. Nothing to install,
+      track and the evaluation bridge, plus an explorer of real LLM architectures. Nothing to install,
       no network calls: every animation, model and number runs locally in the page.</p>
     <p>Where a module produced real artifacts — trained weights, merge lists, attention matrices,
       measured timings — the explorable inlines them, so what you drag and scrub is the same data
@@ -385,7 +391,7 @@ footer p{margin:.3rem 0;max-width:74ch}
         <div class="meta"><span class="pill t2">Module 06</span><span class="file">06-lora-rank</span></div>
         <h3><a href="06-lora-rank.html">Low rank: what LoRA actually trains</a></h3>
         <p class="hook">Drag the rank slider and rebuild a 48×48 matrix from its top singular directions —
-          a frozen weight needs 28 of them, module 06's real trained ΔW needs 7.</p>
+          a frozen weight needs 15 of them, module 06's real trained ΔW needs 7.</p>
         <div class="cardfoot"><a class="quiz" href="../quizzes/06.html">Quiz →</a></div>
       </div>
 
@@ -422,7 +428,7 @@ footer p{margin:.3rem 0;max-width:74ch}
 
   <section class="track t3">
     <h2><span class="dot"></span>Breadth<span class="rng">modules 08–10, 33</span></h2>
-    <p class="sub">The same machinery pointed at pixels, at noise, at tools, and at text written by unmasking.</p>
+    <p class="sub">The same machinery pointed at pixels, at noise, at text written by unmasking, and at tools.</p>
     <div class="grid">
 
       <div class="card">
@@ -471,27 +477,6 @@ footer p{margin:.3rem 0;max-width:74ch}
       </div>
 
       <div class="card">
-        <svg class="thumb" viewBox="0 0 260 130" role="img" aria-label="Sketch: thought, action and observation in a cycle">
-          <rect class="s" x="96" y="12" width="68" height="26" rx="6"/>
-          <rect class="s" x="168" y="76" width="68" height="26" rx="6"/>
-          <rect class="s" x="24" y="76" width="68" height="26" rx="6"/>
-          <path class="s" d="M110 25 h40 M182 89 h40 M38 89 h40"/>
-          <path class="a" d="M164 32 C 196 42, 208 56, 206 70"/>
-          <path class="af" d="M206 78 l-5 -10 h10 z"/>
-          <path class="a" d="M168 96 C 136 110, 92 110, 60 100"/>
-          <path class="af" d="M53 97 l11 -3 -3 9 z"/>
-          <path class="a" d="M52 76 C 50 56, 66 34, 96 26"/>
-          <path class="af" d="M103 24 l-8 8 -2 -10 z"/>
-          <circle class="af" cx="130" cy="66" r="3.4"/>
-        </svg>
-        <div class="meta"><span class="pill t3">Module 10</span><span class="file">10-agent-loop</span></div>
-        <h3><a href="10-agent-loop.html">The ReAct loop</a></h3>
-        <p class="hook">A real transcript from module 10's ~100-line loop driving a local SmolLM2 plays out
-          Thought → Action → Observation, message by message — including the run where it fails.</p>
-        <div class="cardfoot"><a class="quiz" href="../quizzes/10.html">Quiz →</a></div>
-      </div>
-
-      <div class="card">
         <svg class="thumb" viewBox="0 0 260 130" role="img" aria-label="Sketch: a row of a dozen grey cells, some holding letters of ROMEO in green and one freshly revealed letter in amber; below, a left-to-right arrow under three bracketed blocks">
           <rect x="14.0" y="26" width="17" height="24" rx="3" class="sf" opacity="0.25"/>
           <text x="22.5" y="43" font-size="13" font-weight="700" text-anchor="middle" font-family="ui-monospace,monospace" class="f3">R</text>
@@ -520,6 +505,27 @@ footer p{margin:.3rem 0;max-width:74ch}
         <p class="hook">Watch a line of Shakespeare unmask step by step, slide from 1 to 128 steps, play a block-diffusion line, and
           see when repeated data lets diffusion pass a left-to-right model.</p>
         <div class="cardfoot"><a class="quiz" href="../quizzes/33.html">Quiz →</a></div>
+      </div>
+
+      <div class="card">
+        <svg class="thumb" viewBox="0 0 260 130" role="img" aria-label="Sketch: thought, action and observation in a cycle">
+          <rect class="s" x="96" y="12" width="68" height="26" rx="6"/>
+          <rect class="s" x="168" y="76" width="68" height="26" rx="6"/>
+          <rect class="s" x="24" y="76" width="68" height="26" rx="6"/>
+          <path class="s" d="M110 25 h40 M182 89 h40 M38 89 h40"/>
+          <path class="a" d="M164 32 C 196 42, 208 56, 206 70"/>
+          <path class="af" d="M206 78 l-5 -10 h10 z"/>
+          <path class="a" d="M168 96 C 136 110, 92 110, 60 100"/>
+          <path class="af" d="M53 97 l11 -3 -3 9 z"/>
+          <path class="a" d="M52 76 C 50 56, 66 34, 96 26"/>
+          <path class="af" d="M103 24 l-8 8 -2 -10 z"/>
+          <circle class="af" cx="130" cy="66" r="3.4"/>
+        </svg>
+        <div class="meta"><span class="pill t3">Module 10</span><span class="file">10-agent-loop</span></div>
+        <h3><a href="10-agent-loop.html">The ReAct loop</a></h3>
+        <p class="hook">A real transcript from module 10's ~70-line loop driving a local SmolLM2 plays out
+          Thought → Action → Observation, message by message — including the run where it fails.</p>
+        <div class="cardfoot"><a class="quiz" href="../quizzes/10.html">Quiz →</a></div>
       </div>
 
     </div>
@@ -722,7 +728,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t6">
-    <h2><span class="dot"></span>Other recipes<span class="rng">modules 17–18, 27</span></h2>
+    <h2><span class="dot"></span>Signal and memory<span class="rng">modules 17–18, 27</span></h2>
     <p class="sub">Train from preferences instead of labels, carry a fixed state from token to token instead of attention, and write to that state with the delta rule.</p>
     <div class="grid">
 
@@ -777,7 +783,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t7">
-    <h2><span class="dot"></span>Why they work<span class="rng">modules 19–20</span></h2>
+    <h2><span class="dot"></span>Scale and context<span class="rng">modules 19–20</span></h2>
     <p class="sub">Fit the laws that plan big models, then watch a small transformer learn a task from its prompt.</p>
     <div class="grid">
 
@@ -917,7 +923,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t9">
-    <h2><span class="dot"></span>Acting and planning<span class="rng">modules 24–26, 31, 35</span></h2>
+    <h2><span class="dot"></span>Acting and planning<span class="rng">modules 24–26, 31, 35–36</span></h2>
     <p class="sub">Learn from reward instead of labels, plan inside a model of the world, train a language model against a checker, evolve programs with a language model and a checker, and learn a world model from pixels.</p>
     <div class="grid">
 
@@ -992,6 +998,23 @@ footer p{margin:.3rem 0;max-width:74ch}
         <p class="hook">Step through the slides, predict the held-out bins, replay one run prompt by prompt, and pack a
           held-out instance with four rules side by side.</p>
         <div class="cardfoot"><a class="quiz" href="../quizzes/35.html">Quiz →</a></div>
+      </div>
+
+      <div class="card">
+        <svg class="thumb" viewBox="0 0 260 130" role="img" aria-label="Sketch: a small graph of lemmas, some filled as proved, feeding a proof into a kernel box on the right that stamps it with a checkmark">
+          <path class="s" d="M40 104 L64 76 M88 104 L64 76 M64 76 L88 48 M112 76 L88 48 M136 104 L112 76 M88 48 L112 22" fill="none" stroke-width="1.2"/>
+          <circle cx="40" cy="104" r="8" class="f9"/><circle cx="88" cy="104" r="8" class="f9"/><circle cx="136" cy="104" r="8" fill="none" class="s"/>
+          <circle cx="64" cy="76" r="8" class="f9"/><circle cx="112" cy="76" r="8" fill="none" class="s"/>
+          <circle cx="88" cy="48" r="8" fill="none" class="s"/><circle cx="112" cy="22" r="8" fill="none" class="s"/>
+          <path class="k9" d="M150 64 H190" fill="none" stroke-width="1.4"/><path class="k9" d="M184 58 L190 64 L184 70" fill="none" stroke-width="1.4"/>
+          <rect x="194" y="40" width="48" height="48" rx="4" fill="none" class="s"/>
+          <path class="k3" d="M206 64 L215 74 L231 52" fill="none" stroke-width="2.4"/>
+        </svg>
+        <div class="meta"><span class="pill t9">Module 36</span><span class="file">36-proofs-a-machine-can-check</span></div>
+        <h3><a href="36-proofs-a-machine-can-check.html">Proofs a machine can check</a></h3>
+        <p class="hook">Step through a Lean proof tactic by tactic, predict what the model and the one-line proofs prove, then
+          move the agents and the rates of the swarm's stock-and-flow model and watch the library fill.</p>
+        <div class="cardfoot"><a class="quiz" href="../quizzes/36.html">Quiz →</a></div>
       </div>
 
       <div class="card">

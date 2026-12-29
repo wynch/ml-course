@@ -2,26 +2,43 @@
 
 Two tests run MLX on small random arrays (no model): the hand KV rule against
 mx.quantize bit for bit, and the torch rule of exercise (c) against the MLX one.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_bitlinear, or exercise_a_bitlinear when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ---------------------------------------------------------- (a) bitlinear
 def test_bitlinear_codes_match_script():
     import bitlinear
-    import solution_a_bitlinear as sol
+
+    sol = load("a_bitlinear")
 
     W = torch.randn(48, 96, generator=torch.Generator().manual_seed(0)) * 0.03
     assert torch.equal(sol.ternary_codes(W), bitlinear.ternary_codes(W))
@@ -81,8 +98,9 @@ def test_resume_matches_unbroken(tmp_path):
 # -------------------------------------------------------------- (b) bytes
 def test_bytes_match_script():
     import matched
-    import solution_b_bytes as sol
     from tiny_gpt import new_gpt
+
+    sol = load("b_bytes")
 
     for d, L in ((96, 2), (160, 5), (288, 6)):
         m = new_gpt(d, L, vocab_size=sol.VOCAB, block_size=sol.BLOCK)
@@ -108,7 +126,7 @@ def test_shapes_fill_the_budget():
 
 # ------------------------------------------------------------- (c) layout
 def test_layout_solution():
-    import solution_c_kv_layout as sol
+    sol = load("c_kv_layout")
 
     R = sol.hadamard(64)
     assert torch.allclose(R @ R.T, torch.eye(64), atol=1e-6)
@@ -119,11 +137,12 @@ def test_layout_solution():
     assert sol.rel_error(K, sol.fq(K, 8, "token")) < 0.02
 
 
-def test_torch_rule_equals_mlx_rule():
+def test_layout_torch_rule_equals_mlx_rule():
     import mlx.core as mx
-    import solution_c_kv_layout as sol
 
     from kvquant import fq_cache_tensor
+
+    sol = load("c_kv_layout")
 
     K = (sol.fake_keys(128, 64) * 0.1).to(torch.bfloat16).float()
     for bits in (2, 4):

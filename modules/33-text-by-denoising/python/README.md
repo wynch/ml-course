@@ -18,7 +18,7 @@ level up: [`../README.md`](../README.md).
 - `src/library.py`: section 6, Meta's `flow_matching` and LLaDA's sampler against our code
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against `src/`; the results against the budget, each other and the explorable
+- `tests/`: the solutions against `src/` (`CHECK=exercises` checks your files in `../exercises/` instead); the results against the budget, each other and the explorable
 
 ## Quickstart
 

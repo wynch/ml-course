@@ -180,6 +180,7 @@ a.tryit:hover{background:var(--soft)}
   <span class="vshort" id="verdictShort"></span>
   <span class="spacer"></span>
   <button id="resetBtn">Reset this quiz</button>
+  <a href="review.html">Due today</a>
 </div>
 
 <footer>
@@ -215,13 +216,13 @@ var QUESTIONS = [
     hint: "README § Theory bridge — locality and weight sharing.",
     prompt: "A 3×3 kernel slid over a 48×48 map does 2,304 × 9 = 20,736 multiply–adds — and all 2,304 positions reuse the <i>same</i> nine weights. What does that weight sharing buy you, compared with giving every position its own parameters?",
     options: [
-      "A parameter count independent of image size, plus translation equivariance: a feature learned at one position is detected at every other position by the same weights.",
+      "A parameter count independent of image size, and a pattern learned in one place is found in every other.",
       "Invariance to rotation and scale, so the same kernel also fires on a rotated copy of the pattern.",
       "It removes the need for a nonlinearity between conv layers, because sliding a window is already a nonlinear operation.",
       "It lets each output pixel see the whole image at once, which is where CNNs get their global context."
     ],
     answer: 0,
-    explain: "Locality plus weight sharing <i>is</i> the convolutional inductive bias (README, 'Theory bridge'): nine numbers describe the feature wherever it appears, which is why CNNs learn from modest data. Rotation invariance is the classic overclaim and the tempting distractor — convolution is equivariant to <i>translation</i> only, and a rotated edge needs a different kernel entirely. The 'sees the whole image' option describes the opposite bias, the one a ViT adopts by letting self-attention connect any patch to any other from layer one."
+    explain: "Locality plus weight sharing <i>is</i> the convolutional inductive bias (README, 'Theory bridge'): the same nine numbers detect the feature wherever it appears (translation equivariance), which is why CNNs learn from modest data. Rotation invariance is the classic overclaim and the tempting distractor — convolution is equivariant to <i>translation</i> only, and a rotated edge needs a different kernel entirely. The 'sees the whole image' option describes the opposite bias, the one a ViT adopts by letting self-attention connect any patch to any other from layer one."
   },
   {
     id: "q2",
@@ -233,11 +234,11 @@ var QUESTIONS = [
     options: [
       "Because neighbouring patches overlap, and the embedding tells the encoder by how much.",
       "Because it normalizes patch brightness so the linear projection stays in a usable range.",
-      "Because self-attention is permutation-equivariant: without it, shuffling the patches would not change a single logit.",
+      "Because without it, shuffling the patches would not change a single logit.",
       "Because the <code>[CLS]</code> token needs a position even though the patch tokens do not."
     ],
     answer: 2,
-    explain: "Once the patches are a sequence, nothing downstream knows they came from a 14×14 grid — attention treats the set symmetrically, so the position embedding is the only thing carrying spatial layout (README ViT table; explorable 08's closing notes). The 'overlap' answer is contradicted by the code: <code>patchify</code> in <code>vit_anatomy.py</code> cuts strictly <i>non-overlapping</i> patches with a plain reshape."
+    explain: "Once the patches are a sequence, nothing downstream knows they came from a 14×14 grid — self-attention is permutation-equivariant and treats the set symmetrically, so the position embedding is the only thing carrying spatial layout (README ViT table; explorable 08's closing notes). The 'overlap' answer is contradicted by the code: <code>patchify</code> in <code>vit_anatomy.py</code> cuts strictly <i>non-overlapping</i> patches with a plain reshape."
   },
   {
     id: "q3",
@@ -294,8 +295,8 @@ var QUESTIONS = [
     options: [
       "The sequence gets 4× longer and each token carries 4× fewer pixels; attention cost rises about 16×.",
       "The sequence length is unchanged; only the width of the linear projection changes.",
-      "The sequence gets 2× shorter and attention cost halves.",
-      "The sequence gets 4× shorter and each token carries 4× more pixels; attention cost, being quadratic in sequence length, falls about 16×."
+      "The sequence gets 2× shorter and each token carries 2× more pixels; attention cost falls about 4×.",
+      "The sequence gets 4× shorter and each token carries 4× more pixels; attention cost falls about 16×."
     ],
     answer: 3,
     explain: "Doubling the patch <i>side</i> quarters the number of patches (each patch covers 4× the area), and self-attention is quadratic in sequence length, so the cost falls by roughly 4² = 16×. The price is spatial detail: each token now averages four times as many pixels into one vector. The '2× shorter' answer is the trap — you halve the grid along <i>each</i> axis, not once.",
@@ -373,10 +374,10 @@ var QUESTIONS = [
       "To avoid float overflow when 128 image embeddings meet 3 prompt embeddings.",
       "So the rows of the resulting matrix sum to 1 and can be read directly as class probabilities.",
       "Because <code>argmax(1)</code> needs non-negative inputs to break ties correctly.",
-      "So the dot product <i>is</i> cosine similarity — otherwise a prompt with a longer embedding vector would win on magnitude instead of direction."
+      "So the dot product equals the cosine similarity, and no prompt can win just because its vector is longer."
     ],
     answer: 3,
-    explain: "After L2 normalization, <code>img_emb @ text_emb.T</code> is exactly the cosine of the angle between each image and each prompt — the quantity CLIP was pretrained to maximize for matching image/caption pairs. 'Rows sum to 1' is the tempting one: the rows are <i>not</i> probabilities, they are similarities in [−1, 1], and <code>y_pred = sim.argmax(1)</code> simply picks the nearest prompt — this script never applies a softmax at all."
+    explain: "After L2 normalization, <code>img_emb @ text_emb.T</code> is exactly the cosine of the angle between each image and each prompt — the quantity CLIP was pretrained to maximize for matching image/caption pairs. It compares direction, not magnitude. 'Rows sum to 1' is the tempting one: the rows are <i>not</i> probabilities, they are similarities in [−1, 1], and <code>y_pred = sim.argmax(1)</code> simply picks the nearest prompt — this script never applies a softmax at all."
   }
 ];
 
@@ -394,7 +395,7 @@ function gradeMulti(q, resp) {
 }
 function gradeNumeric(q, resp) {
   var v = typeof resp === "number" ? resp : parseFloat(resp);
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeOne(q, resp) {
   if (resp === undefined || resp === null) return false;
@@ -419,7 +420,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score) {
   if (score >= 9) return { tone: "ok", text: "Solid — move on." };
   if (score >= 6) return { tone: "mid", text: "Review the flagged topics, then move on." };
-  return { tone: "low", text: "Re-run the module notebook first, then retake this." };
+  return { tone: "low", text: "Re-run the module's code first, then retake this." };
 }
 function missedTopics(questions, answers) {
   var out = [];
@@ -740,5 +741,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

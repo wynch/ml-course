@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -193,7 +194,7 @@ const QUESTIONS = [
     options: [
       "MiniLM clearly ahead: about 85% against 60% for BM25.",
       "About the same, near 70% each.",
-      "BM25 ahead: 75.5% against 62.5% for MiniLM.",
+      "BM25 ahead: about 75% against 63% for MiniLM.",
       "Both above 95%."
     ],
     answer: 2,
@@ -208,8 +209,8 @@ const QUESTIONS = [
     id: "q2", kind: "single", tag: "conceptual", topic: "What idf does",
     text: "In the module's index, the word “the” has idf 0.010 and appears in nearly every paragraph. What does that mean for a query like “When was the bridge built?”",
     options: [
-      "“the” adds almost nothing to any paragraph's score; the rarer words decide the ranking.",
-      "Paragraphs with many “the” rank first.",
+      "“the” adds almost nothing; the rarer words decide the ranking.",
+      "Paragraphs with many “the” rank first, since each one adds to tf.",
       "The query fails, because BM25 needs a stop-word list.",
       "“the” is dropped by the tokeniser before scoring."
     ],
@@ -240,11 +241,11 @@ const QUESTIONS = [
       "<code>v = h.mean(1)</code>",
       "<code>v = (h * m).sum(1) / m.sum(1)</code>",
       "<code>v = (h * m).mean(1)</code>",
-      "<code>v = h[:, -1]</code>"
+      "<code>v = (h * m).sum((0, 1)) / m.sum()</code>"
     ],
     answer: 1,
     explain: "Zero the padded positions, sum, and divide by the count of real tokens. Option A averages the padding " +
-             "in; option C zeroes it but still divides by the padded length, so a short text in a long batch shrinks. " +
+             "in; option C zeroes it but still divides by the padded length, so a short text in a long batch shrinks; option D gives one mean for the two texts together. " +
              "After pooling, both models' vectors are scaled to length 1, so cosine is a dot product.",
     source: "modules/21-retrieval-and-memory/python/src/embed.py (mean_pool)"
   },
@@ -254,14 +255,13 @@ const QUESTIONS = [
     text: "With SmolLM2's mean-pooled states, a question's own paragraph beats one random paragraph 91% of the time, " +
           "yet it comes first among all 2,067 only 10.6% of the time. Why the gap?",
     options: [
-      "The 91% is measured on a different split.",
+      "The 91% is measured on a different split, with easier questions.",
       "SmolLM2's vectors are 960-dimensional, too many for cosine.",
-      "Cosine fails on vectors of length 1.",
-      "Beating one random paragraph is easy; coming first means beating 2,066 others, many from the same article, and its cosines crowd together (median 0.86 gold, 0.69 random)."
+      "Cosine loses its meaning once every vector is scaled to length 1.",
+      "First place means beating 2,066 others, and its cosines crowd together."
     ],
     answer: 3,
-    explain: "MiniLM's random pairs sit near 0 and its gold pairs near 0.58, so the gold paragraph stands clear; " +
-             "SmolLM2's sit close together. An embedding model is a language model trained further, on pairs, so " +
+    explain: "MiniLM's random pairs sit near 0 and its gold pairs near 0.58, so the gold paragraph stands clear. SmolLM2's sit close together (median 0.86 gold, 0.69 random): beating one random paragraph is easy, but many of the 2,066 others come from the same article. An embedding model is a language model trained further, on pairs, so " +
              "that angle tracks meaning.",
     source: "modules/21-retrieval-and-memory/results/embed.json → models · figures/embed.png"
   },
@@ -304,11 +304,11 @@ const QUESTIONS = [
     options: [
       "The index gives better rankings, because it skips rare words.",
       "The scan gives better rankings, because it sees every paragraph.",
-      "Only the cost: the scores agree to 3 × 10⁻⁶; a query reads its words' lists (0.63 ms) instead of every paragraph (2.6 ms).",
-      "Nothing: both read every paragraph."
+      "Only the cost: both give each paragraph the same score.",
+      "Nothing: both read every paragraph before they rank."
     ],
     answer: 2,
-    explain: "A paragraph with none of the query's words scores 0 either way, so skipping it changes nothing. Here " +
+    explain: "A paragraph with none of the query's words scores 0 either way, so skipping it changes nothing: the scores agree to 3 × 10⁻⁶. A query reads its words' lists (0.63 ms) instead of every paragraph (2.6 ms). Here " +
              "the gain is only four times, because lists for “the” or “of” run almost the whole corpus.",
     source: "modules/21-retrieval-and-memory/results/retrieval.json → bm25"
   },
@@ -316,7 +316,7 @@ const QUESTIONS = [
   {
     id: "q9", kind: "single", tag: "numbers", topic: "SQuAD's F1",
     text: "The reader replies “Time and space”; the gold answer is “time or space”. What F1 does SQuAD's scorer give?",
-    options: ["1.0", "0.5", "0", "0.67"],
+    options: ["1.00", "0.50", "0.00", "0.67"],
     answer: 3,
     explain: "After lowercasing, both have three words and share two (time, space): precision 2/3, recall 2/3, F1 0.67. " +
              "Exact match is 0. This is a real reply from the run.",
@@ -327,14 +327,14 @@ const QUESTIONS = [
     id: "q10", kind: "single", tag: "conceptual", topic: "Where an agent keeps memory",
     text: "An agent must forget one user's data on request. Which place to keep memory makes that hardest?",
     options: [
-      "The weights, after fine-tuning on that data: no single entry holds the fact.",
-      "A retrieval store: delete the passages.",
-      "The context window: end the session.",
-      "A running summary: rewrite it without the data."
+      "The weights, after fine-tuning: no single entry holds the fact.",
+      "A retrieval store: the fact sits in its text, its vectors and its index.",
+      "The context window: every later token has already read the fact.",
+      "A running summary: each rewrite has carried the fact along."
     ],
     answer: 0,
     explain: "A retrieval store keeps each fact as a passage you can find, cite and delete. Fine-tuning spreads it " +
-             "through the parameters, so removing it means retraining or a separate unlearning method.",
+             "through the parameters, so removing it means retraining or a separate unlearning method. The context window ends with the session, and a summary can be rewritten without the data.",
     source: "modules/21-retrieval-and-memory/README.md §4"
   }
 ];
@@ -371,7 +371,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -675,5 +675,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

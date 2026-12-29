@@ -9,7 +9,7 @@ does random pruning at 10% cost more or less than magnitude pruning at 50%?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_prune_tiny.py
-    uv run pytest tests/test_solutions.py -k prune -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k prune -v
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def magnitude_mask(W: torch.Tensor, fraction: float) -> torch.Tensor:
     """Boolean mask of W's shape: False on the round(fraction * numel) weights of smallest |w|."""
     # TODO(you): k = round(fraction * numel); set False at the k positions of
     # smallest |w| (argsort of the flattened |W|), True elsewhere; reshape to W.
-    ...
+    raise NotImplementedError("exercise_b_prune_tiny.py: magnitude_mask is not written yet")
 
 
 def block_weights(model):

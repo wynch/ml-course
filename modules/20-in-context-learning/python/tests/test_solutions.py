@@ -2,10 +2,17 @@
 
 (a) runs in a second. (b) loads the two committed nets on the CPU. (c) needs
 SmolLM2-360M-Instruct in the Hugging Face cache and is skipped without it.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -14,15 +21,24 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402  (MPS guard before torch)
 import icl  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_rules, or exercise_a_rules when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ----------------------------------------------------------------- (a) rules
 def test_rules_match_src():
-    import solution_a_rules as sol
+    sol = load("a_rules")
 
     rng = np.random.default_rng(3)
     for n in (2, 5, 9):
@@ -33,7 +49,7 @@ def test_rules_match_src():
 
 
 def test_rules_errors_match_results():
-    import solution_a_rules as sol
+    sol = load("a_rules")
 
     r = common.read_results("icl")["mse_over_d"]
     assert sol.mse_over_d(sol.least_squares, n=10) < 1e-20
@@ -44,7 +60,7 @@ def test_rules_errors_match_results():
 
 # ----------------------------------------------------------------- (b) shuffled y
 def test_shuffled_matches_src():
-    import solution_b_shuffled as sol
+    sol = load("b_shuffled")
 
     xs, ys, _ = icl.eval_set(4, shuffled=False, n=50)
     _, ys_s, _ = icl.eval_set(4, shuffled=True, n=50)
@@ -52,7 +68,7 @@ def test_shuffled_matches_src():
 
 
 def test_shuffled_scores():
-    import solution_b_shuffled as sol
+    sol = load("b_shuffled")
 
     xs, ys, _ = icl.eval_set(12, shuffled=False, n=500)
     ctrl = sol.score(sol.load("icl_control"), xs, sol.shuffle_y(ys))
@@ -71,7 +87,8 @@ def _cached() -> bool:
 
 def test_label_prompt_matches_src():
     import fewshot
-    import solution_c_label_words as sol
+
+    sol = load("c_label_words")
 
     demos = [("good fun .", 1), ("a bore .", 0)]
     for k in (0, 1, 2):
@@ -81,7 +98,8 @@ def test_label_prompt_matches_src():
 @pytest.mark.skipif(not _cached(), reason="SmolLM2-360M-Instruct not in the Hugging Face cache")
 def test_label_margin_on_cpu():
     import fewshot
-    import solution_c_label_words as sol
+
+    sol = load("c_label_words")
 
     tok = common.load_tokenizer()
     assert sol.label_ids(tok) == fewshot.label_token_ids(tok)

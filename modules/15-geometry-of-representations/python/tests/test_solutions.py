@@ -1,7 +1,15 @@
-"""The reference solutions, checked against the scripts. CPU only, a few seconds."""
+"""The reference solutions, checked against the scripts. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -9,15 +17,24 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import idest  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_id, or exercise_a_id when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------------ (a) id
 def test_id_matches_script():
-    import solution_a_id as sol
+    sol = load("a_id")
 
     d = idest.knn_dists(idest.curved_cube(6, 2000, seed=3), 20)
     assert abs(sol.twonn(d) - idest.twonn(d)) < 1e-9
@@ -28,7 +45,8 @@ def test_id_matches_script():
 # ------------------------------------------------------------------ (b) regions
 def test_regions_matches_script_and_sampling():
     import regions
-    import solution_b_regions as sol
+
+    sol = load("b_regions")
 
     rng = np.random.default_rng(0)
     for w in (16, 64):
@@ -63,7 +81,8 @@ def test_tiling_covers_the_square():
 # ------------------------------------------------------------------ (c) cka
 def test_cka_matches_script_and_invariances():
     import cka
-    import solution_c_cka as sol
+
+    sol = load("c_cka")
 
     rng = np.random.default_rng(1)
     x = rng.normal(size=(500, 30))

@@ -147,7 +147,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <main>
   <section class="intro">
     <p class="lede">Ten questions on module 00a — every number here is the module's own measured
-      output on its 200-point sample, not a textbook figure.</p>
+      output, not a textbook figure.</p>
     <p>Answer in any order; answering locks a question and reveals the explanation.
       Your answers are kept in this browser only. Two questions ask you to
       <b>predict</b> what the explorable does before you open it — try to commit before you click
@@ -170,6 +170,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -218,7 +219,7 @@ const QUESTIONS = [
     options: [
       "140 mistakes against a bound of 139.57 — the run overshot slightly, which is why the bound is called asymptotic.",
       "12 mistakes against a bound of 12.4 — the bound was nearly exact.",
-      "12 mistakes against a bound of 139.57 — the run used 8.60% of it.",
+      "12 mistakes against a bound of 139.57 — 8.60% of it.",
       "The bound could not be evaluated, because γ is only defined once training has converged."
     ],
     answer: 2,
@@ -256,7 +257,7 @@ const QUESTIONS = [
              "is exactly 0.0 — and under <code>&lt; 0</code> that is not a mistake. No update " +
              "fires, the first pass ends with <code>epoch_mistakes == 0</code>, and the loop " +
              "declares victory with a weight vector that classifies everything as −1. The " +
-             "“never occurs with real data” answer is right about generic points and wrong about " +
+             "“essentially never occurs” answer is right about generic points and wrong about " +
              "the one that matters: the starting point.",
     source: "modules/00a-perceptron/python/src/perceptron/rosenblatt.py:70-79"
   },
@@ -270,14 +271,14 @@ const QUESTIONS = [
       "The training accuracy rises by at least γ each update, and it cannot exceed 1 — so there are at most 1/γ updates.",
       "<code>‖w‖</code> grows by at least γ per mistake while <code>u·w</code> grows by at most R — so <code>m ≤ R/γ</code>.",
       "The loss drops by at least γ² per mistake and is bounded below by zero — so the updates run out.",
-      "<code>u·w</code> grows by at least γ per mistake (linearly), while <code>‖w‖²</code> grows by at most R² (so <code>‖w‖</code> only as √m) — and <code>u·w ≤ ‖w‖</code> forces <code>m ≤ (R/γ)²</code>."
+      "<code>u·w</code> grows by at least γ per mistake while <code>‖w‖²</code> grows by at most R² — so <code>m ≤ (R/γ)²</code>."
     ],
     answer: 3,
     explain: "A mistake adds <code>y·x</code> to <code>w</code>. Projected onto the true separator " +
              "<code>u</code> that adds <code>y(u·x) ≥ γ</code>, so <code>u·w ≥ mγ</code> — linear " +
              "growth. The length grows much more slowly: <code>‖w+yx‖² = ‖w‖² + 2y(w·x) + ‖x‖² " +
              "≤ ‖w‖² + R²</code>, because <code>y(w·x) ≤ 0</code> is precisely what made this a " +
-             "mistake. Cauchy–Schwarz closes the gap. The <code>m ≤ R/γ</code> option is the near " +
+             "mistake. So <code>‖w‖</code> grows only as √m, and Cauchy–Schwarz, <code>u·w ≤ ‖w‖</code>, closes the gap. The <code>m ≤ R/γ</code> option is the near " +
              "miss: it forgets that the squared length, not the length, is what grows linearly.",
     source: "modules/00a-perceptron/README.md — “Theory in one minute”"
   },
@@ -349,13 +350,13 @@ const QUESTIONS = [
       "Shape (40,), and equal to <code>r</code> itself, because <code>X.T</code> acts as the identity on residuals.",
       "Shape (2, 2), and equal to <code>XᵀX</code> minus its diagonal, which is how collinearity is detected.",
       "Shape (2,), with entries around 0.43 — the mean squared error, once per column.",
-      "Shape (2,), with entries at machine zero (the module measures 1.5×10⁻¹³), because <code>w</code> was chosen to make exactly this quantity vanish."
+      "Shape (2,), with entries at machine zero, because <code>w</code> was chosen to make exactly this quantity vanish."
     ],
     answer: 3,
     explain: "<code>X</code> is (40, 2) and <code>r</code> is (40,), so <code>X.T @ r</code> is a " +
              "2-vector — one number per column of the design matrix. The normal equations say " +
              "<code>XᵀXw = Xᵀy</code>, i.e. <code>Xᵀ(y − Xw) = 0</code>: solving them <i>is</i> " +
-             "making this vector zero. The 0.43 answer confuses the residual's inner product with " +
+             "making this vector zero, and the module measures 1.5×10⁻¹³. The 0.43 answer confuses the residual's inner product with " +
              "the columns (zero) with the residual's inner product with itself (the RSS, 17.023, " +
              "or 0.4256 as a mean).",
     source: "modules/00a-perceptron/python/src/perceptron/lstsq.py:74-85 · run_least_squares.json max_abs_orthogonality = 1.509778e-13"
@@ -408,12 +409,12 @@ const QUESTIONS = [
     options: [
       "It shows the fit is unique — every point of col(X) is equidistant from y except one.",
       "It proves the residual is normally distributed, which is what justifies the squared-error loss.",
-      "It <i>is</i> the derivation: “r ⟂ every column” means <code>Xᵀ(y − Xw) = 0</code>, which rearranges to the normal equations <code>XᵀXw = Xᵀy</code>.",
+      "It is the derivation itself: “r ⟂ every column” rearranges to the normal equations <code>XᵀXw = Xᵀy</code>.",
       "It explains why gradient descent needs a learning rate below 2/λ_max to stay inside the column space."
     ],
     answer: 2,
     explain: "Orthogonality and the normal equations are the same statement written twice — one " +
-             "line of algebra apart. That is why <code>projection()</code> can check its own answer " +
+             "line of algebra apart: “r ⟂ every column” means <code>Xᵀ(y − Xw) = 0</code>. That is why <code>projection()</code> can check its own answer " +
              "by measuring <code>max|Xᵀr|</code> and finding 1.5×10⁻¹³. Uniqueness is a real " +
              "consequence but of a different fact (<code>XᵀX</code> being invertible — exercise 2 " +
              "breaks exactly that), and nothing here requires any assumption about how the noise " +
@@ -432,7 +433,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -454,7 +455,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -758,5 +759,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

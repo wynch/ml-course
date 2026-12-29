@@ -13,7 +13,7 @@ Python code for module 19, scaling laws. See the module overview one level up:
 - `src/frontier.py`: section 3, the lowest loss at each compute budget
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against the scripts; the results against the budget and the explorable
+- `tests/`: the solutions against the scripts; the results against the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

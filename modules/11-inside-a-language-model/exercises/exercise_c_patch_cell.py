@@ -9,7 +9,7 @@ do nothing? Check against figures/patching_heatmap.png afterwards. Fill in
 the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_patch_cell.py
-    uv run pytest tests/test_solutions.py -k patch -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k patch -v
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ CORRUPT = "The Colosseum is located in the city of"
 def normalised_score(ld_patched: float, ld_clean: float, ld_corrupt: float) -> float:
     """0 = as the corrupt run, 1 = as the clean run."""
     # TODO(you)
-    raise NotImplementedError
+    raise NotImplementedError("exercise_c_patch_cell.py: normalised_score is not written yet")
 
 
 def site(model, row: int):
@@ -61,7 +61,7 @@ def patch_cell(model, tokenizer, row: int, position: int) -> dict:
         # TODO(you): clone the output's hidden state, overwrite one position
         # with the saved clean vector, and return it in the same shape
         # (tensor or tuple) the module gave.
-        ...
+        raise NotImplementedError("exercise_c_patch_cell.py: patch_cell is not written yet")
 
     handle = site(model, row).register_forward_hook(save)
     try:

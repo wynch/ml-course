@@ -27,7 +27,7 @@ This module belongs to track 9, **Acting and planning**. It builds on
 [module 16](../16-self-supervised-and-jepa/README.md) (JEPA, SIGReg, the
 collapse meters) and [module 25](../25-world-models-and-planning/README.md)
 (world models, random shooting, the JEPA that dropped the agent). Read it
-after [module 35](../35-evolution-with-an-llm-mutator/README.md); it is the last module in
+after [module 36](../36-proofs-a-machine-can-check/README.md); it is the last module in
 the course's reading order.
 
 **🕹 Interactive:** [A world model from pixels](../../explorables/31-world-model-from-pixels.html):
@@ -197,7 +197,8 @@ How to read it:
   scale and the tiny leftover spread points every way. The probe reads 14% of
   the position, less than the untrained network's 30%.
 - **SIGReg stops the collapse in every seed and every size.** Normalised std
-  is about 1.0, and the effective rank uses most of D.
+  is about 1.0, and the effective rank uses nearly all of D at 8 and 32, but only
+  41.8 of 192.
 - **But what the latent keeps depends on D, the other way from what we
   expected.** At D = 192 a linear probe reads the position almost exactly
   (R² 0.999, 1.4 units off); at D = 32, 0.82; at D = 8, 0.28, less than the
@@ -348,8 +349,8 @@ What the runs show:
 - **Inverse dynamics puts the agent back.** Every arm with it reads the
   agent's cell at R² 0.92 to 0.97; every arm without it, at 0.01 or less.
   Neither the plain predictor, nor variance and covariance, nor SIGReg alone
-  brings the agent in: they spread the latent over the walls instead (wall
-  count R² up to 0.95 with var + cov).
+  brings the agent in: the first two spread the latent over the walls instead
+  (wall-count R² 0.65 and 0.95); SIGReg alone does not (0.05).
 - **And planning does not move.** Every arm stays at 3.4% to 6.2%, beside
   random actions (3.7%). Our expectation, that inverse dynamics would lift
   planning to 20% or more, missed in every arm.
@@ -468,7 +469,7 @@ uv run python src/train.py --summary --figures
 ```
 
 ```bash
-uv run python src/plan.py --all                  # 22 rows, about 70 minutes on the CPU
+uv run python src/plan.py --all                  # 22 rows, about 62 minutes on the CPU
 uv run python src/plan.py --followup             # 3 rows written after the results
 uv run python src/plan.py --summary --figures
 ```
@@ -477,7 +478,7 @@ uv run python src/plan.py --summary --figures
 library units (a third of a pixel), which shrinks the files.
 
 ```bash
-uv run python src/grid_terms.py --all            # 8 arms, about 12 minutes on the CPU
+uv run python src/grid_terms.py --all            # 8 arms, about 8 minutes on the CPU
 uv run python src/grid_terms.py --summary --figures
 uv run python src/grid_terms.py --followup all && uv run python src/grid_terms.py --followup summary
 ```
@@ -508,6 +509,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and runs in seconds on the CPU.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_world.py`**: write the two-room `step`, border, wall and
   door; count how many random moves the wall stops. The test checks it
   against `src/tworoom.py` on 100,000 moves.
@@ -524,7 +529,7 @@ you run, and runs in seconds on the CPU.
 uv run pytest
 ```
 
-Twenty-one tests, a few seconds, no training. They check the solutions and
+Twenty-one tests, a few seconds, no training. They check our solutions and
 the world's rules against `src/`, every chunk against the laptop guard, the
 committed results against each other and against module 25, the library
 checks, that the follow-ups are marked as such and reproduce, and the
@@ -552,6 +557,42 @@ explorable against the results.
 - plan with CEM, random shooting and gradients, and say what each needs from the cost;
 - say why a latent that holds the agent can still fail a planner;
 - say what PLDM's inverse-dynamics term fixes, and what it does not.
+
+## Next
+
+**The answer to this module's question.** Yes, within a room: with SIGReg
+the pixel JEPA did not collapse in any seed or size, and random shooting on
+it reached 70.0% of same-room goals, though across the wall every planner
+struggled. Module 25's failure had two layers: the inverse-dynamics term puts
+the agent back into the latent, but its planner also needed the goal inside
+the same latent, and no term here supplies that.
+
+**Track 9 in one look.** *How does a learner improve with no labels: from
+reward, from a model of its world, or from a program that checks its work?*
+Module 24 learned from reward alone: all three REINFORCE seeds reached a
+500-step CartPole episode. Module 25's one-hot planner reached 75.7% of goals,
+while its JEPA planner did no better than random actions. Module 26's checker
+lifted pass@1 from 59.1% to about 94–95%, mostly by a change of style.
+Module 35 found that the model proposes and the checker keeps what works:
+without the verifier, both runs ended in NaN scores. Module 36 found that
+the checker carried the work. With six tries and Lean's error the model
+proved 5 of 72 statements, and eleven one-line proofs with no model proved
+62. A swarm of one to eight agents ended with the same one or two lemmas of
+29, only in fewer rounds: the claim board's arithmetic, not faster proving.
+No wrong proof entered the library Lean guarded. This
+module's answer is above.
+
+So the track's answer comes in three parts. From reward alone (24), the
+learner improved by trial in the world itself. Where a program checks the answer
+(26, 35, 36), that check is the signal that does the work, and it held even
+when the model was wrong nearly every time. Where the learner plans in a
+model of its world (25, and this module), it plans only as well as that
+model's latent holds what the planner reads: the agent, and the goal.
+
+This is the last module of the course. The next page is yours:
+[run your own experiment](../../PROJECT.md), one small question with a guess, a
+control and a result. For where to go after that, see
+[After the last module](../../README.md#after-the-last-module).
 
 ## Links
 

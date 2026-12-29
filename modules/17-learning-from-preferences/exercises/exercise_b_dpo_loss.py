@@ -16,7 +16,7 @@ loss of every pair, whatever beta is? What happens to the loss of this batch
 as beta grows from 0.01 to 0.5?
 
     uv run python ../exercises/exercise_b_dpo_loss.py
-    uv run pytest tests/test_solutions.py -k dpo -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k dpo -v
 """
 
 from __future__ import annotations
@@ -39,13 +39,13 @@ def reply_logp(logits: torch.Tensor, ids: torch.Tensor, start: int) -> torch.Ten
     """Sum of log p(ids[t] | ids[:t]) for t = start .. len(ids)-1. logits: (T, V), ids: (T,)."""
     # TODO(you): log_softmax over the vocabulary, drop the last position,
     # gather the log-prob of each next token, sum from the right place.
-    ...
+    raise NotImplementedError("exercise_b_dpo_loss.py: reply_logp is not written yet")
 
 
 def dpo_loss(pi_w, pi_l, ref_w, ref_l, beta: float = 0.1):
     """Mean over pairs of -log sigmoid(beta * ((pi_w - ref_w) - (pi_l - ref_l)))."""
     # TODO(you): two lines; F.logsigmoid is stable for large negative inputs.
-    ...
+    raise NotImplementedError("exercise_b_dpo_loss.py: dpo_loss is not written yet")
 
 
 def main() -> None:

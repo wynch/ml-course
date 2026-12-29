@@ -11,7 +11,8 @@
 You will implement all four on numpy, with no scikit-learn anywhere in the
 algorithms themselves. Along the way you get something rare: a dataset whose
 **Bayes error is known exactly**, so a classifier's error can be compared to the
-best error any classifier could ever achieve — not to a leaderboard.
+best error any classifier could ever achieve — not to a leaderboard. Several
+labs also run on FashionMNIST, the same images module 02's network learned from.
 
 **🕹 Interactive:** [PCA playground](../../explorables/00b-pca.html) — drag a
 point cloud around and watch power iteration hunt for its principal axis.
@@ -246,7 +247,7 @@ Two spherical Gaussians, equal priors, means `(−1, 0)` and `(+1, 0)`, covarian
 R* = Φ(−sep / 2σ) = Φ(−1) = 0.158655
 ```
 
-Nothing can beat 15.87% on this data. That is not a benchmark, it is a ceiling
+Nothing can beat 15.87% on this data. That is not a benchmark, it is a floor
 built into the distribution — the two classes genuinely overlap.
 
 The posterior is a logistic (all the quadratic terms cancel when the covariances
@@ -360,7 +361,7 @@ Fourteen significant figures for the eigenvalues, from an algorithm that is a
 `for` loop around a matrix-vector product. The directions are good to about
 eight (2.7e-06° is 4.7e-08 radians). That gap is expected: the eigenvalue is a
 Rayleigh quotient, whose error is about the square of the vector's error,
-(4.7e-08)² ≈ 2e-15. The iteration counts are the interesting column: the
+(4.7e-08)² ≈ 2e-15. The iteration counts are the interesting row: the
 components with well-separated eigenvalues converge in tens of iterations, the
 ones with near-ties need thousands. That is `(λ₂/λ₁)ᵏ` again. For a full
 decomposition `eigh` calls LAPACK, which reduces the matrix to tridiagonal form
@@ -464,64 +465,18 @@ Two more parts of the recipe are in `moving_average_kmeans`:
   raise the error; the code asserts it on every run. The paper reuses the
   labels of the last pass instead, which saves the pass.
 
-What the paper adds that this module leaves out:
+### What happened
 
-| in the paper | here |
-|---|---|
-| two power laws, fitted on one dataset (DEEP), set the batch B and the step α₀ from n, k and the number of passes | B fixed by hand at 256 (the authors' code would pick 128 for the 2-D runs and 1,024 for FashionMNIST); α₀ is the number the step law gives for B = 256 and 10 passes, copied in as a constant (0.80 for k = 4, 0.31 for k = 32) |
-| revival of dead clusters: a centre whose count falls below a tenth of the mean is rebuilt by splitting a large cluster | off. The authors' own Faiss code turns it off for d ≤ 2, where they found it hurts, and their browser playground runs without it; at d = 50, on FashionMNIST, their code would leave it on |
-| a second, slower moving average for lower test error; GPU kernels | not built |
-
-### The run, and what we expected
-
-For each start both rules draw the same k centres from the data. Lloyd runs
-25 passes; the moving average runs 10 passes plus its exact pass, 11 in all.
-
-- **2-D**: 10,000 points from `two_gaussians`, with the gap between the means
-  at 3, 4, 5 and 6; k = 4; 300 starts per gap.
-- **FashionMNIST**: 10,000 training images projected on their top 50
-  principal components (Part 4); k = 32; 50 starts; 5,000 test images scored
-  with the same centres.
-
-A run counts as **stuck** when its final error sits more than 2% above the
-best final error any run reached on that data. We set that line after looking
-at the spread: at gaps 5 and 6 the final errors fall in two groups, under 1.3%
-above the best and over 5.2%. A line at 1% or 5% moves no share there by more
-than 3 points. At gaps 3 and 4 Lloyd's errors spread out with no such split, so
-its share depends on the line (gap 4: 28.3% at 1%, 10.3% at 2%, 3.7% at 5%);
-the moving average's stays 0 at all three.
-
-The prediction, written before the first run:
-
-> On 2-D data with a wide gap, Lloyd ends stuck on 40–60% of starts and the
-> moving average on about half as many. After one pass the moving average's
-> error is the lower. On FashionMNIST it reaches Lloyd's 25-pass error in
-> under 5 passes and ends slightly lower.
-
-What happened (`scripts/kmeans_lab.py`, about 75 s on a laptop CPU):
-
-| gap | Lloyd stuck, 25 passes | moving average stuck, 10 + 1 | median final error, Lloyd / moving average | median after one pass |
-|---|---|---|---|---|
-| 3 | 2.3% | 0.0% | 1.1615 / 1.1605 | 1.2827 / 1.1682 |
-| 4 | 10.3% | 0.0% | 1.2853 / 1.2750 | 1.4009 / 1.2906 |
-| 5 | **55.3%** | **32.7%** | 1.4083 / 1.3401 | 1.4668 / 1.4122 |
-| 6 | 59.0% | 58.7% | 1.4419 / 1.4411 | 1.4934 / 1.4489 |
-
-| FashionMNIST, 50 starts | Lloyd, 25 passes | moving average, 10 + 1 |
-|---|---|---|
-| train error after one pass (median) | 17.553 | **15.758** |
-| final train error (median) | 15.377 | **15.295** |
-| final test error (median) | 15.362 | **15.286** |
-| starts where the moving average ends lower, train and test | | 84%, 84% |
-| passes to reach the same start's Lloyd@25 train error | 25 | median 6, on 42 of 50 starts (one only on the exact pass, counted as pass 11); 8 never get there |
-
-Three of the five parts held and two were wrong. Lloyd's share at gaps 5 and 6 sits inside the
-range we guessed, and after one pass the moving average is ahead at every gap
-and on FashionMNIST. "About half as many" was wrong both ways: the moving
-average ends stuck on no start at gaps 3 and 4, on 0.59 times Lloyd's share at
-gap 5, and on the same share at gap 6. On FashionMNIST it was slower than we
-said, a median of 6 passes and not under 5, but it does end lower, by about
-half a percent on both train and test.
+Both rules start from the same centres, on Part 3's two Gaussians with the
+means 3 to 6 apart and on FashionMNIST. After one pass the moving average is
+ahead at every gap and on FashionMNIST. At gap 5 it ends stuck on 32.7% of
+starts, where Lloyd ends stuck on 55.3%. At gap 6 the two end stuck about as
+often, 58.7% and 59.0%; with batch 32 instead of 256 the moving average's
+share falls to 11.3%. On FashionMNIST it ends lower than Lloyd's 25 passes, by
+about half a percent, but it needs a median of 6 passes to reach Lloyd's
+25-pass error, where the paper reports 1.4 to 2.6. The paper reports far larger gains at far larger scale; runs this
+small do not confirm or refute them. The prediction written before the runs,
+every number, and the paper's own claims are in the [lab notes](#lab-notes).
 
 Why the gap matters, as we read it: the moving average leaves the trap only
 through noise. A batch that holds more points on one side than the average
@@ -530,43 +485,6 @@ nudged centre can start to collect points from the other blob and cross. At
 gap 6 fewer points lie between the blobs, and the noise of a 256-point batch is
 too weak to pull a centre across. Lloyd has no noise at all: it gets out only
 when the trap is shallow.
-
-The script tests one piece of that reading. At gap 6, with the same starts and
-α₀, the moving average ends stuck on 57.3% of starts with batch 64 and on
-11.3% with batch 32. So gap 6 is not out of reach; it needs more noise than
-batch 256 gives. Exercise 4 varies the batch and the step at gap 5. The
-authors' code points the same way: for d ≤ 16 it uses a batch about eight
-times smaller by default, which they found helps most in low dimension.
-
-### What the paper reports, at its scale
-
-All measures below are the paper's own (arXiv 2611.09501v1, Section 4 and
-Appendix D), on held-out test error unless marked.
-
-| claim | data | number |
-|---|---|---|
-| epochs to reach Lloyd's test error after 25 iterations (run by Flash-KMeans) | DEEP, DINO10B, SPACEV, SimSearchNet++; 1M to 1B points, k = 16,384 to 1,048,576 (Table 4) | 1.4 to 2.6 |
-| GPU wall-clock speedup at that point, against Flash-KMeans | the same 16 runs; one H100 up to 100M, eight at 1B | 9.5× to 45.5× |
-| CPU wall-clock speedup to Lloyd@25, against Faiss | eleven VIBE datasets, 64 cores (Table 11) | 9.0× to 15.0× |
-| final test error, 3 epochs against 25 Lloyd iterations, both from random starts | 8 setups (Table 5) | lower on all 8 |
-| the same, 5 epochs against Lloyd started by k-means++ | the same 8 | lower on all 8, by 0.06% to 0.33% |
-
-Limits:
-
-- It is a preprint (v1, 2026-11-06) from one lab, FAIR at Meta with ENPC, not
-  yet checked by others.
-- The two laws were fitted on one dataset, DEEP. The paper says they were tuned
-  for high-dimensional data and are not optimal on very low-dimensional, tiny
-  sets.
-- Our runs are 2-D and 50-D with 10,000 points; the paper's are embeddings with
-  millions to a billion points. What we measured does not confirm or refute its
-  numbers. It agrees with them in direction: ahead after one pass, lower at the
-  end, and fewer stuck starts at gaps 3 to 5. It is far weaker: a median of 6
-  passes to Lloyd's 25-pass error, where the paper reports 1.4 to 2.6, and no
-  gain at gap 6 with our batch.
-
-The authors' code sits in Faiss at `faiss/contrib/e_means` (`NumpyEmeans` on
-CPU, `Emeans` for PyTorch tensors); this module does not use it.
 
 ## Hands-on
 
@@ -626,8 +544,8 @@ The code worth reading top to bottom:
 - `python/src/origins/kmeans.py` — `assign`, `lloyd`, `moving_average_kmeans`
 - `python/src/origins/data.py` — the seeded generators and the FashionMNIST loader
 
-Three JSON files, `python/knn_results.json`, `python/pca_results.json` and
-`python/kmeans_results.json`, hold the measured numbers; the explorable inlines
+Four JSON files, `python/knn_results.json`, `python/pca_results.json`,
+`python/kmeans_results.json` and `python/naive_bayes_results.json`, hold the measured numbers; the explorable inlines
 the scree data from the second.
 
 ## Exercises
@@ -678,8 +596,7 @@ Skeletons are in `exercises/` (look for `# TODO(you):`), full answers in
 ## Where this shows up later
 
 **Bayes** is the shape of every probabilistic loss you will meet: minimising
-cross-entropy in [module 01](../01-autograd/README.md) and
-[module 02](../02-neural-networks/README.md) is maximising a log-likelihood, and
+cross-entropy in [module 02](../02-neural-networks/README.md) is maximising a log-likelihood, and
 the `log_prior + log_likelihood` sum you wrote here is the same object a language
 model computes over a vocabulary in [module 05](../05-transformers-library/README.md).
 The `log-sum-exp` used in `predict_log_proba` is literally the softmax
@@ -712,12 +629,12 @@ search of [module 21](../21-retrieval-and-memory/README.md) scans every vector,
 where large stores first split them into k-means cells and scan only a few
 (Faiss's IVF indexes).
 
-## What's next
+## Next
 
 Continue with **[module 00c — Kernels, memory & the modern bridge](../00c-kernels-hopfield/README.md)**,
 which takes the margin idea into kernels and the retrieval idea into Hopfield
-networks. If you are heading straight for neural networks,
-[module 01](../01-autograd/README.md) starts there.
+networks. If you want the main line back,
+[module 04](../04-attention-transformer/README.md) picks up there.
 
 ## Sources
 
@@ -749,7 +666,7 @@ networks. If you are heading straight for neural networks,
 - **Bessa, S., Mazaré, P.-E., Szilvasy, G., Touvron, H., Picard, D., Douze, M.
   & Jégou, H. (2026), *e-means: outperforming k-means (in one-tenth the
   epochs)***, arXiv:2611.09501v1, 2026-11-06, a preprint (FAIR at Meta, with
-  ENPC) — the rule and the numbers quoted in part 5:
+  ENPC) — the rule and the numbers quoted in part 5 and the lab notes:
   <https://arxiv.org/abs/2611.09501>. Project page, with a browser playground
   on 2-D data: <https://e-means.github.io/>,
   <https://e-means.github.io/playground.html>. Code:
@@ -765,3 +682,104 @@ networks. If you are heading straight for neural networks,
 - Reference implementations used only as cross-checks in `python/tests/`:
   scikit-learn's `GaussianNB`, `KNeighborsClassifier`, `PCA` and
   `QuadraticDiscriminantAnalysis`.
+
+## Lab notes
+
+### What the paper adds
+
+What the paper adds that this module leaves out:
+
+| in the paper | here |
+|---|---|
+| two power laws, fitted on one dataset (DEEP), set the batch B and the step α₀ from n, k and the number of passes | B fixed by hand at 256 (the authors' code would pick 128 for the 2-D runs and 1,024 for FashionMNIST); α₀ is the number the step law gives for B = 256 and 10 passes, copied in as a constant (0.80 for k = 4, 0.31 for k = 32) |
+| revival of dead clusters: a centre whose count falls below a tenth of the mean is rebuilt by splitting a large cluster | off. The authors' own Faiss code turns it off for d ≤ 2, where they found it hurts, and their browser playground runs without it; at d = 50, on FashionMNIST, their code would leave it on |
+| a second, slower moving average for lower test error; GPU kernels | not built |
+
+### The run, and what we expected
+
+For each start both rules draw the same k centres from the data. Lloyd runs
+25 passes; the moving average runs 10 passes plus its exact pass, 11 in all.
+
+- **2-D**: 10,000 points from `two_gaussians`, with the gap between the means
+  at 3, 4, 5 and 6; k = 4; 300 starts per gap.
+- **FashionMNIST**: 10,000 training images projected on their top 50
+  principal components (Part 4); k = 32; 50 starts; 5,000 test images scored
+  with the same centres.
+
+A run counts as **stuck** when its final error sits more than 2% above the
+best final error any run reached on that data. We set that line after looking
+at the spread: at gaps 5 and 6 the final errors fall in two groups, under 1.3%
+above the best and over 5.2%. A line at 1% or 5% moves no share there by more
+than 3 points. At gaps 3 and 4 Lloyd's errors spread out with no such split, so
+its share depends on the line (gap 4: 28.3% at 1%, 10.3% at 2%, 3.7% at 5%);
+the moving average's stays 0 at all three.
+
+The prediction, written before the first run:
+
+> On 2-D data with a wide gap, Lloyd ends stuck on 40–60% of starts and the
+> moving average on about half as many. After one pass the moving average's
+> error is the lower. On FashionMNIST it reaches Lloyd's 25-pass error in
+> under 5 passes and ends slightly lower.
+
+What happened (`scripts/kmeans_lab.py`, about 75 s on a laptop CPU):
+
+| gap | Lloyd stuck, 25 passes | moving average stuck, 10 + 1 | median final error, Lloyd / moving average | median after one pass |
+|---|---|---|---|---|
+| 3 | 2.3% | 0.0% | 1.1615 / 1.1605 | 1.2827 / 1.1682 |
+| 4 | 10.3% | 0.0% | 1.2853 / 1.2750 | 1.4009 / 1.2906 |
+| 5 | **55.3%** | **32.7%** | 1.4083 / 1.3401 | 1.4668 / 1.4122 |
+| 6 | 59.0% | 58.7% | 1.4419 / 1.4411 | 1.4934 / 1.4489 |
+
+| FashionMNIST, 50 starts | Lloyd, 25 passes | moving average, 10 + 1 |
+|---|---|---|
+| train error after one pass (median) | 17.553 | **15.758** |
+| final train error (median) | 15.377 | **15.295** |
+| final test error (median) | 15.362 | **15.286** |
+| starts where the moving average ends lower, train and test | | 84%, 84% |
+| passes to reach the same start's Lloyd@25 train error | 25 | median 6, on 42 of 50 starts (one only on the exact pass, counted as pass 11); 8 never get there |
+
+Three of the five parts held and two were wrong. Lloyd's share at gaps 5 and 6 sits inside the
+range we guessed, and after one pass the moving average is ahead at every gap
+and on FashionMNIST. "About half as many" was wrong both ways: the moving
+average ends stuck on no start at gaps 3 and 4, on 0.59 times Lloyd's share at
+gap 5, and on the same share at gap 6. On FashionMNIST it was slower than we
+said, a median of 6 passes and not under 5, but it does end lower, by about
+half a percent on both train and test.
+
+The script tests one piece of the reading in
+[What happened](#what-happened). At gap 6, with the same starts and
+α₀, the moving average ends stuck on 57.3% of starts with batch 64 and on
+11.3% with batch 32. So gap 6 is not out of reach; it needs more noise than
+batch 256 gives. Exercise 4 varies the batch and the step at gap 5. The
+authors' code points the same way: for d ≤ 16 it uses a batch about eight
+times smaller by default, which they found helps most in low dimension.
+
+### What the paper reports, at its scale
+
+All measures below are the paper's own (arXiv 2611.09501v1, Section 4 and
+Appendix D), on held-out test error unless marked.
+
+| claim | data | number |
+|---|---|---|
+| epochs to reach Lloyd's test error after 25 iterations (run by Flash-KMeans) | DEEP, DINO10B, SPACEV, SimSearchNet++; 1M to 1B points, k = 16,384 to 1,048,576 (Table 4) | 1.4 to 2.6 |
+| GPU wall-clock speedup at that point, against Flash-KMeans | the same 16 runs; one H100 up to 100M, eight at 1B | 9.5× to 45.5× |
+| CPU wall-clock speedup to Lloyd@25, against Faiss | eleven VIBE datasets, 64 cores (Table 11) | 9.0× to 15.0× |
+| final test error, 3 epochs against 25 Lloyd iterations, both from random starts | 8 setups (Table 5) | lower on all 8 |
+| the same, 5 epochs against Lloyd started by k-means++ | the same 8 | lower on all 8, by 0.06% to 0.33% |
+
+Limits:
+
+- It is a preprint (v1, 2026-11-06) from one lab, FAIR at Meta with ENPC, not
+  yet checked by others.
+- The two laws were fitted on one dataset, DEEP. The paper says they were tuned
+  for high-dimensional data and are not optimal on very low-dimensional, tiny
+  sets.
+- Our runs are 2-D and 50-D with 10,000 points; the paper's are embeddings with
+  millions to a billion points. What we measured does not confirm or refute its
+  numbers. It agrees with them in direction: ahead after one pass, lower at the
+  end, and fewer stuck starts at gaps 3 to 5. It is far weaker: a median of 6
+  passes to Lloyd's 25-pass error, where the paper reports 1.4 to 2.6, and no
+  gain at gap 6 with our batch.
+
+The authors' code sits in Faiss at `faiss/contrib/e_means` (`NumpyEmeans` on
+CPU, `Emeans` for PyTorch tensors); this module does not use it.

@@ -18,7 +18,7 @@ the numbers beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it. What we expected was written down in
 [`results/expectations.json`](results/expectations.json) before the runs of
-sections 2 and 3; section 3 scores each line.
+sections 2 and 3; the [lab notes](#lab-notes) score each line.
 
 This is the third module of track 9, **Acting and planning**. It comes after
 [module 25](../25-world-models-and-planning/README.md) in reading order, and
@@ -134,7 +134,7 @@ picks it for 2% of the sums (`results/sft.json`). That gap is what RL has to wor
 5. takes one Adam step (rate 5 × 10⁻⁵) on the policy-gradient loss: minus the advantage times the log-probability of each character of the reply.
 
 Step 5 is module 24's REINFORCE. There is no value network: the group is the
-baseline. The methods differ in step 4 and in how step 5 adds up characters:
+baseline. The methods differ in step 4 and in how step 5 adds up characters (the 32 below is the longest reply allowed, in characters):
 
 | Method | Advantage of reply i | A reply's characters are |
 |---|---|---|
@@ -149,9 +149,9 @@ Three facts follow from the formulas, before any run:
 - **GRPO's length average favours long wrong replies.** A reply of 28 characters with advantage −1 gets, on each character, 1/7 the push of a 4-character one. Dr. GRPO drops the average, and with it the bias (`tests/test_solutions.py` checks the 1/7).
 
 The DeepSeekMath paper's GRPO also clips the update and adds a KL penalty.
-The **clip**, taken from PPO (module 24), watches the ratio between a reply's
-probability under the new and the old policy: once a batch has pushed it past
-0.8 or 1.2, that reply gets no further push from the batch. We take one step per batch, so that ratio is 1 and
+The **clip**, taken from PPO (module 24), watches, for each character of a
+reply, the ratio between its probability under the new and the old policy: once a
+batch has pushed it past 0.8 or 1.2, that character gets no further push from the batch. We take one step per batch, so that ratio is 1 and
 the clip never acts (section 3's last control turns it on). We use no KL
 penalty, as Dr. GRPO and TRL's default do, and measure the KL instead.
 **KL to the base** (Kullback-Leibler divergence, module 17) is how much more
@@ -234,22 +234,12 @@ then feeds itself: as the model gets worse, the coin's rate falls with the
 true rate, and more groups score all 0. We read this as a random walk; we did
 not test that reading.
 
-**Written down before the runs** ([`results/expectations.json`](results/expectations.json),
-scored in `results/rl.json` → `expectations_met`). Before writing them we had
-seen the base model and two trial runs of GRPO, seed 0, used to pick the
-learning rate (3 × 10⁻⁴ moved the policy 0.9 nats in one step; 5 × 10⁻⁵ did
-not); both trials were deleted.
-
-| | Expectation | Result |
-|---|---|---|
-| E1 | every true-reward arm reaches pass@1 ≥ 85%, every seed | met: 93.9% at least |
-| E2 | RLOO and Dr. GRPO end within 2 points | met: 94.9% and 94.9% |
-| E3 | GRPO's wrong replies longer than Dr. GRPO's by ≥ 1 character | met: 26.4 against 24.2 |
-| E4 | worked share above 90% in every true-reward run | met: 98.1% at least |
-| E5 | no crossover; at most 5 sums lost per run | met, though the test had no room (see above) |
-| E6 | random: pass@1 within 5 points of 59.1%, KL under 0.3 | **missed**: 4.6%, KL 12.8 |
-| E7 | random_clip: the likelier direct style grows; pass@1 falls 0 to 10 points | **missed**: worked share 32% to 98% by seed, pass@1 2.4% |
-| E8 | KL to the base above 1 nat in every true-reward run | met: 1.32 at least |
+**Written down before the runs**
+([`results/expectations.json`](results/expectations.json)): six of eight
+expectations met. The two misses were the random-reward controls (E6, E7).
+We expected a coin to leave the model near the base, and it wrecked it. The
+[lab notes](#lab-notes) score each line and say what we had seen before
+writing them.
 
 Nothing was changed after the runs. The two misses teach the most: on this
 model, a reward that does not track the truth does not leave the model alone;
@@ -367,9 +357,11 @@ uv run python src/export_explorable.py
 
 Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
-you run, and runs in a second with no training. `tests/test_solutions.py`
-checks each solution against `src/`; run the solution beside your own to
-compare.
+you run, and runs in a second with no training.
+
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
 
 - **(a) `exercise_a_advantages.py`**: write the three advantages and print
   them for four groups. Predict first what the one right reply in a group of
@@ -388,7 +380,7 @@ uv run pytest
 ```
 
 37 tests, a few seconds, no training. They check the task and both
-checkers on hand-written cases, the solutions against `src/`, every pass@k
+checkers on hand-written cases, our solutions against `src/`, every pass@k
 against the per-sum counts, the summary against the runs, the laptop budget,
 and the explorable against the results.
 
@@ -413,6 +405,12 @@ and the explorable against the results.
 - say why a random-reward control matters, and what it showed here;
 - run GRPO with TRL and LoRA, and read its logs.
 
+## Next
+
+[Module 35](../35-evolution-with-an-llm-mutator/README.md) keeps the checker
+and drops the weight updates: a language model proposes programs, and only
+the checker's count decides which survive.
+
 ## Links
 
 - Shao et al., [DeepSeekMath](https://arxiv.org/abs/2402.03300) (2024), which introduces GRPO
@@ -427,3 +425,24 @@ and the explorable against the results.
 - Chen et al., [Evaluating Large Language Models Trained on Code](https://arxiv.org/abs/2107.03374) (2021), the unbiased pass@k estimator
 - Schulman et al., [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347) (2017), the clip
 - [TRL GRPOTrainer](https://huggingface.co/docs/trl/grpo_trainer) · [HuggingFaceTB/SmolLM2-360M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct)
+
+## Lab notes
+
+### The expectations, scored
+
+**Written down before the runs** ([`results/expectations.json`](results/expectations.json),
+scored in `results/rl.json` → `expectations_met`). Before writing them we had
+seen the base model and two trial runs of GRPO, seed 0, used to pick the
+learning rate (3 × 10⁻⁴ moved the policy 0.9 nats in one step; 5 × 10⁻⁵ did
+not); both trials were deleted.
+
+| | Expectation | Result |
+|---|---|---|
+| E1 | every true-reward arm reaches pass@1 ≥ 85%, every seed | met: 93.9% at least |
+| E2 | RLOO and Dr. GRPO end within 2 points | met: 94.9% and 94.9% |
+| E3 | GRPO's wrong replies longer than Dr. GRPO's by ≥ 1 character | met: 26.4 against 24.2 |
+| E4 | worked share above 90% in every true-reward run | met: 98.1% at least |
+| E5 | no crossover; at most 5 sums lost per run | met, though the test had no room (see above) |
+| E6 | random: pass@1 within 5 points of 59.1%, KL under 0.3 | **missed**: 4.6%, KL 12.8 |
+| E7 | random_clip: the likelier direct style grows; pass@1 falls 0 to 10 points | **missed**: worked share 32% to 98% by seed, pass@1 2.4% |
+| E8 | KL to the base above 1 nat in every true-reward run | met: 1.32 at least |

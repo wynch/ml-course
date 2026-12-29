@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -194,11 +195,11 @@ const QUESTIONS = [
     options: [
       "Near 1: a near-zero prediction loss means the latent tracks the world.",
       "About 0.5: the latent keeps the goal but blurs the agent.",
-      "Near 0: the latent holds no trace of the offset, though the loss is near zero.",
+      "Near 0: the latent holds no trace of the offset.",
       "Exactly 1: the probe can always rebuild a one-hot input."
     ],
     answer: 2,
-    explain: "−0.006, with a held-out prediction loss of 3 × 10⁻⁶. The encoder dropped the agent, the one thing an " +
+    explain: "−0.006, though the held-out prediction loss is near zero, 3 × 10⁻⁶. The encoder dropped the agent, the one thing an " +
              "action changes, so the next latent equals the current one and prediction is trivial. A probe on the raw " +
              "192 numbers reads the offset at R² 1.000.",
     source: "modules/25-world-models-and-planning/results/models.json → jepa.probe_r2_goal_offset, jepa.pred_loss_held_out, keeps.probe_r2",
@@ -221,12 +222,12 @@ const QUESTIONS = [
     text: "Why does section 3 run the JEPA planner with every weight left at its random start, with its own probe?",
     options: [
       "To show how far training moved the weights.",
-      "Random weights are the best a JEPA can do before collapse.",
+      "Because random weights are the best a JEPA can do before collapse.",
       "To measure how often random actions reach the goal.",
-      "If that planner reached the goal often, the probe or the search would be doing the work, not the learned model."
+      "To check that neither the probe nor the search does the work."
     ],
     answer: 3,
-    explain: "It is a control. It lands at 5.7%, near random actions (3.7%), so the probe and the planner add nothing " +
+    explain: "It is a control: if it reached the goal often, the probe or the search would be doing the work, not the learned model. It lands at 5.7%, near random actions (3.7%), so the probe and the planner add nothing " +
              "by themselves. The trained JEPA, at 3.7%, does no better than either.",
     source: "modules/25-world-models-and-planning/results/plan.json → agents.latent_random.success · README.md §3"
   },
@@ -241,13 +242,13 @@ const QUESTIONS = [
           "return int(actions[best, 0]), actions[best].numpy(), cells[best]",
     file: "modules/25-world-models-and-planning/python/src/plan.py",
     options: [
-      "Takes only the first action of the sequence whose summed imagined distance is lowest, then plans again.",
+      "Takes only the first action of the best sequence, then plans again.",
       "Runs the whole best sequence of 8 actions, then plans again.",
       "Takes the action that lowers the distance most after one step.",
-      "Averages the 64 sequences into one plan."
+      "Averages the 64 sequences into one plan and takes its first action."
     ],
     answer: 0,
-    explain: "Model-predictive control: the plan is thrown away after one step. Summing over the 8 steps prefers " +
+    explain: "Model-predictive control: the plan is thrown away after one step. The best sequence is the one with the lowest summed imagined distance. Summing over the 8 steps prefers " +
              "sequences that get close early and stay close.",
     source: "modules/25-world-models-and-planning/python/src/plan.py (shoot) · exercises/exercise_b_shooting.py"
   },
@@ -259,13 +260,13 @@ const QUESTIONS = [
           "the goal?",
     options: [
       "100%: with a perfect model, planning is solved.",
-      "About 89%: the wall-blind score and the random search still miss some.",
-      "About 76%, like the one-hot model.",
-      "About 50%: random sequences are too short."
+      "About 89%: the score and the search still miss some.",
+      "About 76%: it does no better than the one-hot model.",
+      "About 50%: random sequences are too short to get there."
     ],
     answer: 1,
     explain: "89.0% (267 of 300); 64% for goals 11 to 20 steps away. So roughly 11 of the one-hot planner's 24.3 " +
-             "missing points belong to the planner and its score, and 13.3 to the model.",
+             "missing points belong to the planner, whose score is blind to walls and whose search is random, and 13.3 to the model.",
     source: "modules/25-world-models-and-planning/results/plan.json → agents.perfect · exercises/exercise_b_shooting.py",
     tryIt: { href: "../explorables/25-world-models-and-planning.html", label: "see it — panel 3's table" }
   },
@@ -276,13 +277,13 @@ const QUESTIONS = [
           "close to a random encoder's (0.569, 21.2). Why did they not flag the problem?",
     options: [
       "They did: an effective rank under 32 means collapse.",
-      "They only work on images.",
-      "They measure how spread out the latents are, not what they hold; here the latents spread over the arenas and ignore the agent.",
+      "They only work on images, and this input is a one-hot grid.",
+      "They measure how spread out the latents are, not what they hold.",
       "The latent is fine; the probe is the problem."
     ],
     answer: 2,
     explain: "The meters catch a latent shrunk to a point or squeezed onto a line. This latent spreads well, along the " +
-             "walls of each arena: one real step moves it by 0.0066, two arenas sit 0.454 apart. Only a probe for the " +
+             "walls of each arena, and ignores the agent: one real step moves it by 0.0066, two arenas sit 0.454 apart. Only a probe for the " +
              "label you need shows what is missing.",
     source: "modules/25-world-models-and-planning/results/models.json → jepa.meters, keeps.latent · figures/models.png"
   },
@@ -311,13 +312,13 @@ const QUESTIONS = [
           "return ((pred - tgt) ** 2).mean()",
     file: "modules/25-world-models-and-planning/python/src/models.py",
     options: [
-      "It freezes the predictor.",
+      "It freezes the predictor, so that only the encoder learns.",
       "It stops the loss from being computed on the next observation.",
-      "It makes the loss a cross-entropy.",
-      "No gradient reaches the target encoder; it changes only as a slow moving average (EMA) of the encoder."
+      "It turns the squared error into a cross-entropy over cells.",
+      "It keeps gradients out of the target encoder."
     ],
     answer: 3,
-    explain: "The target follows the encoder through <code>ema_update</code>, momentum 0.996 rising to 1.0 " +
+    explain: "The target changes only as a slow moving average (EMA) of the encoder, through <code>ema_update</code>, momentum 0.996 rising to 1.0 " +
              "(module 16's values; here on a cosine ramp). That blocks the plainest collapse, but not the one seen here: a latent that keeps only what " +
              "a step leaves unchanged.",
     source: "modules/25-world-models-and-planning/python/src/models.py (jepa_loss, ema_update) · exercises/exercise_c_jepa.py"
@@ -327,13 +328,13 @@ const QUESTIONS = [
     id: "q9", kind: "single", tag: "conceptual", topic: "Why the test filter",
     text: "Test arenas keep only starts 5 to 20 BFS steps from the goal. Why both bounds?",
     options: [
-      "Below 5, random moves would often stumble on the goal; above 20, even BFS could not reach it in the 20-step budget.",
-      "To make the arenas easier for the JEPA.",
-      "Because the generator cannot make longer paths.",
-      "To match the training data's distances."
+      "Under 5, random moves succeed too often; over 20, nothing can.",
+      "To keep the arenas easy enough for the JEPA to learn from.",
+      "Because the generator makes no path outside those bounds.",
+      "To match the spread of distances in the 100,000 training moves."
     ],
     answer: 0,
-    explain: "So BFS scores 100% by construction, and the floor stays low. It took 494 draws to get 300 arenas. " +
+    explain: "Below 5, random moves would often stumble on the goal; above 20, even BFS could not reach it in the 20-step budget. So BFS scores 100% by construction, and the floor stays low. It took 494 draws to get 300 arenas. " +
              "Random actions still reached only 3.7%, under the 5% to 15% written down before the run.",
     source: "modules/25-world-models-and-planning/results/world.json → test_arenas · results/plan.json → agents.random"
   },
@@ -345,11 +346,10 @@ const QUESTIONS = [
       "JEPA world models do not work; predict pixels or cells instead.",
       "The one-hot model wins, so planning in a latent is always worse.",
       "The JEPA would have won with more training steps.",
-      "On this toy, a JEPA trained on its own prediction loss alone dropped what the planner needed; it says nothing " +
-        "about camera images, where there are no cells to predict."
+      "Here the JEPA's own loss let it drop what the planner needed."
     ],
     answer: 3,
-    explain: "One seed, one small setting, a one-hot input. The published systems that plan in a latent anchor the " +
+    explain: "On this toy, the JEPA trained on its prediction loss alone. One seed, one small setting, a one-hot input: it says nothing about camera images, where there are no cells to predict. The published systems that plan in a latent anchor the " +
              "encoder: frozen pretrained encoders (DINO-WM, V-JEPA 2-AC), or extra losses such as rebuilding frames " +
              "or predicting reward.",
     source: "modules/25-world-models-and-planning/README.md §4"
@@ -388,7 +388,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -692,5 +692,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

@@ -10,7 +10,7 @@ arenas, in how many can the agent not reach the goal at all? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_grid.py
-    uv run pytest tests/test_solutions.py -k grid -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k grid -v
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def step(walls: np.ndarray, pos: tuple, action: int) -> tuple:
     """The next cell; a move into a wall or off the grid stays put."""
     r, c = pos[0] + MOVES[action][0], pos[1] + MOVES[action][1]
     # TODO(you): return (r, c) as two ints if it lies on the grid and is not a wall; else pos.
-    ...
+    raise NotImplementedError("exercise_a_grid.py: step is not written yet")
 
 
 def bfs(walls: np.ndarray, goal: tuple) -> np.ndarray:
@@ -43,7 +43,7 @@ def bfs(walls: np.ndarray, goal: tuple) -> np.ndarray:
         # TODO(you): for each action, the neighbour step() reaches; if it moved and has no
         # distance yet, give it dist[cell] + 1 and queue it. (Moves are reversible here,
         # so walking out from the goal gives the distance to the goal.)
-        ...
+        raise NotImplementedError("exercise_a_grid.py: bfs is not written yet")
     return dist
 
 

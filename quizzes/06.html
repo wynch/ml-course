@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -191,14 +192,13 @@ const QUESTIONS = [
           "initialisation — the one this module uses — <b>A is random and B is all zeros</b>. Why zero B?",
     options: [
       "It halves the number of parameters that actually need gradients, which is where LoRA's memory saving comes from.",
-      "It makes ΔW exactly zero at step 0, so the wrapped model <i>is</i> the base model and training departs from pretrained behaviour rather than from a random perturbation.",
-      "Both A and B start at zero; that symmetric start is what makes the adapter a no-op before training.",
+      "It makes ΔW exactly zero at step 0, so training departs from the base model, not from a random perturbation.",
+      "With B at zero, the first gradients all go to A: it picks the directions before B sets their size.",
       "A zero B is required for the adapter to be merged back into W₀ later without reshaping any tensor."
     ],
     answer: 1,
     explain: "At step 0 <code>B(A·x) = 0</code>, so the adapter contributes nothing and the fine-tune starts " +
-             "from exactly the pretrained model — no random damage to un-learn. The tempting distractor is " +
-             "“both start at zero”: if A were zero too, <code>B·A</code> and both its gradients would stay zero " +
+             "from exactly the pretrained model — no random damage to un-learn. The tempting distractor has the gradients the wrong way round: while B is zero, A's own gradient is zero, and it is B that moves first. If A were zero too, <code>B·A</code> and both its gradients would stay zero " +
              "forever and the adapter could never learn. One side random, one side zero is the whole trick.",
     source: "modules/06-fine-tuning/README.md “Where the adapter sits” · python/figures_concept.py:160-163 · figures/lora_in_attention.png"
   },
@@ -261,7 +261,7 @@ const QUESTIONS = [
     explain: "α/r = 32/16 = <b>2.0</b>, and <code>LORA_TARGETS</code> names all seven linears — four in " +
              "attention (q, k, v, o) plus the three of the SwiGLU MLP (gate, up, down) — in every one of " +
              "SmolLM2's 32 blocks. The 0.5 answer is the classic inversion: the scale is alpha over rank, " +
-             "not rank over alpha, which is what keeps the update's magnitude roughly stable as you change r.",
+             "not rank over alpha, so at a fixed α a larger r shrinks the update.",
     source: "modules/06-fine-tuning/python/src/common.py:33-46 · explorables/06-lora-rank.html panel 2"
   },
   /* ── 5 ─────────────────────────────────────────────────── read-code ── */
@@ -302,7 +302,7 @@ const QUESTIONS = [
       "A contrastive loss that pulls each response's embedding toward its instruction's embedding.",
       "Next-token cross-entropy on the assistant's reply tokens only; TRL masks the prompt by default.",
       "A ranking loss over a preferred and a rejected response for the same prompt.",
-      "Next-token cross-entropy over every token of the conversation, prompt included; masking is an option you turn on."
+      "Next-token cross-entropy on every token, prompt included; masking is an option you turn on."
     ],
     answer: 3,
     explain: "SFT is the <i>same</i> objective as pretraining pointed at curated conversations. Many recipes " +
@@ -321,7 +321,7 @@ const QUESTIONS = [
           "<b>Predict</b> how much of ΔW's energy (squared Frobenius norm) those 8 directions keep.",
     options: [
       "About 35% — a trained update is no more concentrated than the weight it changes.",
-      "About 97% — the update's singular values fall fast, so a few directions carry almost all of it.",
+      "About 97% — its singular values fall fast, so a few directions carry almost all.",
       "Exactly 25% — 8 of the adapter's 32 directions, each carrying an equal share.",
       "100% — the adapter was trained at rank 32, so any rank already captures it exactly."
     ],
@@ -340,7 +340,7 @@ const QUESTIONS = [
     text: "Still in panel 1: the matrices are 48×48, and storing the factors costs <code>r·(48+48)</code> " +
           "numbers. <b>Predict</b> the rank at which keeping A and B stops saving any storage at all.",
     options: [
-      "r = 24 — because 96·24 = 2,304 = 48·48.",
+      "r = 24 — half the dimension: 96·24 = 2,304 = 48·48, and beyond it the two factors cost more.",
       "r = 48 — you only lose at full rank, where the factorisation is exact.",
       "r = 16 — that is the module's default rank, chosen to sit right at break-even.",
       "There is no break-even: two skinny matrices are always smaller than the full one."
@@ -381,14 +381,14 @@ const QUESTIONS = [
           "“not a controlled benchmark”. What is the caveat about?",
     options: [
       "MLX ran on the Neural Engine while PyTorch ran on the GPU, so different silicon did the work.",
-      "The MLX lane fine-tuned SmolLM2-135M while the PyTorch lane fine-tuned the 360M model.",
-      "The two runs differ in more than the framework: MLX used batch 4, rank 8 and scale 20 on the top 16 blocks; PyTorch used an effective batch of 8, rank 16 and α/r = 2 on all 32 blocks; and the runtimes count tokens differently.",
+      "The MLX lane trained only a LoRA adapter, while the PyTorch lane updated every weight.",
+      "The two runs also differ in batch size, rank, scale, blocks trained and how tokens are counted.",
       "The MLX number is extrapolated from a 100-iteration run rather than measured directly."
     ],
     answer: 2,
-    explain: "Same model, same data, same machine — but not the same training configuration, so the honest " +
+    explain: "Same model, same data, same machine — but not the same training configuration. MLX used batch 4, rank 8 and scale 20 on the top 16 blocks; PyTorch used an effective batch of 8, rank 16 and α/r = 2 on all 32 blocks; and the runtimes count tokens differently. So the honest " +
              "claim is the <i>magnitude</i> of the gap, not the exact multiple. Both lanes really do train " +
-             "SmolLM2-<b>360M</b> on the M-series GPU, which rules out the 135M and Neural-Engine answers; " +
+             "a LoRA adapter on SmolLM2-<b>360M</b>, on the M-series GPU, which rules out the every-weight and Neural-Engine answers; " +
              "the lesson stands anyway: on a Mac, reach for MLX when you can.",
     source: "modules/06-fine-tuning/mlx/README.md “The teaching point” table and “Honest caveats” · README.md “The MLX lane”"
   }
@@ -404,7 +404,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -426,7 +426,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -730,5 +730,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

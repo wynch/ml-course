@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -193,12 +194,11 @@ const QUESTIONS = [
     options: [
       "About a tenth: forgetting builds up slowly over the run.",
       "About half: it grows steadily with the new-text gain.",
-      "Almost all of it: 1.229 of the 1.238.",
+      "Almost all of it: the first steps do most of the damage.",
       "None: the warm-up keeps the first 25 steps harmless."
     ],
     answer: 2,
-    explain: "1.229 at step 25 (mean of 3 seeds). The new-text loss is still 2.28 then, far from its final 1.495. " +
-             "Most of the damage comes in the first steps; the rest of the run mostly learns the new text.",
+    explain: "1.229 of the 1.238 at step 25 (mean of 3 seeds). The new-text loss is still 2.28 then, far from its final 1.495. The rest of the run mostly learns the new text.",
     source: "modules/29-learning-new-keeping-old/results/forget.json → arms.full.curve_mean.forgetting · figures/forgetting.png",
     tryIt: { href: "../explorables/29-learning-new-keeping-old.html", label: "see it — panel 1, slide the step to 25" }
   },
@@ -219,10 +219,10 @@ const QUESTIONS = [
     text: "The module measures KL(start ‖ model) on the new text: at each position of held-out GSM8K windows, " +
           "Σ p_start(c) (log p_start(c) − log p_model(c)), averaged. What does a large value say?",
     options: [
-      "The model's next-character predictions on GSM8K windows have moved far from the start model's.",
-      "The model has forgotten Shakespeare.",
-      "The weights have moved far from the start weights.",
-      "The model predicts GSM8K well."
+      "On GSM8K, its predictions are now far from the start model's.",
+      "On Shakespeare, it now predicts much worse than the start model.",
+      "Its weights are now a long way from the start model's weights.",
+      "On GSM8K, it now predicts much better than the start model did."
     ],
     answer: 0,
     explain: "It compares two predictions on the same inputs, and only on those inputs. It says nothing direct about " +
@@ -254,15 +254,14 @@ const QUESTIONS = [
     text: "The distill arm's target is half the true next character and half the start model's prediction, on GSM8K " +
           "windows. It ends with the smallest KL on the new text (0.415) but forgets 0.481, more than replay. Why?",
     options: [
-      "Its learning rate was higher than the other arms'.",
-      "The KL was measured on the wrong windows.",
+      "Its learning rate was higher than the other arms', so its weights moved further.",
+      "The KL was measured on its training windows, not on held-out ones.",
       "It learned the new text best, and learning always costs the old.",
-      "Its loss pins the predictions on GSM8K windows to the start model's, which is the number measured; nothing " +
-      "in it looks at Shakespeare, so the weights can still drift in ways that hurt there."
+      "Its loss holds the predictions still on GSM8K, and never looks at Shakespeare."
     ],
     answer: 3,
     explain: "Its loss is half the cross-entropy plus half KL(start ‖ model) on the training windows, up to a constant: it optimises the very number " +
-             "section 3 measures, so that number stops being a fair witness. All full arms with a twist used rate 10⁻³; " +
+             "section 3 measures, so that number stops being a fair witness. Nothing in it looks at Shakespeare, so the weights can still drift in ways that hurt there. All full arms with a twist used rate 10⁻³; " +
              "distill's new-text loss (1.830) is among the worst.",
     source: "modules/29-learning-new-keeping-old/results/forget.json → arms.distill.final · tests/test_solutions.py::test_soft_loss_is_cross_entropy_plus_kl"
   },
@@ -290,8 +289,8 @@ const QUESTIONS = [
           "<code>return self.base(x) + self.scale * (x @ self.A.t() @ self.B.t())</code><br>" +
           "A is then drawn at random. What does the wrapped model compute before its first step?",
     options: [
-      "Exactly what the start model computes: B is zero, so the added term is zero.",
-      "Something random, since A is random.",
+      "The same as the start model: B is zero, so the added term is too.",
+      "The start model plus a small random term, since A is random.",
       "The start model scaled by alpha / r.",
       "Nothing useful until B and A are both trained."
     ],
@@ -308,13 +307,13 @@ const QUESTIONS = [
           "backprop with Adam gets 70.8% of each task's images right on tasks 1–50 and 65.6% on tasks 751–800. " +
           "What has it lost?",
     options: [
-      "Its memory of the early tasks.",
-      "The ability to learn a new task as well as before; every task is new, so there is nothing old to remember.",
-      "Nothing: the later tasks are harder.",
-      "Its accuracy on the test set of task 1."
+      "Its memory of tasks 1–50: 65.6% is what is left of their 70.8%.",
+      "Part of its ability to learn: each new task now goes worse.",
+      "Nothing: the later tasks are harder than the early ones.",
+      "Its test accuracy on task 1, which fell from 70.8% to 65.6%."
     ],
     answer: 1,
-    explain: "Each task is a fresh permutation of the same images, so no task is harder than another. A fresh network " +
+    explain: "Each task is a fresh permutation of the same images, so no task is harder than another, and there is nothing old to remember. A fresh network " +
              "gets 74.0% on any of them. The aged network learns each new one worse: that is loss of plasticity, not " +
              "forgetting.",
     source: "modules/29-learning-new-keeping-old/results/plasticity.json → arms.backprop, fresh_mean · figures/plasticity.png"
@@ -338,9 +337,9 @@ const QUESTIONS = [
           "checkpointing. Which part takes the most GPU memory?",
     options: [
       "The Adam state: two numbers per weight.",
-      "The LoRA gradients.",
-      "The LoRA weights.",
-      "The activations saved for the backward pass, a little more than the frozen weights themselves."
+      "The gradients: one number per LoRA weight.",
+      "The frozen weights of the base model.",
+      "The activations saved for the backward pass."
     ],
     answer: 3,
     explain: "Saved for backward: 730 MB; the frozen bfloat16 weights: 690 MB; Adam state 33 MB and gradients 17 MB, " +
@@ -382,7 +381,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -686,5 +685,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

@@ -20,6 +20,11 @@ This module belongs to track 8, **Using models well**. Read it after
 [module 34](../34-prompts-as-parameters/README.md); next,
 [module 23](../23-compression/README.md) makes a model smaller.
 
+Modules 22 and 34 got more from what the model already knew, by spending
+tokens and by rewriting the instruction; retrieval adds facts it never had.
+The model changes here too: from module 22's 4-bit Qwen3-1.7B back to
+module 05's SmolLM2-360M-Instruct.
+
 **🕹 Interactive:** [Retrieval and memory](../../explorables/21-retrieval-and-memory.html):
 type a question and see BM25 and cosine rank 200 paragraphs side by side, read
 how each word adds to BM25's score, and see what SmolLM2 answered.
@@ -40,55 +45,11 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/21-retrieval-and-memory/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| SQuAD v1.1 validation (`rajpurkar/squad`, revision `7b6d24c`) | 1.8 MB | Hugging Face cache, on first run of any script |
-| all-MiniLM-L6-v2 (`sentence-transformers/all-MiniLM-L6-v2`, revision `1110a24`) | 91 MB (six files of the repo) | Hugging Face cache, on first run of `embed.py` |
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| Paragraph and question vectors | 40 MB | `~/.cache/huggingface/mlcourse/squad-7b6d24c/`, written by `embed.py` |
-
-**Licences.** SQuAD (Rajpurkar et al., [SQuAD: 100,000+ Questions for
-Machine Comprehension of Text](https://arxiv.org/abs/1606.05250), 2016) is
-licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); its
-paragraphs come from Wikipedia. `results/` and the explorable quote SQuAD
-questions, answers and paragraphs (the explorable ships 200 paragraphs
-unchanged); those quotes stay under CC BY-SA 4.0. MiniLM and SmolLM2 are
-Apache-2.0.
-
-We load MiniLM with plain `transformers` (`AutoModel`), not the
-sentence-transformers package, and write its pooling ourselves: the repo's
-`modules.json` says mean pooling then L2 normalisation, and
-`snapshot_download` fetches only the six files `AutoModel` and
-`AutoTokenizer` read, not the repo's ONNX, OpenVINO and TensorFlow copies.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`, so a run that grows too large on the
-Apple GPU stops with an error instead of pushing the Mac into swap. Each
-script logs its time and peak memory into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/embed.py` | 2.76 | 2.65 GB | 2.99 GB |
-| `src/retrieval.py` | 0.14 | 1.20 GB | 0 (runs on the CPU) |
-| `src/rag.py` | 1.82 | 2.46 GB | 3.79 GB |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. `embed.py` loads MiniLM,
-frees it, then loads SmolLM2.
-
-**MPS against CPU.** MiniLM on eight paragraphs, on MPS and then on the CPU:
-max abs difference 1.6 × 10⁻⁷ between the unit vectors (in
-`results/embed.json`, `mps_vs_cpu`). SmolLM2 on one 326-token RAG prompt: max
-abs difference in logits 1.3 × 10⁻⁴ (logits span −29.8 to 34.5), same top-1
-token at every position (in `results/rag.json`, `mps_vs_cpu`).
+Every script runs on a 16 GB Mac in under three minutes and caps its own
+memory on the Apple GPU; you can read the lesson without running anything.
+What to install, licences, run times and memory are at the top of
+[Run it](#run-it); how MiniLM is loaded and a check that MPS and the CPU
+agree are in the [lab notes](#lab-notes).
 
 ## The data
 
@@ -182,6 +143,10 @@ Over 2,067 paragraphs the index is only four times faster, because words such
 as "the" and "of" have lists almost as long as the corpus; with millions of
 documents the gap can grow, and search engines can also skip the lists of the commonest words. The scores do not change.
 
+**Guess first.** BM25 only counts shared words; MiniLM was trained on about
+a billion pairs of related texts. Which one puts a question's own paragraph
+first, out of 2,067, more often?
+
 **Recall@k** is the share of questions whose gold paragraph comes back in the
 first k. A paragraph that ties the gold one on score counts as ranked above
 it. Ties happen for 29 questions with BM25 and 4 with SmolLM2, never in the
@@ -255,6 +220,9 @@ string to agree; F1 counts shared words, so "Time and space" against "time or
 space" gets 0.67. Each reply is scored against every gold answer, keeping the
 best.
 
+**Guess first.** Handed the right paragraph every time, on what share of the
+200 questions will SmolLM2-360M give exactly the right answer?
+
 ![Exact match and F1 for the four conditions](figures/rag.png)
 
 | Passage given | EM | F1 | Gold paragraph given | EM when it was | EM when it was not | Answer string in the passage |
@@ -312,6 +280,44 @@ summary and a retrieval store.
 
 ## Run it
 
+```bash
+cd modules/21-retrieval-and-memory/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| SQuAD v1.1 validation (`rajpurkar/squad`, revision `7b6d24c`) | 1.8 MB | Hugging Face cache, on first run of any script |
+| all-MiniLM-L6-v2 (`sentence-transformers/all-MiniLM-L6-v2`, revision `1110a24`) | 91 MB (six files of the repo) | Hugging Face cache, on first run of `embed.py` |
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| Paragraph and question vectors | 40 MB | `~/.cache/huggingface/mlcourse/squad-7b6d24c/`, written by `embed.py` |
+
+**Licences.** SQuAD (Rajpurkar et al., [SQuAD: 100,000+ Questions for
+Machine Comprehension of Text](https://arxiv.org/abs/1606.05250), 2016) is
+licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); its
+paragraphs come from Wikipedia. `results/` and the explorable quote SQuAD
+questions, answers and paragraphs (the explorable ships 200 paragraphs
+unchanged); those quotes stay under CC BY-SA 4.0. MiniLM and SmolLM2 are
+Apache-2.0.
+
+**The laptop guard.** Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`, so a run that grows too large on the
+Apple GPU stops with an error instead of pushing the Mac into swap. Each
+script logs its time and peak memory into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/embed.py` | 2.76 | 2.65 GB | 2.99 GB |
+| `src/retrieval.py` | 0.14 | 1.20 GB | 0 (runs on the CPU) |
+| `src/rag.py` | 1.82 | 2.46 GB | 3.79 GB |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. `embed.py` loads MiniLM,
+frees it, then loads SmolLM2.
+
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure. Run them in order: `retrieval.py` and `rag.py`
 read the vectors `embed.py` caches.
@@ -349,6 +355,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_bm25.py`**: build the inverted index and BM25 on four toy
   documents. The test checks your scores against `src/bm25.py` and against a
   scan with no index.
@@ -364,7 +374,7 @@ you run.
 uv run pytest
 ```
 
-Twenty-five tests, under 10 seconds once MiniLM and SQuAD are cached. They check the
+Twenty-five tests, under 10 seconds once MiniLM and SQuAD are cached. They check our
 solutions against the scripts and hand-worked values, the cached replies
 against the RAG table, the committed results against the laptop budget, and
 the explorable against the results.
@@ -387,6 +397,12 @@ the explorable against the results.
 - split a RAG system's error between retriever and reader with a gold-passage row;
 - name four places an agent keeps memory and how each fails.
 
+## Next
+
+[Module 23](../23-compression/README.md). This module closes the first half
+of track 8, getting more from a model. Module 23 opens the second half:
+making a model cheaper to run, and measuring what each cut costs.
+
 ## Links
 
 - Rajpurkar et al., [SQuAD: 100,000+ Questions for Machine Comprehension of Text](https://arxiv.org/abs/1606.05250) (2016)
@@ -401,3 +417,21 @@ the explorable against the results.
 - Weller et al., [On the Theoretical Limitations of Embedding-Based Retrieval](https://arxiv.org/abs/2508.21038) (2025)
 - Liu et al., [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172) (2023)
 - Chhikara et al., [Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory](https://arxiv.org/abs/2504.19413) (2025)
+
+## Lab notes
+
+### How MiniLM is loaded
+
+We load MiniLM with plain `transformers` (`AutoModel`), not the
+sentence-transformers package, and write its pooling ourselves: the repo's
+`modules.json` says mean pooling then L2 normalisation, and
+`snapshot_download` fetches only the six files `AutoModel` and
+`AutoTokenizer` read, not the repo's ONNX, OpenVINO and TensorFlow copies.
+
+### MPS against CPU
+
+MiniLM on eight paragraphs, on MPS and then on the CPU:
+max abs difference 1.6 × 10⁻⁷ between the unit vectors (in
+`results/embed.json`, `mps_vs_cpu`). SmolLM2 on one 326-token RAG prompt: max
+abs difference in logits 1.3 × 10⁻⁴ (logits span −29.8 to 34.5), same top-1
+token at every position (in `results/rag.json`, `mps_vs_cpu`).

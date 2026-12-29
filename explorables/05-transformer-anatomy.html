@@ -149,7 +149,7 @@
         <svg id="block" viewBox="0 0 400 200" role="img" aria-label="Inside one decoder block"></svg>
         <div class="infocard" id="info">
           <h3>Hover a component</h3>
-          <p>Every box below is a real tensor op. Numbers update with the model you pick.</p>
+          <p>Every box is a real tensor op. Numbers update with the model you pick.</p>
           <pre class="shapes"></pre>
         </div>
       </div>
@@ -193,8 +193,8 @@
     <ul class="notice-list">
       <li><b>The MLP is where the parameters are.</b> Switch to SmolLM2 and read the budget bar:
         <code>mlp 65.2%</code>, <code>attention 21.7%</code>, <code>embeddings 13.0%</code>,
-        norms <code>0.0%</code> (62.4k of 361.8M). Attention gets the attention; the MLP gets the weights.</li>
-      <li><b>Depth, not width, changed most.</b> tiny char-GPT → SmolLM2 → SmolLM3 goes
+        norms <code>0.02%</code> (62.4k of 361.8M). Attention gets the attention; the MLP gets the weights.</li>
+      <li><b>Width changed more than depth.</b> tiny char-GPT → SmolLM2 → SmolLM3 goes
         128 → 960 → 2048 hidden and 3 → 32 → 36 layers, but the box diagram never changes shape.
         Only the tiny GPT still uses learned position embeddings and a LayerNorm with a bias;
         the two SmolLMs use RoPE and a weight-only RMSNorm.</li>
@@ -369,7 +369,7 @@ function docs(c){
       p:"Second write into the stream. The block is done; the vector is the same width it was on the way in, just better informed.",
       s:[["out",`[${T}, ${H}]`],["params","0"]]},
     stack:{t:`The block, ×${c.L}`,
-      p:`${c.L} identical blocks, each with its own weights. Click a rung to move the pulse there. Depth is where the model gets to *think*; the logit lens below shows how late in the stack the answer actually appears.`,
+      p:`${c.L} identical blocks, each with its own weights. Click a rung to move the pulse there. Depth is where the model gets to think; the logit lens below shows how late in the stack the answer actually appears.`,
       s:[["layers",String(c.L)],["params/block",human((c.b.attention+c.b.mlp+c.b.norms-c.b.norms/(2*c.L+1))/c.L)],
          ["attn+mlp total",human(c.b.attention+c.b.mlp)]]},
     finalnorm:{t:"Final norm",
@@ -377,7 +377,7 @@ function docs(c){
       s: rms ? [["γ",`[${H}]`],["params",grp(H)]] : [["γ",`[${H}]`],["β",`[${H}]`],["params",grp(2*H)]]},
     unembed:{t:"Unembedding → logits" + (c.tied?" (tied)":""),
       p: c.tied
-        ? "Project the H-dimensional vector onto every token in the vocabulary. The matrix is the *same* one used to embed — tied weights, so it costs nothing extra."
+        ? "Project the H-dimensional vector onto every token in the vocabulary. The matrix is the same one used to embed — tied weights, so it costs nothing extra."
         : "Project onto the vocabulary with a separate output matrix.",
       s:[["x",`[${T}, ${H}]`],["W_Eᵀ",`[${H}, ${grp(V)}]`],["logits",`[${T}, ${grp(V)}]`],
          ["params",c.tied?"0 (shared with embed)":human(c.V*c.H)]]}
@@ -762,7 +762,7 @@ function render(){
   // the lens follows the pulse for SmolLM2 (whose real run it is); for the other
   // models the strip stays static and the readout says so.
   if(hoverLens!=null){ lensCursor(hoverLens); lensReadout(hoverLens); }
-  else if(c.key==="sm2" && curLayer!=null){ lensCursor(curLayer); lensReadout(curLayer); }
+  else if(c.key==="sm2" && curLayer!=null){ lensCursor(curLayer+1); lensReadout(curLayer+1); }
   else if(c.key==="sm2" && i===1){ lensCursor(0); lensReadout(0); }
   else { lensCursor(null); if(c.key!=="sm2"){
       setReadout("The lens strip is SmolLM2-360M's real run — switch the model above to "+

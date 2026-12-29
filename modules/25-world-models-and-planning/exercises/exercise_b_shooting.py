@@ -11,7 +11,7 @@ does the planner reach the goal within 20 steps? All of them? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_shooting.py
-    uv run pytest tests/test_solutions.py -k shooting -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k shooting -v
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def shoot(walls, pos, goal, rng: np.random.Generator, shots: int = 64, horizon: 
     cells = imagine(walls, pos, actions)
     # TODO(you): score = sum over the horizon of |row - goal row| + |col - goal col|, one per sequence;
     # return the first action of the sequence with the lowest score, as an int (np.argmin).
-    ...
+    raise NotImplementedError("exercise_b_shooting.py: shoot is not written yet")
 
 
 def run(arena: dict, rng: np.random.Generator, budget: int = 20) -> bool:

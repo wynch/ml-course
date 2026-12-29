@@ -1,7 +1,15 @@
-"""The three reference solutions against the module's own code. CPU only, a few seconds."""
+"""The three reference solutions against the module's own code. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -11,14 +19,22 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import scores  # noqa: E402
-import solution_a_truth as sa  # noqa: E402
-import solution_b_detection as sb  # noqa: E402
-import solution_c_attribution as sc  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_truth, or exercise_a_truth when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 def test_a_best_cosines_and_matching():
+    sa = load("a_truth")
     rng = np.random.default_rng(0)
     a, b = rng.normal(size=(16, 40)), rng.normal(size=(16, 40))
     assert np.allclose(sa.best_cosines(a, b), scores.best_cosines(a, b))
@@ -29,21 +45,24 @@ def test_a_best_cosines_and_matching():
 
 def test_a_on_the_model():
     from common import ARTIFACTS
-    from model import load
+    from model import load as load_model
 
-    W = load(ARTIFACTS / "sparse.pt").blocks[1].mlp.W_out.weight.detach().numpy()
+    sa = load("a_truth")
+
+    W = load_model(ARTIFACTS / "sparse.pt").blocks[1].mlp.W_out.weight.detach().numpy()
     rng = np.random.default_rng(1)
     assert sa.best_cosines(W, W[:, rng.permutation(W.shape[1])]).min() > 0.999
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_b_rules_match(seed):
+    sb = load("b_detection")
     rng = np.random.default_rng(seed)
     t = rng.integers(0, 30, size=6000)
     a = np.where(np.isin(t, [3, 4]) & (rng.random(6000) < 0.7), rng.random(6000), 0.0)
     s1, e1 = sb.detection(a, t)
     s2, e2 = scores.detection(a, t)
-    assert s1 == pytest.approx(s2) and list(e1) == list(e2)
+    assert s1 == pytest.approx(s2) and set(e1) == set(e2)
     assert sb.token_r2(a, t, 30) == pytest.approx(scores.token_r2(a, t, 30))
 
 
@@ -52,13 +71,21 @@ def test_b_on_true_neurons():
     from analyse_dicts import to_csc, true_codes
     from dicts import get_model
 
+    sb = load("b_detection")
+
     _, va = data.tokens()
     m = get_model("trained", "cpu")
     ids = va[: 2**18]
     T = to_csc(*true_codes(m, va, "cpu"), m.c.n_mlp)
+    first = ids[: len(ids) // 2]
     checked = 0
     for i in range(0, 2048, 37):
         a = T[:, i].toarray().ravel()
+        # Two right answers can differ when fewer than 50 tokens fire, or on a tie for the last place.
+        top = np.sort(np.argsort(-a[: len(first)], kind="stable")[:50])
+        counts = np.sort(np.unique(first[top], return_counts=True)[1])[::-1]
+        if (a[: len(first)] > 0).sum() < 50 or (len(counts) > 3 and counts[2] == counts[3]):
+            continue
         s1, _ = sb.detection(a, ids)
         s2, _ = scores.detection(a, ids)
         assert (s1 is None) == (s2 is None)
@@ -74,6 +101,8 @@ def test_c_attribution_and_ablation(which):
     import attribution
     import data
     from dicts import get_model
+
+    sc = load("c_attribution")
 
     _, va = data.tokens()
     sep = data.Vocab().encode("<|endoftext|>")[0]

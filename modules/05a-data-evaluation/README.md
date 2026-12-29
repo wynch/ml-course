@@ -51,7 +51,7 @@ Before changing weights, decide:
 3. **What data is allowed to influence training decisions?**
 4. **What result would convince you to ship—or to stop?**
 
-The test set answers the last question only once. Use the training split to fit
+Use the test set once, to answer the last question. Use the training split to fit
 parameters, the validation split to make choices, and the test split for the
 final estimate.
 
@@ -130,6 +130,14 @@ while regressing badly on a small but important group.
 Do not use slice analysis to hunt for a flattering subgroup. Define important
 slices before looking at the final test results.
 
+The lab's 160 examples are simulated: `make_data` in `evaluation_lab.py` draws
+each label and the probability a model might give it, and calls every fourth
+example low-light.
+
+**Guess first.** At threshold 0.5, this simulated model scores F1 0.806 on 120
+daylight examples and 0.727 on 40 low-light ones. Would you report that it
+does worse in low light? Write yes or no, and your reason.
+
 A slice is also a smaller sample, so its score is noisier. Put an interval on
 it before you read a gap. The lab resamples each slice's examples 2,000 times
 with replacement (a bootstrap) and keeps the middle 95% of the F1 values
@@ -140,7 +148,7 @@ with replacement (a bootstrap) and keeps the middle 95% of the F1 values
 | daylight | 120 | 71 | 0.806 | 0.722 – 0.872 |
 | low-light | 40 | 11 | 0.727 | 0.428 – 0.909 |
 
-The gap, 0.078, has an interval from −0.111 to +0.347: it includes zero. Forty
+The gap, 0.0785 before rounding, has an interval from −0.111 to +0.347: it includes zero. Forty
 low-light examples cannot tell 0.73 from 0.81. The honest report is "no
 evidence of a gap yet; collect more low-light data", not "the model fails in
 low light". Miller's [*Adding Error Bars to Evals*](https://arxiv.org/abs/2411.00640)
@@ -194,6 +202,9 @@ uv run pytest -q
 
 Skeletons live in [`python/exercises/`](python/exercises); verified answers live
 in [`python/solutions/`](python/solutions).
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
 
 1. **Threshold selection** — choose the validation threshold that maximizes F1,
    then report its performance on an untouched test set.
@@ -205,7 +216,8 @@ in [`python/solutions/`](python/solutions).
 
 ## The evaluation card
 
-Every result in later modules should be accompanied by these seven lines:
+Fill in these seven lines for every result you report. Module 06's held-out
+loss is the first result that needs them:
 
 ```text
 Task:
@@ -228,6 +240,12 @@ one experiment.
 - [ ] identify the real unit that must remain on one side of a split;
 - [ ] report both aggregate and important slice metrics, with intervals; and
 - [ ] produce an evaluation card another learner can reproduce.
+
+## Next
+
+[Module 06](../06-fine-tuning/README.md): you can now tell a real improvement
+from a lucky one. Module 06 changes a pretrained model for the first time, with
+a LoRA fine-tune, and asks what changed and what did not.
 
 ## Sources
 

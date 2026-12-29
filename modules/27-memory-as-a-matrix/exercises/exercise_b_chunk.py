@@ -16,7 +16,7 @@ needing the last. How many steps does forward substitution need, and what
 work can run in parallel inside each?
 
     uv run python ../exercises/exercise_b_chunk.py
-    uv run pytest tests/test_solutions.py -k chunk -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k chunk -v
 """
 
 from __future__ import annotations

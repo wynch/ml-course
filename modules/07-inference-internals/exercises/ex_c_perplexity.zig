@@ -17,7 +17,7 @@
 //!
 //! The test FAILS until you implement `perplexity`.
 //!
-//! Run:  zig test ex_c_perplexity.zig
+//! Run, from zig/:  zig test ../exercises/ex_c_perplexity.zig
 //! Solution:  ../solutions/ex_c_perplexity.zig
 
 const std = @import("std");

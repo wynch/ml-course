@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -220,13 +221,13 @@ const QUESTIONS = [
     text: "Why does keeping the most common answer among several sampled chains beat one greedy chain?",
     options: [
       "Sampling at temperature 0.7 makes each chain more accurate than greedy.",
-      "Wrong chains tend to end at different wrong numbers, while right chains agree, so the right answer gathers the most votes.",
-      "The vote averages the numbers, which cancels arithmetic slips.",
+      "Wrong chains tend to scatter over different numbers; right chains agree.",
+      "The vote averages the numbers, which cancels the arithmetic slips of each chain.",
       "More tokens always buy accuracy, whatever is done with them."
     ],
     answer: 1,
     explain: "One sample at 0.7 is no better than greedy here (61.1% on average against 61.5%). The gain comes from " +
-             "agreement: when all 8 samples agree (83 problems) the vote is right on 81; when the largest group is " +
+             "agreement, which gives the right answer the most votes: when all 8 samples agree (83 problems) the vote is right on 81; when the largest group is " +
              "3 or fewer (50 problems), on 13. The vote picks an answer; it never averages numbers.",
     source: "modules/22-reasoning-at-test-time/results/analysis.json → section2.single_sample_mean, section2.majority_size_of_8"
   },
@@ -245,12 +246,12 @@ const QUESTIONS = [
     file: "modules/22-reasoning-at-test-time/python/src/gsm8k.py",
     options: [
       "Higher: two opinions are better than one.",
-      "Lower: two samples split the vote more often.",
-      "Exactly the same as the first sample alone: if they agree it is that answer, and a 1–1 tie goes to the first.",
+      "Lower: two samples split the vote more often than one.",
+      "The same as the first sample's: it wins any 1–1 tie.",
       "Half-way between the two samples' accuracies."
     ],
     answer: 2,
-    explain: "With two samples the vote always returns the earlier one's answer. Averaged over all pairs this is a " +
+    explain: "With two samples the vote always returns the earlier one's answer: if they agree it is that answer, and a tie goes to the first. Averaged over all pairs this is a " +
              "weighted mean of single-sample accuracies, the same as the plain mean in expectation; here both are " +
              "61.1%. The gain starts at n = 3 (64.3%).",
     source: "modules/22-reasoning-at-test-time/results/analysis.json → section2.vote_mean_over_subsets"
@@ -289,13 +290,13 @@ const QUESTIONS = [
     id: "q7", kind: "single", tag: "conceptual", topic: "Reading best-of-n",
     text: "At n = 8, best-of-n by self-grade scores 70.5% and the plain vote 69.5%. What can you conclude?",
     options: [
-      "Little about the order: one point is 2 problems of 200; both beat greedy by about 8 points.",
+      "Little about their order: one point is only 2 problems of 200.",
       "Self-grading beats voting, so verifiers are always better.",
       "The grader is reliable, since best-of-n is the highest.",
-      "Voting is useless once a grader exists."
+      "Voting is useless once a grader exists to pick the best."
     ],
     answer: 0,
-    explain: "The gaps between vote, weighted vote and best-of-n at n = 8 are 0.5 to 1 point, 1 to 2 problems. " +
+    explain: "The gaps between vote, weighted vote and best-of-n at n = 8 are 0.5 to 1 point, 1 to 2 problems; all three beat greedy, by 8 to 9 points. " +
              "The module claims that more tokens bought accuracy on this model, not an order of the three methods " +
              "that would hold elsewhere.",
     source: "modules/22-reasoning-at-test-time/README.md §3, “What this shows, and what it does not”"
@@ -307,12 +308,12 @@ const QUESTIONS = [
           "finished and cut replies score?",
     options: [
       "Both about 61%: the cap does not matter.",
-      "Finished 81% (116 of 143); cut 12% (7 of 57).",
+      "Finished 81%; cut 12%: the last number is seldom the answer.",
       "Finished 65%; cut 50%: the answer usually comes before the cap.",
-      "Cut replies were not scored."
+      "Cut replies were not scored, so only the finished 143 count."
     ],
     answer: 1,
-    explain: "A cut reply is scored on the last number it wrote, which is seldom the answer. The model writes long " +
+    explain: "Finished replies are right 116 times of 143, cut ones 7 of 57: a cut reply is scored on the last number it wrote. The model writes long " +
              "markdown, so the cap bites; a larger cap would likely raise every accuracy in the module. The cap " +
              "was fixed before the run and kept.",
     source: "modules/22-reasoning-at-test-time/results/analysis.json → section1.greedy_finished, section1.greedy_cut_at_256"
@@ -327,14 +328,13 @@ const QUESTIONS = [
           "# ...<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n",
     file: "modules/22-reasoning-at-test-time/python/src/generate.py",
     options: [
-      "It sets the temperature to 0.",
-      "It deletes everything between <think> and </think> from the reply afterwards.",
+      "It sets the temperature to 0, so the model goes straight to the answer.",
+      "It deletes everything between &lt;think&gt; and &lt;/think&gt; from the reply afterwards.",
       "It loads a different checkpoint without the thinking skill.",
-      "The template ends the prompt with an empty, closed think block, so the model writes its visible reply next."
+      "The prompt ends with an empty think block, already closed."
     ],
     answer: 3,
-    explain: "With enable_thinking=False the template writes <think></think> itself, so every step of reasoning " +
-             "in the module is in the visible reply that the regex reads. The weights are the same.",
+    explain: "With enable_thinking=False the template writes &lt;think&gt;&lt;/think&gt; itself, and the model writes its visible reply next: every step of reasoning in the module is in the text that the regex reads. The weights are the same.",
     source: "modules/22-reasoning-at-test-time/python/src/generate.py (Runner.render) · README.md “The prompt”"
   },
   /* ── 10 ────────────────────────────────────────────────── conceptual ── */
@@ -343,14 +343,14 @@ const QUESTIONS = [
     text: "Self-consistency and best-of-n leave the weights alone. What does reinforcement-learned reasoning, as " +
           "DeepSeek-R1 describes it, change that they cannot?",
     options: [
-      "Which chains the model writes: chains that end at a checked right answer become more likely, so the right chains it could already write come up more often.",
-      "Nothing: it is self-consistency run during training.",
-      "Only the speed of generation.",
-      "It removes the need for any answer checker."
+      "Which chains the model writes: those that end right become more likely.",
+      "Nothing: it is self-consistency, run during training instead of after.",
+      "Only the length of the chains: it teaches the model to stop early.",
+      "The checker: the model learns to reason with no rule to mark its answers."
     ],
     answer: 0,
     explain: "Sampling at test time can only pick among chains the model already writes. Training on a final-answer " +
-             "check shifts the model's own distribution. Yue et al. (2025) find the untrained base still solves more " +
+             "check shifts the model's own distribution: chains that end at a checked right answer become more likely, so the right chains it could already write come up more often. Yue et al. (2025) find the untrained base still solves more " +
              "problems given many tries, so the training mostly sharpens chains the base could already write. " +
              "The two combine: a trained reasoner can still gain from votes.",
     source: "modules/22-reasoning-at-test-time/README.md §4"
@@ -389,7 +389,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -693,5 +693,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

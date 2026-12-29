@@ -7,7 +7,9 @@ is minus the excess in percentage points and T is a temperature.
 Predict first: two clusters at 4.781% and 5.340% excess, T = 0.25. What
 share of draws goes to the better one? And at T = 2.5?
 
-Run the test: uv run pytest tests/test_solutions.py -k sample
+Check your file, from python/:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k sample -v
 """
 
 from __future__ import annotations
@@ -18,4 +20,4 @@ import numpy as np
 def cluster_probs(excess: list[float], temperature: float) -> np.ndarray:
     """Probability of drawing each cluster. temperature = inf means uniform."""
     # TODO(you): subtract the largest score before exp(), so nothing overflows.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_sample.py: cluster_probs is not written yet")

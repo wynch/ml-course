@@ -12,7 +12,7 @@ by 7 points on test (56.0% against 49.0%). Is p below 0.01?
 Reads results/baseline.json; no model. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_sign_test.py
-    uv run pytest tests/test_solutions.py -k sign -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k sign -v
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def sign_test(a: list[int], b: list[int]) -> dict:
     # TODO(you): count wins and losses over paired entries.
     # TODO(you): n = wins + losses, k = the smaller of the two;
     #            p = 2 * P(Binomial(n, 1/2) <= k), capped at 1; p = 1 when n = 0.
-    ...
+    raise NotImplementedError("exercise_b_sign_test.py: sign_test is not written yet")
 
 
 if __name__ == "__main__":

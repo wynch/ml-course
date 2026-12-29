@@ -15,7 +15,7 @@ level up: [`../README.md`](../README.md).
 - `src/library.py`: section 4, TRL's `GRPOTrainer` with LoRA on SmolLM2-360M-Instruct, in chunks
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/`
-- `tests/`: the task, checkers and solutions against `src/`; the results against the budget, each other and the explorable
+- `tests/`: the task, checkers and solutions against `src/`; the results against the budget, each other and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

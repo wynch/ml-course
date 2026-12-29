@@ -13,6 +13,7 @@ Predict first: if you shuffle the columns of W_out and flip the sign of half
 of them, what MMCS does W_out score against itself? What does seed_match give?
 
     uv run python ../exercises/exercise_a_truth.py      (from python/)
+    CHECK=exercises uv run pytest tests/test_solutions.py -k test_a -v
 """
 
 from __future__ import annotations
@@ -29,13 +30,13 @@ def unit(m: np.ndarray) -> np.ndarray:
 def best_cosines(truth: np.ndarray, dec: np.ndarray) -> np.ndarray:
     """truth (d, n_true), dec (d, n_dict) -> (n_true,)."""
     # TODO(you): normalise both, take all cosines, keep the best per true column.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_a_truth.py: best_cosines is not written yet")
 
 
 def seed_match(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """a, b (d, n) -> (n,): cosine of each column of a with its one-to-one partner in b."""
     # TODO(you): cosine matrix, linear_sum_assignment on its negative, read the pairs back in a's order.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_a_truth.py: seed_match is not written yet")
 
 
 if __name__ == "__main__":

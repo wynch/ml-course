@@ -1,5 +1,8 @@
 # Module 18: Beyond attention
 
+Module 17 changed the signal a model learns from. This module changes the
+other thing track 6 asks about: the memory a model carries.
+
 Module 04 built a GPT, and module 07 gave it a KV cache. To write each new
 token, that GPT reads a key and a value for every token before it, so its
 memory grows with the context. This module builds models that carry a
@@ -16,7 +19,7 @@ numbers beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
-This is the second module of track 6, **Other recipes**. Next,
+This is the second module of track 6, **Signal and memory**. Next,
 [module 27](../27-memory-as-a-matrix/README.md) asks how much a fixed-size
 state can recall, and why the field moved from decay to the delta rule.
 
@@ -24,7 +27,7 @@ state can recall, and why the field moved from decay to the delta rule.
 step a KV cache and two recurrent states token by token, and drive a recurrence
 with two states by its decays and its gate.
 
-**✅ Quiz:** [10 questions](../../quizzes/18.html): check yourself once you have run the five scripts.
+**✅ Quiz:** [10 questions](../../quizzes/18.html): check yourself once you have run the scripts.
 
 ## Goals
 
@@ -38,62 +41,13 @@ By the end you will be able to:
 - run Mamba with transformers without its CUDA kernels, and say which of its numbers still mean something;
 - build a sliding-window mask, work out how far a stack of windows reaches, and count the KV cache a local/global mix keeps.
 
-## Setup
-
-```bash
-cd modules/18-beyond-attention/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's corpus and trained GPT | 1.1 MB text, 2.5 MB weights | committed: `../04-attention-transformer/corpus/` and `artifacts/` |
-| GPT-2 small (`gpt2`) | 548 MB | Hugging Face cache; module 12 already fetched it |
-| Mamba-130M (`state-spaces/mamba-130m-hf`, revision `1e76775f`) | 517 MB weights, 2.1 MB tokenizer | Hugging Face cache, on first run of `hf_compare.py` |
-
-The `mamba-130m-hf` card names no licence. The original checkpoint,
-[`state-spaces/mamba-130m`](https://huggingface.co/state-spaces/mamba-130m),
-and the [Mamba code](https://github.com/state-spaces/mamba) are Apache-2.0.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`,
-so the Apple GPU may take at most half of Metal's recommended working set,
-5.92 GB on this 16 GB Mac, and a run that grows past that stops with an error
-instead of pushing the Mac into swap. Each script logs its time and peak memory
-(process RSS from `getrusage`, and `torch.mps.driver_allocated_memory()`) into
-its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/gru.py` | 1.13 | 0.51 GB | 1.16 GB |
-| `src/ssm.py` | 4.08 | 0.52 GB | 1.14 GB |
-| `src/compare.py` | 3.34 | 0.57 GB | 1.16 GB |
-| `src/decode.py` | 0.31 | 0.63 GB | 1.09 GB |
-| `src/hf_compare.py` | 0.13 | 1.13 GB | 1.10 GB |
-| `src/window.py` | 8.95 | 0.45 GB | 1.06 GB |
-| `src/window.py --long` | 4.34 | 0.49 GB | 1.06 GB |
-| `src/window_cost.py` | 0.13 | 0.73 GB | 1.07 GB |
-| `src/window.py --checks` (review) | 18.03 | 0.48 GB | 1.07 GB |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, transformers 5.20.1, while
-other jobs shared the Mac. Times carry that noise; memory counts do not.
-
-**MPS against CPU.** One forward pass on "The old castle on the hill was a
-place where", on MPS and then on the CPU. GPT-2: max abs difference in logits
-3.4 × 10⁻⁴ (logits span −138.9 to −31.9). Mamba-130M: 3.7 × 10⁻⁴ (−82.4 to
-56.3). Both give the same top-1 token at every position. In
-`results/hf_compare.json`, `mps_vs_cpu`.
+## 1 · A GRU at the tiny GPT's size
 
 **One recipe.** Every model in sections 1 to 3 trains the same way
 (`src/train.py`): AdamW at peak learning rate 10⁻³, 100 warm-up steps, cosine
 decay to 10%, weight decay 0.1, batches of 64 windows of 128 characters, no
 dropout. The recipe is not tuned per model. Every validation loss is the mean
 over the same 100 batches of module 04's validation split.
-
-## 1 · A GRU at the tiny GPT's size
 
 A recurrent network reads one character at a time and keeps a vector h. The
 GRU (Cho et al., 2014) adds two gates, each a sigmoid of the input and h:
@@ -204,6 +158,9 @@ counted. The cosine schedule follows elapsed time, so each model gets a full
 schedule. The GPT is module 04's architecture, **retrained here** under the
 same budget and recipe; module 04's committed weights are scored on the same
 batches only as a reference.
+
+**Guess first.** The GPT, the GRU and the selective SSM each train for 60
+seconds. Which ends with the lowest validation loss?
 
 ![Validation loss against training seconds, 60 s each](figures/compare.png)
 
@@ -375,6 +332,10 @@ up to 2× faster prefill and decode on CPUs than models of similar size.
 
 ## 5 · Sliding windows: attention with a capped cache
 
+This module asks what to do about a memory that grows with the context.
+Keeping all of it is the GPT's answer; a state of fixed size, in sections 1
+to 4, is a second; a capped cache is a third.
+
 Sections 1 to 4 replaced attention. This section keeps it and limits how far
 back it looks. Full causal attention scores every token against every
 earlier one: a sequence of T tokens costs about T²/2 scores per layer and
@@ -447,12 +408,15 @@ only the second half is scored, and chance is ln 26 = 3.26 nats.
 `src/window_cost.py` then measures what the window saves, on untrained
 copies with 4,096 positions: the KV cache and the time per token while
 generating 4,096 tokens on the CPU, with a window of 64 kept as a rolling
-buffer; and one training step on sequences of 512 to 4,096 tokens on the
+buffer, in all three layers (w64) or in the first two (mix64); and one training step on sequences of 512 to 4,096 tokens on the
 Apple GPU, with the window computed two ways. As a mask on the full T × T
 score matrix, as `window.py` trains, it costs what full attention costs.
 The **banded** form cuts the sequence into blocks of w and lets each block
 read only itself and the block before: 2w keys per query instead of T. It
 gives the same output as the mask (a test checks it).
+
+**Guess first.** Before you read the prediction below: after 1,000 steps,
+which ends with the lower validation loss, full attention or a window of 8?
 
 **Prediction**, written before the run:
 
@@ -551,7 +515,7 @@ byte count exactly; the byte and float counts are exact.
 
 **Grades.**
 
-1. **Wrong.** At 1,000 steps the order is the reverse of the prediction: the smaller the window, the lower the loss, and mix8 matches w8, not full; four seeds agree. By 4,000 steps full attention is 0.023–0.032 lower on validation at three seeds, but w8 is still lower on training loss, so that late lead comes from w8 overfitting the small corpus sooner.
+1. **Wrong.** At 1,000 steps the order is the reverse of the prediction: the smaller the window, the lower the loss, and mix8 matches w8, not full; full, w8 and mix8 keep that order at four seeds. By 4,000 steps full attention is 0.023–0.032 lower on validation at three seeds, but w8 is still lower on training loss, so that late lead comes from w8 overfitting the small corpus sooner.
 2. **Wrong for full attention.** Its loss by position flattens by about position 30, like the others; it does not keep falling, at 1,000 steps or at 4,000.
 3. **Right but for w32.** full, w64 and mix8 copy perfectly; w8 and w16 sit at chance. w32 learns to copy through two hops, to 99.2%. Its reach backs this up: one window of 32 sees 31 back, two see 62. In the review's rerun (99.4%), switching off the attention of layer 1 or of layer 2 drops it to 4.7% and 3.3%, chance level; switching off layer 3 leaves 59%. (Full attention also uses its first two layers for the copy, so the ablation alone does not prove the hop; the reach does.)
 4. **Right.** The w64 cache stops at 49,152 floats; mix64's ends at 34% of full's; generation slows from 4,717 to 1,761 tokens per second with full attention and stays near 5,000 with the window. At 4,096 tokens the mask costs what full attention costs, and the banded form is 8.9 times faster and allocates 6.6 times less.
@@ -567,6 +531,48 @@ layers, as mix8 does; the copy task shows what that one global layer buys.
 A 3-layer character model is not Gemma 3. Our runs agree in direction with
 the labs' choice of local layers mixed with a few global ones, but they
 neither confirm nor refute their ratios or windows.
+
+## Setup
+
+```bash
+cd modules/18-beyond-attention/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's corpus and trained GPT | 1.1 MB text, 2.5 MB weights | committed: `../04-attention-transformer/corpus/` and `artifacts/` |
+| GPT-2 small (`gpt2`) | 548 MB | Hugging Face cache; module 12 already fetched it |
+| Mamba-130M (`state-spaces/mamba-130m-hf`, revision `1e76775f`) | 517 MB weights, 2.1 MB tokenizer | Hugging Face cache, on first run of `hf_compare.py` |
+
+The `mamba-130m-hf` card names no licence. The original checkpoint,
+[`state-spaces/mamba-130m`](https://huggingface.co/state-spaces/mamba-130m),
+and the [Mamba code](https://github.com/state-spaces/mamba) are Apache-2.0.
+
+How the memory guard is built and the check of MPS against the CPU are in
+[lab notes](#lab-notes).
+
+Each script logs its time and peak memory
+(process RSS from `getrusage`, and `torch.mps.driver_allocated_memory()`) into
+its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/gru.py` | 1.13 | 0.51 GB | 1.16 GB |
+| `src/ssm.py` | 4.08 | 0.52 GB | 1.14 GB |
+| `src/compare.py` | 3.34 | 0.57 GB | 1.16 GB |
+| `src/decode.py` | 0.31 | 0.63 GB | 1.09 GB |
+| `src/hf_compare.py` | 0.13 | 1.13 GB | 1.10 GB |
+| `src/window.py` | 8.95 | 0.45 GB | 1.06 GB |
+| `src/window.py --long` | 4.34 | 0.49 GB | 1.06 GB |
+| `src/window_cost.py` | 0.13 | 0.73 GB | 1.07 GB |
+| `src/window.py --checks` (review) | 18.03 | 0.48 GB | 1.07 GB |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, transformers 5.20.1, while
+other jobs shared the Mac. Times carry that noise; memory counts do not.
 
 ## Run it
 
@@ -636,6 +642,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All four run on the CPU in a second or two.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_gru_cell.py`**: one GRU step by hand, from `nn.GRU`'s
   packed weights; the test checks it against `nn.GRU` and against the GRU of
   section 1.
@@ -656,7 +666,7 @@ you run. All four run on the CPU in a second or two.
 uv run pytest
 ```
 
-Thirty-five tests, under 10 seconds, no download. They check the solutions against
+Thirty-five tests, under 10 seconds, no download. They check our solutions against
 the module's code, that every model's one-token loop matches its parallel
 form, that no model's parallel form sees a later token, the parameter
 counts and state sizes, the committed results against the
@@ -674,6 +684,12 @@ the rolling cache match the mask, and the committed window results.
 - say what equal wall time measures, and what it favours;
 - run Mamba without its kernels, and say which numbers still hold;
 - say what a window saves, what a stack of windows can still reach, and why models keep a few global layers.
+
+## Next
+
+[Module 27](../27-memory-as-a-matrix/README.md). The recurrent models here
+carry a fixed-size state; module 27 asks how much such a state can recall,
+and why the field moved from decay to the delta rule.
 
 ## Links
 
@@ -697,3 +713,21 @@ the rolling cache match the mask, and the committed window results.
 - Gemma Team, [Gemma 3 Technical Report](https://arxiv.org/abs/2503.19786) (2025), section 5.2 on the local:global ratio
 - [LLM architecture explorer](../../explorables/05b-architecture-explorer.html#m=gemma-3-27b): each model's local and global layers, drawn from its config
 - [`state-spaces/mamba-130m-hf`](https://huggingface.co/state-spaces/mamba-130m-hf) · [transformers' Mamba docs](https://huggingface.co/docs/transformers/model_doc/mamba)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`,
+so the Apple GPU may take at most half of Metal's recommended working set,
+5.92 GB on this 16 GB Mac, and a run that grows past that stops with an error
+instead of pushing the Mac into swap.
+
+### MPS against CPU
+
+One forward pass on "The old castle on the hill was a
+place where", on MPS and then on the CPU. GPT-2: max abs difference in logits
+3.4 × 10⁻⁴ (logits span −138.9 to −31.9). Mamba-130M: 3.7 × 10⁻⁴ (−82.4 to
+56.3). Both give the same top-1 token at every position. In
+`results/hf_compare.json`, `mps_vs_cpu`.

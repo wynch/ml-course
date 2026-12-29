@@ -8,7 +8,7 @@ Predict before you run: of the 21 channels, where does 4e:55 rank? Then swap
 the CIFAR cars for the garbage trucks (``vehicle="truck"``): does it move?
 
     uv run python ../exercises/exercise_b_gap_rank.py
-    uv run pytest tests/test_solutions.py -k gap -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k gap -v
 """
 
 from __future__ import annotations
@@ -38,13 +38,13 @@ def gap(acts: dict[str, np.ndarray], vehicle: str = "car") -> np.ndarray:
     """
     # TODO(you): medians of "V", "cat" and `vehicle` along axis 1, the pooled
     # SD of those three sets, and the gap. Return shape (21,).
-    ...
+    raise NotImplementedError("exercise_b_gap_rank.py: gap is not written yet")
 
 
 def rank(g: np.ndarray, channel: int) -> int:
     """1 = the largest gap of the 21."""
     # TODO(you): count the channels with a larger gap than `channel`, plus one.
-    ...
+    raise NotImplementedError("exercise_b_gap_rank.py: rank is not written yet")
 
 
 def main() -> None:

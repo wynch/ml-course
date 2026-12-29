@@ -32,7 +32,7 @@ their moves, with the path each one imagines.
 
 By the end you will be able to:
 
-- write a grid world, its rules and a breadth-first search for its distances;
+- write a grid world, its rules and a breadth-first search (BFS) for its distances;
 - train a model that predicts the next state, and one that predicts the next latent;
 - plan by random shooting: imagine many action sequences, score them, act, replan;
 - read a planner's result against a floor, a ceiling and a random-weight control;
@@ -231,7 +231,7 @@ What the runs show:
 - **The one-hot planner reaches 75.7% of goals**, 13.3 points under the same
   planner with a perfect model (89.0%). Roughly, then, of the 24.3 points it
   misses against BFS, 11.0 belong to the planner and its wall-blind score, and
-  13.3 to the model's mistakes. Both lose most on far goals.
+  13.3 to the model's mistakes. With either model, the planner loses most on far goals.
 - **The JEPA planner does no better than random actions** (11 arenas each).
   The section 2 probe explains it: the latent holds no offset to read, so the
   planner ranks its 64 sequences by noise.
@@ -292,7 +292,8 @@ encoder trained first on another task, so the planning loss cannot shrink
 it. Section 2 is a small picture of why a frozen or otherwise anchored
 encoder helps; it does not measure how much. PLDM's inverse-dynamics term,
 which asks the latent to say which action was taken, is one direct answer to
-the failure of section 2.
+the failure of section 2. [Module 31](../31-world-model-from-pixels/README.md)
+tries that term on this grid.
 
 ## Run it
 
@@ -331,6 +332,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and runs in seconds on the CPU.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_grid.py`**: write `step` and the breadth-first search;
   count the arenas whose goal cannot be reached. The test checks both against
   `src/grid.py` on 200 arenas.
@@ -347,7 +352,7 @@ you run, and runs in seconds on the CPU.
 uv run pytest
 ```
 
-Sixteen tests, a few seconds, no training. They check the solutions against
+Sixteen tests, a few seconds, no training. They check our solutions against
 the scripts, the world's rules, the committed results against the laptop
 budget and each other, and the explorable against the results.
 
@@ -356,7 +361,7 @@ budget and each other, and the explorable against the results.
 - Replace random shooting with CEM: keep the best 8 of 64 sequences, refit a
   distribution over actions to them, sample again. Does the one-hot planner
   close the gap to the perfect model? MPPI, used by TD-MPC2 and PLDM, averages
-  the sequences with weights that grow exponentially with their score,
+  the sequences with weights that grow exponentially as their score improves,
   instead of keeping the best 8 as equals.
 - Give the JEPA something that forces the agent into its latent, for example
   an input centred on the agent, or a term that predicts the action from two
@@ -372,6 +377,15 @@ budget and each other, and the explorable against the results.
 - read a planner against BFS, random actions, a perfect model and a random-weight control;
 - say why a JEPA loss near zero can hide a useless latent, and which check finds it;
 - say what the JEPA argument claims, and why a toy grid tests only one step of it.
+
+## Next
+
+[Module 26](../26-rl-with-a-checker/README.md). The world-model thread pauses
+here, with the JEPA planner no better than random moves, and returns in
+[module 31](../31-world-model-from-pixels/README.md), which asks what fixes
+that failure. Module 26 takes up the other thread: module 24's policy
+gradient on a language model, with a program that checks each answer as the
+reward.
 
 ## Links
 

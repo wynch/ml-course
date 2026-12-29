@@ -4,13 +4,16 @@
 const BUILD = "__BUILD__";
 const CACHE_PREFIX = "ml-course-reader-v";
 // Set by hand, never from BUILD: a new name makes every device fetch the whole
-// offline list (about 60 MB) again.
+// offline list (about 70 MB, 83 with a translation) again.
 const CACHE = `${CACHE_PREFIX}16`;
-const CORE = ["./", "./index.html", "./styles.css", "./app.js", "./course-content.js", "./manifest.webmanifest", "./offline-assets.json", "./favicon.svg", "./favicon.ico", "./apple-touch-icon.png"];
+// Each language has its own shell, app and course text (build_reader.py).
+const LANGS = ["fr", "es"];
+const LOCAL_SHELLS = LANGS.flatMap((lang) => [`./index.${lang}.html`, `./app.${lang}.js`, `./course-content.${lang}.js`]);
+const CORE = ["./", "./index.html", "./styles.css", "./app.js", "./course-content.js", "./manifest.webmanifest", "./offline-assets.json", "./favicon.svg", "./favicon.ico", "./apple-touch-icon.png", ...LOCAL_SHELLS];
 const HOME = new URL("./", self.location).href;
 // The shell and the module list must match the latest publish whenever the
 // network answers; the cache only stands in offline.
-const FRESH = new Set(["./", "./index.html", "./app.js", "./course-content.js", "./styles.css", "./manifest.webmanifest", "./offline-assets.json"].map((path) => new URL(path, self.location).href));
+const FRESH = new Set(["./", "./index.html", "./app.js", "./course-content.js", "./styles.css", "./manifest.webmanifest", "./offline-assets.json", ...LOCAL_SHELLS].map((path) => new URL(path, self.location).href));
 const REVALIDATE = /\.(?:html|js|css|json)$/;
 
 // Files go down a few at a time, in the order offline-assets.json lists them:
@@ -20,10 +23,19 @@ const REVALIDATE = /\.(?:html|js|css|json)$/;
 const BATCH = 6;
 
 // offline-assets.json is either a flat list (older builds) or groups in
-// priority order.
+// priority order. A group tagged with a language is left out: the reader
+// fetches it when it runs in that language.
 function assetList(manifest) {
   if (Array.isArray(manifest)) return manifest;
-  return (manifest.groups || []).flatMap((group) => group.urls);
+  return (manifest.groups || []).filter((group) => !group.lang).flatMap((group) => group.urls);
+}
+
+// The cached shell to show when a navigation fails offline: the one in the
+// language the address names, else the English one.
+async function offlineShell(url) {
+  const lang = new URL(url).pathname.match(/\.([a-z]{2})\.html$/)?.[1];
+  const local = LANGS.includes(lang) && await caches.match(new URL(`./index.${lang}.html`, self.location).href);
+  return local || (await caches.match(HOME)) || Response.error();
 }
 
 async function warm(urls) {
@@ -64,7 +76,7 @@ async function networkFirst(request) {
   } catch {
     const cached = await caches.match(request.url);
     if (cached) return cached;
-    if (request.mode === "navigate") return (await caches.match(HOME)) || Response.error();
+    if (request.mode === "navigate") return offlineShell(request.url);
     return Response.error();
   }
 }

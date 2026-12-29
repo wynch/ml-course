@@ -15,7 +15,7 @@ level up: [`../README.md`](../README.md).
 - `src/library.py`: section 5, Qwen3.5-0.8B against Qwen3-0.6B on MLX -> `../results/library/*.json`, `../results/library.json`
 - `src/figures.py`: redraws every figure from `../results/`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/`
-- `tests/`: the solutions against `src/`, the two forms against each other, the results against the budget and the explorable
+- `tests/`: the solutions against `src/`, the two forms against each other, the results against the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 `.runs/` holds checkpoints of MQAR runs paused between chunks; it is not committed.
 

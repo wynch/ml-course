@@ -11,7 +11,7 @@ feedforward pass, after how many steps does the first hidden layer move at
 all? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_pc.py
-    uv run pytest tests/test_solutions.py -k pc -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k pc -v
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def node_grads(layers, xs, y):
     delta.append(p)                                                   # ∂F/∂μ_L = softmax − onehot
     # TODO(you): for each hidden l = 1 .. L−1, return (x_l − μ_l) + φ'(x_l) ⊙ (δ_{l+1} W_{l+1}),
     # where φ'(x) is (x > 0) and W_{l+1} is layers[l][0].
-    ...
+    raise NotImplementedError("exercise_c_pc.py: node_grads is not written yet")
 
 
 def infer(layers, x, y, T: int, gamma: float = 0.1):

@@ -11,7 +11,7 @@ Predict before you run: of 100,000 random moves from random free points,
 what share does the middle wall stop? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_world.py
-    uv run pytest tests/test_solutions.py -k world -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k world -v
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def step(pos: np.ndarray, action: np.ndarray) -> np.ndarray:
     # TODO(you): the wall. in_door: is the new y within [DOOR_LO, DOOR_HI]? left: was the agent left of WALL_X
     # before the move? From the left, an x past WALL_L outside the door becomes WALL_L - 0.5; from the right,
     # an x before WALL_R outside the door becomes WALL_R + 0.5. Use np.where, one agent per row.
-    ...
+    raise NotImplementedError("exercise_a_world.py: step is not written yet")
     return np.stack([x, y], 1).astype(np.float32)
 
 

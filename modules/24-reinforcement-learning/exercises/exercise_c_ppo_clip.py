@@ -14,7 +14,7 @@ which ratios does it still push rho down? Fill in the ``# TODO(you):``
 lines, then:
 
     uv run python ../exercises/exercise_c_ppo_clip.py
-    uv run pytest tests/test_solutions.py -k clip -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k clip -v
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def clipped_objective(logp_new, logp_old, adv, clip=0.2):
     # TODO(you): ratio = exp(logp_new - logp_old)
     # TODO(you): obj = mean of min(ratio * adv, clamp(ratio, 1 - clip, 1 + clip) * adv)
     # TODO(you): clip_frac = share of samples with |ratio - 1| > clip, as a float tensor
-    ...
+    raise NotImplementedError("exercise_c_ppo_clip.py: clipped_objective is not written yet")
 
 
 def main() -> None:

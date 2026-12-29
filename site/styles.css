@@ -160,6 +160,7 @@ img { max-width: 100%; }
 .nav-track button.active.accent-olive { background: color-mix(in srgb, var(--olive) 13%, transparent); }
 .nav-track button.active.accent-ochre { background: color-mix(in srgb, var(--ochre) 13%, transparent); }
 .nav-track button.active.accent-slate { background: color-mix(in srgb, var(--slate) 13%, transparent); }
+.nav-track button.part { grid-template-columns: 1.7rem 1fr; padding-left: 1.3rem; color: var(--muted); }
 .nav-index { color: var(--muted); font: 650 0.7rem var(--mono); }
 .completion-dot {
   width: 1rem;
@@ -291,6 +292,11 @@ img { max-width: 100%; }
   font-size: 0.72rem;
   cursor: pointer;
 }
+/* One short link per language; the current one is boxed. */
+.lang-switch { display: flex; align-items: center; gap: 0.1rem; flex: 0 0 auto; font: 650 0.67rem var(--mono); }
+.lang-switch a { padding: 0.32rem 0.36rem; border-radius: 7px; color: var(--muted); text-decoration: none; }
+.lang-switch a:hover { color: var(--teal); }
+.lang-switch a[aria-current] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 .progress-menu { position: relative; }
 .progress-menu summary {
   width: 38px;
@@ -353,6 +359,7 @@ img { max-width: 100%; }
 }
 .home-hero h1 em { color: var(--teal); font-style: normal; }
 .home-hero > p { max-width: 690px; color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.22rem); }
+.home-hero > .home-needs { font-size: 0.92rem; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.8rem; }
 .primary-button, .secondary-button, .explorable-button {
   display: inline-flex;
@@ -465,6 +472,13 @@ img { max-width: 100%; }
 .lesson-mast.accent-slate { border-color: var(--slate); }
 .lesson-mast h1 { max-width: 800px; margin: 0.7rem 0 0; font: 730 clamp(2.4rem, 6vw, 5.4rem)/0.95 var(--display); letter-spacing: -0.057em; }
 .explorable-button { flex: 0 0 auto; border: 1px solid var(--teal); color: var(--teal); font-size: 0.82rem; }
+/* Shown above a lesson that has no translation in the reader's language. */
+.untranslated-note { max-width: 780px; margin: 2rem auto -1.4rem; padding: 0.55rem 0.85rem; border-left: 3px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+.contents { max-width: 780px; margin: 2rem auto -1rem; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel) 76%, transparent); }
+.contents summary { padding: 0.65rem 1rem; font: 680 0.9rem var(--display); cursor: pointer; }
+.contents ol { margin: 0; padding: 0 1rem 0.8rem 1.9rem; list-style: none; }
+.contents a { display: block; padding: 0.3rem 0; color: var(--ink); font-size: 0.9rem; line-height: 1.35; text-decoration: none; }
+.contents a:hover { color: var(--teal); text-decoration: underline; }
 .markdown-body { max-width: 780px; margin: 3rem auto 0; }
 .markdown-body > h1:first-child { display: none; }
 .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {

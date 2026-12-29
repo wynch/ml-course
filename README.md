@@ -17,40 +17,97 @@ cloud acceleration when you want it.
 
 ---
 
-## How to use this course
+## Before you start
 
-Each **module** is a self-contained folder under `modules/` and follows the same
-shape:
+- **For whom:** you can program, and you want to see how a model works inside. No machine learning needed.
+- **Maths:** derivatives and the chain rule, matrix products, logarithms, basic probability.
+  Modules 14 and 16 also use eigenvalues; optional module 00b computes them from scratch.
+- **Code:** Python with functions and classes, and a terminal. You write numpy from module 02
+  and PyTorch from module 04, with no introduction to either. Zig is explained beside the Python: you need
+  none beforehand.
+- **Machine:** an Apple-silicon Mac; the lessons were run on an M5 with 16 GB. Without one, you can still
+  read every lesson, play every explorable and take every quiz in the [reader](https://wynch.github.io/ml-course/reader/).
+- **Time:** about 74 hours, 31 of them for part one. These are estimates; no learner has tested them.
+- **Short path:** part one alone (modules 01–10 and 33) is a whole course.
 
-- **README walkthrough** — the narrative. Read it top to bottom; it explains the
-  concept, the math you actually need, and what you are about to build.
-- **Runnable scripts** — every code block is a real script you launch with
-  [uv](https://docs.astral.sh/uv/). No hidden setup: `uv run script.py` just
-  works.
-- **Exercises with solutions** — you write code; a reference solution lives in
-  `solutions/` so you can check yourself (peek only after you try).
-- **Figures** — generated plots and diagrams in `figures/`. Regenerate them
-  yourself; seeing the picture is the point.
-- **A checkpoint** — each module ends with a short "you should now be able
-  to…" checklist. Don't move on until you can tick every box.
+---
 
-**Do the modules in order.** Later modules assume the tools, vocabulary, and
-code you built earlier. Foundations (01–03) are load-bearing for everything that
-follows. The one exception is the optional **Track 0 · Origins** prologue
-(00a–00c): it depends on nothing, and nothing depends on it, so take it first or
-dip into it whenever a later idea makes you wonder where it came from.
+## Start here
 
-Before module 01, work through **[SETUP.md](SETUP.md)** to verify your
-toolchain. If your Mac ever feels too small — a big fine-tune, a hungry GPU
-job — **[CLOUD.md](CLOUD.md)** shows the optional cloud lane.
+1. Work through [SETUP.md](SETUP.md) to check your toolchain.
+2. Open [module 01](modules/01-autograd/README.md) and go track by track:
+   01 02 03 | 04 05 05½ 06 07 | 08 09 33 10 | 11 12 13 32 |
+   14 15 16 29 30 | 17 18 27 | 19 20 | 22 34 21 23 28 |
+   24 25 26 35 36 31.
+3. After module 03, if you want the classic math behind it all, take the
+   optional Origins track: 00a, 00b, 00c. Nothing later depends on it.
 
-Prefer a cohesive reader with search, local progress, knowledge checks, and
-installable offline support? It is live at
-**<https://wynch.github.io/ml-course/reader/>** — install it once and the whole
-course, figures and explorables included, works with the network off. CI rebuilds
-it from the modules on every push, so it never drifts from this repository. To
-build it yourself, or to prepare a reader/core/full pack, see
-**[OFFLINE.md](OFFLINE.md)**.
+Every lesson ends with a **Next** section that tells you where to go.
+
+---
+
+## The story
+
+The course has two halves.
+
+**Part one: build it** (modules 01–10 and 33). You start with one number
+and its gradient. You end with a model that reads, sees, draws and acts.
+You build each piece twice: by hand, so nothing is hidden, then with the
+library the field uses.
+
+**Part two: question it** (modules 11–36). Now you own a model, and six
+questions about it get a track each. The method changes too. Each lesson
+is a small experiment that runs on a laptop. Where it can, it writes down
+what it expects, measures against a control, and keeps the misses. The
+record of each experiment (what was expected, every run, what went wrong)
+waits in a `Lab notes` section at the end of the lesson, so the lesson
+itself reads straight through. The Zig lane stays in part one.
+
+| Track | Its question |
+|---|---|
+| 1 · Foundations | How does a machine learn from examples, and how does text become numbers it can learn from? |
+| 2 · Transformers & LLMs | What is inside a language model, and how do you measure, adapt and run one? |
+| 3 · Breadth | Does the same machinery work beyond left-to-right text: on pixels, on noise, on actions? |
+| 4 · Looking inside | When a tool says a unit of the model means something, how would you know it is true? |
+| 5 · How learning works | What does training do to a network, and what does it cost? |
+| 6 · Signal and memory | What can change besides the data: the signal a model learns from, and the memory it carries? |
+| 7 · Scale and context | What does a model gain from more size and data, and from examples in its prompt? |
+| 8 · Using models well | How do you get more from a trained model, and how do you make it cheaper to run? |
+| 9 · Acting and planning | How does a learner improve with no labels: from reward, from a model of its world, or from a program that checks its work? |
+
+Each track's first lesson asks its question and its last lesson answers
+it. Every lesson ends with a **Next** line, so you always know where to
+go.
+
+**The cast.** A few models and datasets come back again and again, so a
+new idea lands on something you already know:
+
+- the **char-GPT** you train in module 04 (back in 07, 11, 12, 18, 19, 23, 26, 28, 29, 33);
+- **SmolLM2-360M**, opened in module 05 (back in 06, 11, 12, 17, 20, 21, 23, 26, 28, 29, 30);
+- the **FashionMNIST network** of module 02 (back in 14, 15, 29, 30);
+- the **spiral** of module 09 (back in 33);
+- a **JEPA**, a new one each time: probed in 13, trained in 16, 25 and 31.
+
+---
+
+## After the last module
+
+After part one you can build a model by hand and with the library — one that
+reads, sees, draws and acts. After part two you can question one: open it,
+train it, change its recipe, and say what it gains and what it costs. The habit
+is the part that lasts: guess first, measure against a control, keep the misses.
+The last track adds one more: where a program can check the work, let it decide
+what counts, and whoever guesses need not be trusted.
+
+Use that habit once by yourself: **[run your own experiment](PROJECT.md)**. One
+page takes you from a small question to a result, with six questions to start
+from. Part one is enough for the first three.
+
+Where to go after that: the **[edge research agenda](research/agenda.html)**
+holds open questions one person can work on with a laptop;
+**[RESOURCES.md](RESOURCES.md)** lists the best free courses to go deeper;
+**[One Hundred Moves](moves/index.html)** recaps the field in one scroll; and
+**[the model house](palace/index.html)** fixes the course in memory.
 
 ---
 
@@ -58,11 +115,11 @@ build it yourself, or to prepare a reader/core/full pack, see
 
 ```mermaid
 flowchart TD
-    subgraph O["Origins · 00a–00c (optional)"]
-        M00A["00a · perceptron"] --> M00B["00b · Bayes, k-NN, PCA & k-means"] --> M00C["00c · kernels & Hopfield"]
-    end
     subgraph F["Foundations · 01–03"]
         M01["01 · autograd"] --> M02["02 · neural networks"] --> M03["03 · tokenization"]
+    end
+    subgraph O["Origins · 00a–00c (optional)"]
+        M00A["00a · perceptron"] --> M00B["00b · Bayes, k-NN, PCA & k-means"] --> M00C["00c · kernels & Hopfield"]
     end
     subgraph T["Transformers & LLMs · 04–07"]
         M04["04 · attention & transformer"] --> M05["05 · transformers library"] --> M05A["05½ · data & evaluation"] --> M06["06 · fine-tuning"] --> M07["07 · inference internals"]
@@ -86,12 +143,12 @@ flowchart TD
         M29["29 · learning new, keeping old"]
         M30["30 · without a backward pass"]
     end
-    subgraph R["Other recipes · 17–18, 27"]
+    subgraph R["Signal and memory · 17–18, 27"]
         M17["17 · learning from preferences"]
         M18["18 · beyond attention"]
         M27["27 · memory as a matrix"]
     end
-    subgraph W["Why they work · 19–20"]
+    subgraph W["Scale and context · 19–20"]
         M19["19 · scaling laws"]
         M20["20 · in-context learning"]
     end
@@ -102,14 +159,15 @@ flowchart TD
         M23["23 · compression"]
         M28["28 · fewer bits, trained in"]
     end
-    subgraph A["Acting and planning · 24–26, 31, 35"]
+    subgraph A["Acting and planning · 24–26, 31, 35–36"]
         M24["24 · reinforcement learning"]
         M25["25 · world models and planning"]
         M26["26 · RL with a checker"]
         M35["35 · evolution with an LLM"]
+        M36["36 · proofs a machine can check"]
         M31["31 · a world model from pixels"]
     end
-    O -.-> F
+    F -.-> O -.-> T
     F --> T --> B
     T --> L
     F --> H
@@ -117,13 +175,13 @@ flowchart TD
     T --> W
     T --> U
     F --> A
-    M08 -.-> M09 -.-> M10 -.-> M33
+    M08 -.-> M09 -.-> M33 -.-> M10
     M11 --> M12 --> M13 -.-> M32
     M14 --> M15 --> M16 -.-> M29 --> M30
     M17 -.-> M18 --> M27
     M19 --> M20
     M22 --> M34 -.-> M21 -.-> M23 --> M28
-    M24 --> M25 --> M26 --> M35 -.-> M31
+    M24 --> M25 --> M26 --> M35 --> M36 -.-> M31
 
     classDef track fill:#eef,stroke:#88a,color:#113;
     classDef origins fill:#fdf2df,stroke:#a86b0e,color:#4a2f05;
@@ -131,62 +189,28 @@ flowchart TD
     class O origins;
 ```
 
-**Origins** is an optional prologue — the classic math behind modern ML, after
-Anil Ananthaswamy's *Why Machines Learn*. Take it before Track 1 or alongside
-it; nothing later depends on it, and everything later rhymes with it. Tracks 1
-to 3 then build on each other. **Foundations** gives you autograd, a
-network, and a tokenizer written by hand. **Transformers & LLMs** turns those
-into attention, a real model library, fine-tuning, and fast inference.
-**Breadth** takes the same ideas sideways into vision, diffusion, and agents,
-then writes text by denoising instead of left to right.
-**Looking inside** opens a trained model while it runs: hooks, probes,
-activation patching, neurons read on both signs, then sparse autoencoders and
-steering, then the same tools on vision models and a JEPA encoder, then the
-controls that tell a real finding from an artefact. It needs track 2, not
-track 3. **How learning works** asks what training does:
-optimisers, schedules and grokking, the shape a trained network leaves in its
-data, learning without labels, what a model forgets when it learns something
-new, and learning without a backward pass. It needs track 1; module 29 also
-uses module 04's char-GPT and module 06's LoRA. **Other recipes** trains a
-model from preferences instead of labels, swaps attention for a state carried
-from token to token, and writes to that state with the delta rule. It needs
-track 2. **Why they work** fits the
-curves that plan big models, then trains a small transformer that learns a
-task from the examples in its prompt. It needs track 2. **Using models well**
-spends more tokens on each question, tunes the prompt of a frozen model as
-if it were a weight, fetches the right passage for the model to read, makes
-a model smaller, then trains one with ternary weights; read 22, then 34,
-then 21, then 23, then 28. It needs track 2. **Acting and planning**
-learns from reward instead of labels, plans inside a learned model of the
-world, trains a language model against a program that checks its answers,
-lets a language model propose programs that a checker keeps or throws out,
-and learns a world model from pixels. It needs track 1; module 25 also uses
-module 16's JEPA, module 26 uses modules 17 and 22, and module 35 uses
-modules 22 and 26.
+- **Origins** (00a–00c) is optional: take it after module 03, or dip into it
+  when a later idea makes you wonder where it came from. Nothing later
+  depends on it, and it leads back into the main line at module 04.
+- Tracks 1 to 3 build on each other. **Breadth** reads 08, 09, 33, then 10:
+  vision and diffusion, text by denoising, then a model that acts.
+- **Looking inside** needs track 2, not track 3.
+- **How learning works** needs track 1; module 29 also uses module 04's
+  char-GPT and module 06's LoRA.
+- **Signal and memory**, **Scale and context** and **Using models well**
+  need track 2. Read **Using models well** as 22, then 34, then 21, then 23,
+  then 28.
+- **Acting and planning** needs track 1; module 25 also uses module 16's
+  JEPA, module 26 uses modules 17 and 22, module 35 uses modules 22 and 26,
+  and module 36 uses modules 22 and 35.
 
-The suggested order runs track by track: after module 10 comes 33; after 13,
-32; after 16, 29 and 30; after 18, 27; then 19, 20, 22, 34, 21, 23, 28, 24,
-25, 26, 35, 31.
+The suggested order runs track by track: after module 09 comes 33, then 10;
+after 13, 32; after 16, 29 and 30; after 18, 27; then 19, 20, 22, 34, 21, 23, 28, 24,
+25, 26, 35, 36, 31. Origins, if you take it, fits after 03.
 
 ---
 
 ## Modules
-
-### Track 0 — Origins (optional prologue)
-
-The classic math behind modern ML, after Anil Ananthaswamy's *Why Machines
-Learn* — the same ideas, rebuilt here in original code and figures. Three
-numpy-level modules with no deep learning in them at all: a learning rule with a
-proof, four algorithms that predate every network in this course and still run
-inside them, and the curve that broke the textbook. **Optional** — nothing after
-it depends on it. Take it before Track 1 as a warm-up, or alongside it when you
-want to know where an idea came from.
-
-| # | Module | What you build |
-|---|--------|----------------|
-| 00a | [perceptron](modules/00a-perceptron) | The **Rosenblatt perceptron** with its mistake bound, and least squares two ways — **in Python and Zig**. |
-| 00b | [bayes-knn-pca](modules/00b-bayes-knn-pca) | **Naive Bayes**, **k-NN** against the Cover-Hart ceiling, **PCA by power iteration**, and **k-means**, Lloyd against the e-means moving average — all from scratch. |
-| 00c | [kernels-hopfield](modules/00c-kernels-hopfield) | A dual **SVM**, the **kernel trick**, a **Hopfield** memory, and a measured **double-descent** curve. |
 
 ### Tracks 1–9 — the main line
 
@@ -228,12 +252,86 @@ want to know where an idea came from.
 | 33 | [text-by-denoising](modules/33-text-by-denoising) | The char-GPT without its causal mask, trained as a **masked diffusion** model beside an autoregressive twin; **block diffusion** with a KV cache; **flow matching** on the spiral. |
 | 34 | [prompts-as-parameters](modules/34-prompts-as-parameters) | The instruction of a frozen Qwen3-1.7B tuned like a weight: **APE**, **OPRO**, a **TextGrad**-style step and a **GEPA**-style loop by hand, one budget, seeds and a held-out split; then **DSPy**'s GEPA. |
 | 35 | [evolution-with-an-llm-mutator](modules/35-evolution-with-an-llm-mutator) | A **FunSearch-style loop** on online bin packing: islands, parents by score, a local **Qwen3-4B** as mutator, a sandboxed checker with dedupe; against random search, sampling with no selection, a loop with **no verifier**, and **OpenEvolve**. |
+| 36 | [proofs-a-machine-can-check](modules/36-proofs-a-machine-can-check) | A **proof kernel** in Python, **Lean 4** by hand, then a local **Qwen3-4B** against the checker on 72 statements from two public lists: one try, six tries, six tries with Lean's error, against eleven one-line proofs with **no model**. A **swarm** of 1 to 8 agents on a 29-lemma **blueprint**, with Lean or the model as judge, and a **stock-and-flow model** tested against the runs. |
+
+### Track 0 — Origins (optional, after module 03)
+
+The classic math behind modern ML, after Anil Ananthaswamy's *Why Machines
+Learn* — the same ideas, rebuilt here in original code and figures. Three
+numpy-level modules with no deep learning in them at all: a learning rule with a
+proof, four algorithms that predate every network in this course and still run
+inside them, and the curve that broke the textbook. **Optional** — nothing after
+it depends on it. Take it after module 03, where Track 1 ends, or dip into it
+when you want to know where an idea came from; it leads back into the main
+line at module 04.
+
+| # | Module | What you build |
+|---|--------|----------------|
+| 00a | [perceptron](modules/00a-perceptron) | The **Rosenblatt perceptron** with its mistake bound, and least squares two ways — **in Python and Zig**. |
+| 00b | [bayes-knn-pca](modules/00b-bayes-knn-pca) | **Naive Bayes**, **k-NN** against the Cover-Hart ceiling, **PCA by power iteration**, and **k-means**, Lloyd against the e-means moving average — all from scratch. |
+| 00c | [kernels-hopfield](modules/00c-kernels-hopfield) | A dual **SVM**, the **kernel trick**, a **Hopfield** memory, and a measured **double-descent** curve. |
 
 ---
 
-## Explorables
+## How to use this course
 
-All thirty-nine modules — the three Origins modules, the thirty-five numbered ones and the
+Each **module** is a self-contained folder under `modules/` and follows the same
+shape:
+
+- **README walkthrough** — the narrative. Read it top to bottom; it explains the
+  concept, the math you actually need, and what you are about to build.
+- **Runnable scripts** — every code block is a real script you launch with
+  [uv](https://docs.astral.sh/uv/). No hidden setup: `uv run script.py` just
+  works.
+- **Exercises with solutions** — you write code; a reference solution lives in
+  `solutions/` so you can check yourself (peek only after you try).
+- **Figures** — generated plots and diagrams in `figures/`. Regenerate them
+  yourself; seeing the picture is the point.
+- **A checkpoint** — near its end, each module has a short "you should now
+  be able to…" checklist. Don't move on until you can tick every box.
+
+**Do the modules in the order [Start here](#start-here) gives.** Later modules assume the tools, vocabulary, and
+code you built earlier. Foundations (01–03) are load-bearing for everything that
+follows. Origins (00a–00c) is the one optional track; take it after module 03, or dip
+into it whenever a later idea makes you wonder where it came from.
+
+If your Mac ever feels too small — a big fine-tune, a hungry GPU
+job — **[CLOUD.md](CLOUD.md)** shows the optional cloud lane.
+
+Prefer a cohesive reader with search, local progress, knowledge checks, and
+installable offline support? It is live at
+**<https://wynch.github.io/ml-course/reader/>** — install it once and the whole
+course, figures and explorables included, works with the network off. CI rebuilds
+it from the modules on every push, so it never drifts from this repository. To
+build it yourself, or to prepare a reader/core/full pack, see
+**[OFFLINE.md](OFFLINE.md)**.
+
+---
+
+## Toolchain
+
+The course targets an **Apple-silicon Mac** and a small, modern toolset:
+
+- **[uv](https://docs.astral.sh/uv/)** — Python environment and script runner (one per module).
+- **[Zig](https://ziglang.org/)** — the from-scratch systems lane.
+- **[`hf` CLI](https://huggingface.co/docs/huggingface_hub/guides/cli)** — Hub auth, downloads, and cloud Jobs.
+- Optional per-module extras: **PyTorch**, **mlx-lm**, **Gradio**, **graphviz**.
+
+Full verification steps and per-module setup live in **[SETUP.md](SETUP.md)**.
+The optional cloud lane — HF Jobs, trackio, Spaces, ZeroGPU — is in
+**[CLOUD.md](CLOUD.md)**.
+
+The multi-language philosophy has its own page: **[docs/algorithm-cards.md](docs/algorithm-cards.md)**
+explains the "algorithm card" format — the same algorithm side by side in
+Python and Zig — and lists the cards this course ships.
+
+---
+
+## Beyond the lessons
+
+### Explorables
+
+All forty modules — the three Origins modules, the thirty-six numbered ones and the
 evaluation bridge — ship an **interactive, in-browser
 explainer**: a single HTML file with no dependencies, no build step and no
 network calls. Where a module
@@ -241,7 +339,7 @@ produced real artifacts (trained weights, merge lists, attention matrices,
 measured timings), its explorable inlines them, so what you drag and scrub is
 the same data your own runs produce.
 
-Modules 34 and 35 build theirs, and their quizzes, from **learnkit**, a small
+Modules 34, 35 and 36 build theirs, and their quizzes, from **learnkit**, a small
 kit of web components copied into `learnkit/` (its `VERSION` file
 names the commit): slides (`<lk-deck>`), a guess before the answer
 (`<lk-predict>`), a replay of a recorded run (`<lk-stepper>`) and a quiz read
@@ -297,16 +395,18 @@ python3 -m http.server        # then browse to
 | [Text by denoising](explorables/33-text-by-denoising.html) | 33 | Watch a line of Shakespeare unmask step by step, slide from 1 to 128 steps, play a block-diffusion line, and see when repeated data lets diffusion pass a left-to-right model. |
 | [Prompts as parameters](explorables/34-prompts-as-parameters.html) | 34 | Step through the slides, predict the best optimiser's test score, replay any of the twelve runs event by event, and read every chosen instruction with its score per label. |
 | [Evolution with an LLM as the mutator](explorables/35-evolution-with-an-llm-mutator.html) | 35 | Step through the slides, predict the held-out bins, replay one run prompt by prompt, and pack a held-out instance with four rules side by side. |
+| [Proofs a machine can check](explorables/36-proofs-a-machine-can-check.html) | 36 | Step through a Lean proof tactic by tactic, predict what the model and the one-line proofs prove, then move the agents and the rates of the swarm's stock-and-flow model and watch the library fill. |
 
 ### Quizzes
 
-Each of the thirty-five numbered modules — plus the three Origins modules and the 05½
+Each of the thirty-six numbered modules — plus the three Origins modules and the 05½
 bridge lab — ships a
 **10-question quiz**, every question grounded in that module's own code, figures
 and measured numbers, with an explanation revealed as soon as you answer. Start at
-[`quizzes/index.html`](quizzes/index.html), which lists all thirty-nine and shows your
+[`quizzes/index.html`](quizzes/index.html), which lists all forty and shows your
 score for each. Nothing is uploaded: answers and scores stay in your browser's
-`localStorage`, and every quiz has a Reset button.
+`localStorage`, and every quiz has a Reset button. A question you miss in any of
+them comes back in one list, [Due today](quizzes/review.html).
 
 ### Course map
 
@@ -366,9 +466,7 @@ house you walk through, one room per module and one object per key idea. Each
 floor says what happens to the weights, from the old garden to the tower. It
 has no network calls, and the reader bundles it at `reader/palace/`.
 
----
-
-## Games
+### Games
 
 Nine small games in `games/`, each built on one ML idea. You play first; each
 level ends with a short card that names the idea you just used. Like the
@@ -386,25 +484,6 @@ Progress stays in your browser. Open the list at [`games/index.html`](games/inde
 | [Expert Metro](games/expert-metro.html) | Mixture of experts | Route passengers to two of four stations each, keep the load even, then train a router. |
 | [Neuron Detective](games/neuron-detective.html) | Interpretability | Label eight neurons from what they fire on, then predict their firings on new text. |
 | [Lab Tycoon](games/lab-tycoon.html) | Scaling laws | Split each compute budget between model size and data and beat rival labs. |
-
----
-
-## Toolchain
-
-The course targets an **Apple-silicon Mac** and a small, modern toolset:
-
-- **[uv](https://docs.astral.sh/uv/)** — Python environment and script runner (one per module).
-- **[Zig](https://ziglang.org/)** — the from-scratch systems lane.
-- **[`hf` CLI](https://huggingface.co/docs/huggingface_hub/guides/cli)** — Hub auth, downloads, and cloud Jobs.
-- Optional per-module extras: **PyTorch**, **mlx-lm**, **Gradio**, **graphviz**.
-
-Full verification steps and per-module setup live in **[SETUP.md](SETUP.md)**.
-The optional cloud lane — HF Jobs, trackio, Spaces, ZeroGPU — is in
-**[CLOUD.md](CLOUD.md)**.
-
-The multi-language philosophy has its own page: **[docs/algorithm-cards.md](docs/algorithm-cards.md)**
-explains the "algorithm card" format — the same algorithm side by side in
-Python and Zig — and lists the cards this course ships.
 
 ---
 

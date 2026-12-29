@@ -12,7 +12,7 @@ the goal is in the same room? When it is in the other room? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_cem.py
-    uv run pytest tests/test_solutions.py -k cem -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k cem -v
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def cem(world, gen: torch.Generator) -> torch.Tensor:
         # TODO(you): draw SAMPLES plans: torch.randn(SAMPLES, H, ACT_IN, generator=gen) * std + mean, clipped to
         # [-1, 1]; set the first plan to the (clipped) mean; score them with world.cost(cand); keep the ELITES
         # cheapest (torch.topk with largest=False); refit mean and std to them (over the elite dimension).
-        ...
+        raise NotImplementedError("exercise_c_cem.py: cem is not written yet")
     return mean.clamp(-1, 1)
 
 

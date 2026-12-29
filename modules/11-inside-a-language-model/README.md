@@ -1,22 +1,32 @@
 # Module 11: Inside a language model
 
-Modules 04 to 10 built models and used them. This module opens one up while it
-runs and asks what it holds. It covers five tools, each on a real model, each
-with a figure or a printout and the numbers beside it:
+Modules 04 to 10, and 33, built models and used them. This module opens one up
+while it runs and asks what it holds.
+
+**Track 4 · Looking inside** asks: *When a tool says a unit of the model means
+something, how would you know it is true?* You read a model's insides to debug
+it, and to know when to trust it. This module reads single neurons with hooks,
+probes and patching; module 12 asks whether neurons are the right unit and
+tries sparse dictionaries; module 13 turns the same tools on vision models
+and a JEPA, where two planned measurements missed; module 32 builds a model
+whose true units are known and grades the tools against it.
+
+Part two of the course starts here, and the method changes. From here on each
+lesson is a small experiment that runs on a laptop. Where a lesson can, it
+writes its expectations down before the runs, reads each result against a
+control, and keeps the misses. The Zig lane stays in part one.
+
+This module covers five tools, each on a real model, each with a figure or a
+printout and the numbers beside it:
 
 1. **Hooks**: read and edit one neuron of module 04's char-GPT with plain PyTorch.
-2. **A linear probe**: at which layer of SmolLM2-360M is sentiment readable?
+2. **A linear probe**: at which layer of SmolLM2-360M, the model you opened in module 05, is sentiment readable?
 3. **Activation patching**: where does SmolLM2 keep "Eiffel Tower" until it says Paris?
 4. **Neuron poles**: what three SmolLM2 neurons respond to, on both signs.
 5. **Wiring**: which writes feed one of those neurons, and which later neurons read it.
 
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
-
-This is the first module of track 4, **Looking inside**. Next,
-[module 12](../12-features-and-dictionaries/README.md) asks whether neurons are
-the right thing to read: toy superposition, sparse autoencoders, steering,
-and neurons against random directions.
 
 **🕹 Interactive:** [Inside a language model](../../explorables/11-inside-a-language-model.html):
 browse the three neurons pole by pole, hover the probe curve and the patching
@@ -38,67 +48,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/11-inside-a-language-model/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| SST-2 (`stanfordnlp/sst2`) | ~3 MB download, 5.3 MB cached | Hugging Face datasets cache, on first run of `probe.py` |
-| wikitext-103, first 1M tokens | ~2.6 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `poles.py` |
-
-Wikitext's train file is 157 MB of Parquet, cut into row groups of 1,000
-lines. `src/corpus.py` opens it over HTTP and reads row groups until it has one
-million tokens: 15 row groups, 9,678 lines, about 2.6 MB of the file.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`: the Apple GPU may take at most half of
-the working set Metal recommends, 5.92 GB on this 16 GB Mac. A run that grows
-past it stops with an error instead of pushing the Mac into swap. Torch also needs the low mark below the high one, so
-it sets `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. Each script logs its peak memory
-(process RSS from `getrusage`, and `torch.mps.driver_allocated_memory()`) and its
-time into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/hooks.py` | 0.02 | 0.61 GB | 0 (runs on the CPU) |
-| `src/probe.py` | 1.3 | 2.61 GB | 2.48 GB |
-| `src/patching.py` | 0.12 | 2.51 GB | 2.46 GB |
-| `src/poles.py` | 4.2 | 3.13 GB | 3.46 GB |
-| `src/wiring.py` | 0.12 | 1.97 GB | 0 (runs on the CPU) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. No script holds two big
-models at once: `probe.py` frees the trained model before it builds the
-random one.
-
-**Tools.** The SmolLM2 sections use [nnsight](https://nnsight.net) 0.8. It
-worked on this stack (torch 2.14.1, transformers 5.20.1). Two checks before
-trusting it, both in `results/patching.json`:
-
-- nnsight's traced forward against the plain Hugging Face forward: max abs
-  difference in logits 0.0;
-- one forward pass on MPS against the same weights on the CPU: max abs
-  difference in logits 1.5 × 10⁻⁴ (logits span −22.9 to 22.0), same top-1
-  token at every position.
-
-Four things about nnsight 0.8 that cost time here:
-
-- `LanguageModel("repo id", device_map="mps")` needs `accelerate`. We load the
-  model with `transformers` and wrap it: `TransformersModel(model, tokenizer=tok)`.
-- Read sites in the order the model runs them. Asking for layer 5's MLP input
-  after layer 5's output raises `OutOfOrderError`.
-- Only names bound at the top level of the `with` block and marked `.save()`
-  survive it. Build one tensor (`torch.stack(...)`) and save that.
-- `tracer.stop()` skips the rest of the forward by raising an exception. Its
-  traceback keeps every frame of the forward alive. In our first run of
-  `poles.py`, MPS memory grew by about 1 GB per batch and hit the cap; a
-  `gc.collect()` after each batch fixed it.
+You need module 04's char-GPT and SmolLM2-360M from module 05; the first runs
+fetch SST-2 and a slice of wikitext-103. Every script caps its GPU memory and
+stops with an error instead of pushing the Mac into swap. You can read the
+lesson without running anything. What to install and fetch, timings and memory
+are in [Run it](#run-it); how the guard is built, the nnsight checks and four
+nnsight pitfalls are in the [lab notes](#lab-notes).
 
 ## 1 · Hooks, from scratch
 
@@ -162,7 +117,7 @@ Two controls:
   a high score on the trained model would tell us about the probe, not the model.
 
 The random-weight control is honest but weak: a deep transformer at random
-init mixes tokens poorly, so 58% is a low bar. A stronger one is a
+init mixes tokens poorly, so 58% is a low bar. A stronger control is a
 bag-of-words logistic regression on the sentence itself; that is the bar a
 model's layers should beat. This module does not run it.
 
@@ -243,20 +198,7 @@ It can be large and positive or large and negative, so each neuron has two
 **poles**. The Goodfire essay [Neural networks are already
 clean](https://already-clean.goodfire.com/) (Cammarata, 2026) reads neurons
 this way, pole by pole, and reports that about 90% of Qwen3-32B's poles do
-one main job. Its technical paper, [Neurons as an Interpretable
-Basis](https://www.goodfire.com/research/neurons-as-an-interpretable-basis)
-(Tigges et al., Goodfire, 2026-11-10), studies another model with another
-measure. On Qwen3.6-35B-A3B, a mixture-of-experts model, it sorts each pole's
-jobs into modes by the neurons that drive it (section 5 shows that wiring on
-SmolLM2). 47% of poles have a single mode,
-and 69% have one mode that does at least 90% of the damage when the pole is
-zeroed; the 69% includes the 47%. Neither number compares directly with the
-essay's 90%. The firings at the 99.9th percentile and above carry 73% of that
-damage. On those firings, a model given a short description of each pole
-guesses its values, and the guesses undo 73% of the damage that perfect
-guesses undo: a second 73%, unrelated to the first. The limits: one model, a
-language model judges the modes, the page names no code, and no outside group
-has checked the result yet. `src/poles.py` shows the method on three neurons.
+one main job. `src/poles.py` shows the method on three neurons.
 
 It runs SmolLM2 over the first 999,936 tokens of wikitext-103 (3,906 rows of
 256 tokens) and keeps, for every neuron in layers 4, 16 and 28, the strongest
@@ -285,6 +227,21 @@ reading of the positive side alone would miss it. In all 60 top contexts
 `silu(gate)` is positive, so in these contexts the sign of `up_proj` sets the
 pole. The essay's "double negative" (both negative, product positive) does
 not occur among them.
+
+**What a larger study found.** The essay's technical paper, [Neurons as an Interpretable
+Basis](https://www.goodfire.com/research/neurons-as-an-interpretable-basis)
+(Tigges et al., Goodfire, 2026-11-10), studies another model with another
+measure. On Qwen3.6-35B-A3B, a mixture-of-experts model, it sorts each pole's
+jobs into modes by the neurons that drive it (section 5 shows that wiring on
+SmolLM2). 47% of poles have a single mode,
+and 69% have one mode that does at least 90% of the damage when the pole is
+zeroed; the 69% includes the 47%. Neither number compares directly with the
+essay's 90%. The firings at the 99.9th percentile and above carry 73% of that
+damage. On those firings, a model given a short description of each pole
+guesses its values, and the guesses undo 73% of the damage that perfect
+guesses undo: a second 73%, unrelated to the first. The limits: one model, a
+language model judges the modes, the page names no code, and no outside group
+has checked the result yet.
 
 **This is a demo, not a measurement.** Three neurons and a reader's eye prove
 nothing about the other 81,917. A measurement needs more: 100 neurons, both
@@ -355,6 +312,7 @@ top contexts at the firing token (shorter than section 4's 256-token rows, so
 the values differ a little: +1.488 against +1.71, +2.140 against +2.26).
 
 ```bash
+cd modules/11-inside-a-language-model/python
 uv run python src/wiring.py
 ```
 
@@ -445,6 +403,39 @@ module does not rebuild it.
 
 ## Run it
 
+```bash
+cd modules/11-inside-a-language-model/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| SST-2 (`stanfordnlp/sst2`) | ~3 MB download, 5.3 MB cached | Hugging Face datasets cache, on first run of `probe.py` |
+| wikitext-103, first 1M tokens | ~2.6 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `poles.py` |
+
+Wikitext's train file is 157 MB of Parquet, cut into row groups of 1,000
+rows. `src/corpus.py` opens it over HTTP and reads row groups until it has one
+million tokens: 15 row groups, 9,678 lines of text, about 2.6 MB of the file.
+
+Time and peak memory of each script:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/hooks.py` | 0.02 | 0.61 GB | 0 (runs on the CPU) |
+| `src/probe.py` | 1.3 | 2.61 GB | 2.48 GB |
+| `src/patching.py` | 0.12 | 2.51 GB | 2.46 GB |
+| `src/poles.py` | 4.2 | 3.13 GB | 3.46 GB |
+| `src/wiring.py` | 0.12 | 1.97 GB | 0 (runs on the CPU) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. No script holds two big
+models at once: `probe.py` frees the trained model before it builds the
+random one.
+
 Each script prints its numbers and writes `results/<name>.json`; with
 `--figures`, the four scripts that draw one redraw it.
 
@@ -486,6 +477,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_hooks.py`**: write the reading hook and an editing
   *pre*-hook that scales one neuron by k, on module 04's char-GPT. Runs on the
   CPU in a second.
@@ -502,7 +497,7 @@ you run.
 uv run pytest
 ```
 
-Sixteen tests, under 15 seconds once SmolLM2 is cached. They check the
+Sixteen tests, under 15 seconds once SmolLM2 is cached. They check our
 solutions against the scripts, the committed results against the laptop
 budget, and the explorable against the results.
 
@@ -537,6 +532,13 @@ which backs this module's "demo, not a measurement" stance.
 - read a SwiGLU neuron on both poles, and say why three neurons prove nothing;
 - say why "who feeds this neuron" is an exact sum, while "who reads it" is an estimate.
 
+## Next
+
+[Module 12](../12-features-and-dictionaries/README.md). Section 4 found
+neurons whose poles read as one job and others that read as two or a mix, and
+three neurons prove nothing; module 12 asks whether a neuron is the right unit
+to read at all.
+
 ## Links
 
 - [nnsight documentation](https://nnsight.net)
@@ -545,3 +547,40 @@ which backs this module's "demo, not a measurement" stance.
 - Belinkov, [Probing Classifiers: Promises, Shortcomings, and Advances](https://arxiv.org/abs/2102.12452) (2021)
 - Cammarata, [Neural networks are already clean](https://already-clean.goodfire.com/) (Goodfire, 2026)
 - [SmolLM2-360M-Instruct model card](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`: the Apple GPU may take at most half of
+the working set Metal recommends, a cap of 5.92 GB on this 16 GB Mac. A run that grows
+past it stops with an error instead of pushing the Mac into swap. Torch also needs the low mark below the high one, so
+it sets `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. Each script logs its peak memory
+(process RSS from `getrusage`, and `torch.mps.driver_allocated_memory()`) and its
+time into its results file; the table is in [Run it](#run-it).
+
+### nnsight 0.8: checks and pitfalls
+
+**Tools.** The SmolLM2 sections use [nnsight](https://nnsight.net) 0.8. It
+worked on this stack (torch 2.14.1, transformers 5.20.1). Two checks before
+trusting it, both in `results/patching.json`:
+
+- nnsight's traced forward against the plain Hugging Face forward: max abs
+  difference in logits 0.0;
+- one forward pass on MPS against the same weights on the CPU: max abs
+  difference in logits 1.5 × 10⁻⁴ (logits span −22.9 to 22.0), same top-1
+  token at every position.
+
+Four things about nnsight 0.8 that cost time here:
+
+- `LanguageModel("repo id", device_map="mps")` needs `accelerate`. We load the
+  model with `transformers` and wrap it: `TransformersModel(model, tokenizer=tok)`.
+- Read sites in the order the model runs them. Asking for layer 5's MLP input
+  after layer 5's output raises `OutOfOrderError`.
+- Only names bound at the top level of the `with` block and marked `.save()`
+  survive it. Build one tensor (`torch.stack(...)`) and save that.
+- `tracer.stop()` skips the rest of the forward by raising an exception. Its
+  traceback keeps every frame of the forward alive. In our first run of
+  `poles.py`, MPS memory grew by about 1 GB per batch and hit the cap; a
+  `gc.collect()` after each batch fixed it.

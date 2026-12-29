@@ -96,7 +96,7 @@
 <div class="wrap">
 <header class="top">
   <h1>Memory as a matrix</h1>
-  <span class="pill">Module 27 · Other recipes</span>
+  <span class="pill">Module 27 · Signal and memory</span>
   <span class="spacer"></span>
   <a class="backlink" href="index.html">← All explorables</a>
 </header>
@@ -274,7 +274,7 @@ function draw1(){
   const X=d=>L+(W-L-R)*d/180, Y=v=>T+(H-T-B)*(1-(v+1.25)/2.5);
   [-1,-0.5,0,0.5,1].forEach(v=>{el("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:"var(--line)"},svg);
     el("text",{x:6,y:Y(v)+4,"font-size":10},svg).textContent=v;});
-  [0,45,90,135,180].forEach(d=>{el("text",{x:X(d)-8,y:H-10,"font-size":10},svg).textContent=d+"°";});
+  [0,45,90,135,180].forEach(d=>{el("text",{x:X(d)-(d===180?14:8),y:H-10,"font-size":10},svg).textContent=d+"°";});
   let path=""; for(let d=0;d<=180;d+=2){ const v=Math.max(-1.25,Math.min(1.25,read(keyOf(d)))); path+=(d?"L":"M")+X(d).toFixed(1)+" "+Y(v).toFixed(1); }
   el("path",{d:path,fill:"none",stroke:RULES[rule1].color,"stroke-width":2.4},svg);
   // only the latest pair under each angle is "current"

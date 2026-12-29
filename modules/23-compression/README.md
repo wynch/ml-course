@@ -1,8 +1,13 @@
 # Module 23: Compression
 
 A trained model is a pile of numbers. This module makes the pile smaller in
-three ways and measures what each costs. It has four sections, each with a
-figure and the numbers beside it:
+three ways and measures what each costs.
+
+Modules 22 and 34 ran a model with 4-bit weights without asking what the 4
+bits cost; this module measures that cost, on SmolLM2, and starts the second
+half of track 8: making a model cheaper to run.
+
+It has four sections, each with a figure and the numbers beside it:
 
 1. **Distillation**: train a half-size copy of module 04's char-GPT, once from scratch and once from the teacher's outputs.
 2. **Magnitude pruning**: zero 10, 30 and 50% of SmolLM2-360M-Instruct's weights, smallest first.
@@ -10,10 +15,11 @@ figure and the numbers beside it:
 4. **The library way**: MLX's own 4-bit copy of the model, its perplexity and speed beside the hand version.
 
 Every number in this README comes from a JSON file in [`results/`](results/),
-written by the script that measured it. In every table, row one is the
+written by the script that measured it. In the tables of sections 2 to 4, row one is the
 untouched model.
 
-This is the third module of track 8, **Using models well**. Next,
+This is the fourth module of track 8, **Using models well**. Read it after
+[module 21](../21-retrieval-and-memory/README.md). Next,
 [module 28](../28-fewer-bits-trained-in/README.md) trains the bits in instead
 of rounding afterwards, and rounds the KV cache.
 
@@ -37,56 +43,11 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/23-compression/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| `mlx-community/SmolLM2-360M-Instruct` (bf16, MLX layout) | 724 MB | Hugging Face cache, on first run of `mlx_way.py` |
-| wikitext-103, first 2 row groups | 0.37 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`; modules 11 and 12 already fetched it |
-| The 4-bit copy | 204 MB | written by `mlx_way.py` into `~/.cache/huggingface/mlcourse/` |
-
-The cached MLX copy is **not** quantised: it holds the same bf16 weights as
-the Hugging Face checkpoint, tensor for tensor (we checked all 290), and its
-tokenizer gives the same 144,610 ids on our text (`results/mlx_way.json`,
-`mlx_copy_vs_hf`). So `mlx_way.py` makes the
-4-bit copy itself, with mlx-lm's own `convert`, once. That step tries to copy
-the repo's model card, which the cache does not hold; the script skips the
-card so the conversion runs offline.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/distil.py` | 3.19 | 0.50 GB | 1.03 GB |
-| `src/prune.py` | 1.34 | 2.44 GB | 3.53 GB |
-| `src/quant.py` | 1.01 | 2.44 GB | 4.61 GB |
-| `src/mlx_way.py` | 0.20 | 2.66 GB | 0 (MLX's own peak: 2.03 GB) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
-while other jobs shared the machine. `mlx_way.py`'s time leaves out the
-conversion, which ran in an earlier run.
-
-**Seeds.** Every script calls `seed_all(0)` (Python, NumPy, torch). Section 1
-seeds each student's initial weights and its batches; section 2's random
-control draws from `torch.Generator().manual_seed(0)`. Generation is greedy
-everywhere.
-
-**MPS against CPU.** One SmolLM2 forward pass on the first 256 tokens of the
-wikitext slice, on the CPU and then on MPS: max abs difference in logits
-1.2 × 10⁻⁴ (logits span −28.0 to 26.9), same top-1 token at every position.
-In `results/prune.json`, `mps_vs_cpu`.
+`mlx_way.py` makes the 4-bit copy itself, once. Not counting that
+conversion, every script runs in under four minutes on a 16 GB Mac; you can
+read the lesson without running anything. What to install, run times and memory are at the top of
+[Run it](#run-it); seeds, a check of the cached MLX copy and a check that
+MPS and the CPU agree are in the [lab notes](#lab-notes).
 
 **One measure for sections 2 to 4.** Perplexity is exp of the mean
 next-token loss. Our text: the wikitext slice, tokenized once with the
@@ -135,7 +96,7 @@ On each of the three seeds the distilled student ends lower, by 0.032 to
 0.043 nats. The spread between seeds for one kind of student is about as
 large (0.029 from scratch), so the gap is only clear because the runs are
 paired: same start, same batches. Both students stay far above the teacher;
-1,000 steps at half the width do not get close.
+1,000 steps at half the size do not get close.
 
 **What this shows, and what it does not.** One teacher, one student size, one
 T and α, 1,000 steps. We did not tune T or α, nor try longer training, where
@@ -151,6 +112,9 @@ matrices of the 32 blocks (q, k, v, o, gate, up, down), it zeroes the given
 share of weights with the smallest |w|. Each matrix loses the same share; the
 embedding (which is also the output layer) and the norms stay. A control
 zeroes the same number of weights per matrix at random positions.
+
+**Guess first.** Zero 10% of every matrix, once smallest |w| first and once
+at random. How far does each move the untouched model's perplexity, 16.07?
 
 ![Perplexity against the share of weights zeroed, by magnitude and at random](figures/prune.png)
 
@@ -217,6 +181,9 @@ measures it. This is **fake quantisation**: it measures the damage rounding
 does, not speed or memory. The bytes are what storing the integers, scales
 and biases would take.
 
+**Guess first.** Of int8 per row, 4-bit per row and 4-bit in groups of 64,
+which raises the perplexity most?
+
 ![Perplexity against bytes, and the error of every weight in one matrix](figures/quant.png)
 
 | Scheme | Perplexity | Bytes | Bits per weight | Mean relative error per matrix |
@@ -228,7 +195,7 @@ and biases would take.
 
 Relative error is ‖w' − w‖ / ‖w‖ for one matrix, averaged over the 225.
 
-- int8 halves the bytes and moves the perplexity by 0.04.
+- int8 halves the bytes and moves the perplexity by 0.04 (0.044 before rounding).
 - 4-bit per row more than doubles the perplexity. One scale must cover a
   whole row; the right panel shows one matrix (layer 15's `down_proj`, rows of
   2,560 weights) whose largest weight is 3.98, against a spread (standard
@@ -293,6 +260,39 @@ laptop shared with other jobs; read them as rough.
 
 ## Run it
 
+```bash
+cd modules/23-compression/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| `mlx-community/SmolLM2-360M-Instruct` (bf16, MLX layout) | 724 MB | Hugging Face cache, on first run of `mlx_way.py` |
+| wikitext-103, first 2 row groups | 0.37 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`; modules 11 and 12 already fetched it |
+| The 4-bit copy | 204 MB | written by `mlx_way.py` into `~/.cache/huggingface/mlcourse/` |
+
+**The laptop guard.** Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap. Each script
+logs its time and peak memory into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/distil.py` | 3.19 | 0.50 GB | 1.03 GB |
+| `src/prune.py` | 1.34 | 2.44 GB | 3.53 GB |
+| `src/quant.py` | 1.01 | 2.44 GB | 4.61 GB |
+| `src/mlx_way.py` | 0.20 | 2.66 GB | 0 (MLX's own peak: 2.03 GB) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
+while other jobs shared the machine. `mlx_way.py`'s time leaves out the
+conversion, which ran in an earlier run.
+
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure. `mlx_way.py` reads `results/quant.json`, so
 run `quant.py` first.
@@ -331,6 +331,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and each runs on the CPU in seconds.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_distil_loss.py`**: write the softened distribution and the
   distillation loss; see what T does to the teacher's guess after `window b`.
   The test checks your loss against `src/distil.py`.
@@ -347,7 +351,7 @@ you run, and each runs on the CPU in seconds.
 uv run pytest
 ```
 
-Fourteen tests, under 5 seconds. They check the solutions against the
+Fourteen tests, under 5 seconds. They check our solutions against the
 scripts, the hand 4-bit rule against `mx.quantize` bit for bit, the committed
 results against the laptop budget, and the explorable against the results.
 
@@ -394,6 +398,13 @@ results against the laptop budget, and the explorable against the results.
 - say what fake quantisation measures and what it cannot;
 - check a library's quantised weights against your own rule.
 
+## Next
+
+[Module 28](../28-fewer-bits-trained-in/README.md). This module rounded a
+trained model's weights after training and paid in perplexity; module 28
+asks whether training in very low bits from the start does better at the
+same file size, and rounds the KV cache too.
+
 ## Links
 
 - Hinton, Vinyals, Dean, [Distilling the Knowledge in a Neural Network](https://arxiv.org/abs/1503.02531) (2015)
@@ -408,3 +419,29 @@ results against the laptop budget, and the explorable against the results.
 - Muralidharan et al., [Compact Language Models via Pruning and Knowledge Distillation](https://arxiv.org/abs/2407.14679) (2024)
 - Agarwal et al., [On-Policy Distillation of Language Models](https://arxiv.org/abs/2306.13649) (2023) · Gu et al., [MiniLLM](https://arxiv.org/abs/2306.08543) (2023)
 - [MLX](https://github.com/ml-explore/mlx) · [mlx-lm](https://github.com/ml-explore/mlx-lm) · [SmolLM2-360M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct)
+
+## Lab notes
+
+### The cached MLX copy
+
+The cached MLX copy is **not** quantised: it holds the same bf16 weights as
+the Hugging Face checkpoint, tensor for tensor (we checked all 290), and its
+tokenizer gives the same 144,610 ids on our text (`results/mlx_way.json`,
+`mlx_copy_vs_hf`). So `mlx_way.py` makes the
+4-bit copy itself, with mlx-lm's own `convert`, once. That step tries to copy
+the repo's model card, which the cache does not hold; the script skips the
+card so the conversion runs offline.
+
+### Seeds
+
+Every script calls `seed_all(0)` (Python, NumPy, torch). Section 1
+seeds each student's initial weights and its batches; section 2's random
+control draws from `torch.Generator().manual_seed(0)`. Generation is greedy
+everywhere.
+
+### MPS against CPU
+
+One SmolLM2 forward pass on the first 256 tokens of the
+wikitext slice, on the CPU and then on MPS: max abs difference in logits
+1.2 × 10⁻⁴ (logits span −28.0 to 26.9), same top-1 token at every position.
+In `results/prune.json`, `mps_vs_cpu`.

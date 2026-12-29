@@ -1,0 +1,104 @@
+{
+ "written": "2026-12-05, after the floor, the pilot, a timing probe and a smoke test of the code paths; before any official run (the logs named sample_, feedback_, swarm-, judge-, judgelog_ and noclaim- in results/runs/)",
+ "seen_before_writing": [
+  "the floor, whole (results/runs/floor.jsonl): 62 of 72 statements fall to a one-line proof, 38 of 43 in set P and 24 of 29 in set N; it misses P29, P32, P34, P42, P43, N03, N04, N12, N20, N24",
+  "the pilot (results/runs/pilot.jsonl, seed 99): ten statements, one sample each, an earlier prompt and a 400-token cap: 1 of 10 proved; 36 seconds from the first model call to the reading; 3.3 s per model call one at a time, 0.3 s per Lean check; several replies in Lean 3 syntax, two cut at the cap in a repeating loop",
+  "after the pilot the prompt gained one line (Lean 4 syntax, not Lean 3) and the reply cap fell from 400 tokens to 256",
+  "a timing probe (results/runs/probe.jsonl, seed 99): eight samples each of P08 and N14 with the final prompt: 0 of 16 proved; 1.4 s per model call in a batch of eight",
+  "after the probe the reply cap fell again, to 192 tokens (replies that reach the cap are repeating loops and set the time of every batch; the longest reference proof is 112 tokens), and the batch fell from 8 prompts to 6 to keep memory down; a check of that change, seed 99, logs not kept: six samples each of P01 and N14, 1 of 12 proved, 14 s per statement",
+  "a smoke test of the code paths, seed 99, logs not kept: 6 agent-steps each of swarm-2, judge-2 and noclaim-2, and two tries each on P01 and N07. Of 12 Lean-checked swarm proofs 2 passed (both `rw [pow_zero]`); the judge, asked 11 times, said YES to 2 proofs Lean refuses and NO to the 2 proofs Lean accepts; feedback proved neither statement in two tries",
+  "every reference proof passes the checker, so every statement is provable with what the prompt offers"
+ ],
+ "budget": "2 seeds. Experiment 1: 72 statements, 6 samples and up to 6 tries each (the brief's 8, cut to 6 before this file was written: the pilot's timings put two seeds of the full plan over 100 minutes, and a batch of 8 peaked at 4.8 GB of Metal memory). Experiment 2: 29 lemmas, 116 agent-steps per run (4 x 29), swarm-1, -2, -4, -8 and judge-4, then the judge on swarm-4's log. About 90 minutes planned of a hard cap of 120 on the clock in results/runs/clock.json; noclaim-4 only if time is left. No third seed.",
+ "stop_rules": "The script stops at 118 minutes on its clock, finishing the round in hand. Order: seed 0 (samples, feedback, swarm-1, swarm-4, judge on swarm-4's log, judge-4 and its audit, swarm-2, swarm-8), then seed 1 the same, then noclaim-4. A run cut short is reported on whole rounds and named as cut.",
+ "sampling": {
+  "prove": {
+   "temp": 0.7,
+   "top_p": 0.8,
+   "top_k": 20,
+   "max_tokens": 192
+  },
+  "judge": {
+   "temp": 0.0,
+   "max_tokens": 6
+  }
+ },
+ "floor_list": [
+  "rfl",
+  "decide",
+  "simp",
+  "omega",
+  "grind",
+  "simp_all",
+  "intros; simp_all",
+  "simp [{facts}]",
+  "grind [{facts}]",
+  "induction {v} <;> simp_all [{facts}]",
+  "induction {v} <;> grind [{facts}]"
+ ],
+ "measures": {
+  "one-shot": "statements whose first sample is accepted by Lean",
+  "samples": "statements with at least one of the 6 samples accepted",
+  "feedback": "statements accepted within 6 tries",
+  "final library": "lemmas in the library when a swarm run ends",
+  "half time": "the first round after which a run's library holds at least half (rounded up) of its own final size; the number of rounds run if it ends empty",
+  "chain holds": "the lemma's accepted proof passes Lean, and so does the accepted proof of every library lemma that proof names, and so on down",
+  "curve gap": "dynamics.curve_gap: the stock-and-flow curve minus the mean measured curve of lemmas in the library after each round, each carried forward at its last value; the per-lemma rates are (successes + 0.5) / (samples + 1) over the sample arm's draws, both seeds"
+ },
+ "expectations": {
+  "E1": {
+   "expect": "One shot: statements proved by the first sample, mean of the two seeds, between 3 and 12 of 72.",
+   "smallest_gap": "about 5 statements: a count near 8 of 72 has a binomial sd of 2.7 per seed"
+  },
+  "E2": {
+   "expect": "Six samples: statements proved by at least one of six, mean of seeds, between 8 and 22 of 72, and at least 1.5 times the one-shot count.",
+   "smallest_gap": "about 5 statements"
+  },
+  "E3": {
+   "expect": "Feedback against samples at equal budget: feedback minus samples, mean of seeds, is at most +4 statements. Lean's error message buys a small model no gain we can tell from noise.",
+   "smallest_gap": "about 5 statements: the paired difference rests on some 15 statements that one arm proves and the other does not"
+  },
+  "E4": {
+   "expect": "The floor wins: in each seed the six samples prove at least 35 statements fewer than the floor's 62.",
+   "smallest_gap": "about 6 statements; the expected gap is far larger"
+  },
+  "E5": {
+   "expect": "Beyond the floor: over both seeds and both model arms, the model proves at most 3 of the 10 statements the floor misses.",
+   "smallest_gap": "1 or 2 statements, of 10"
+  },
+  "E6": {
+   "expect": "At most 5% of the sample arm's replies are refused by the screen and at most 2% end in a timeout.",
+   "smallest_gap": "1.5 points on 864 replies"
+  },
+  "E7": {
+   "expect": "More agents buy time: the half time of swarm-1 divided by that of swarm-8, each a mean of seeds, is at least 3.",
+   "smallest_gap": "a factor of 2: swarm-8's half time is 1 or 2 rounds, so one round moves the ratio a lot"
+  },
+  "E8": {
+   "expect": "More agents do not buy lemmas: the final libraries of swarm-1 and swarm-8 differ by at most 3 lemmas, mean of seeds; and swarm-4 ends between 3 and 12 of 29.",
+   "smallest_gap": "about 3 lemmas: one run's final count has an sd near 1.5 from luck alone"
+  },
+  "E9": {
+   "expect": "The judge marks more than it proves: judge-4's final library is at least twice the size of swarm-4's, mean of seeds, and at most 40% of the proofs it accepted pass Lean's audit.",
+   "smallest_gap": "about 15 points on the share, on some 20 accepted proofs a seed"
+  },
+  "E10": {
+   "expect": "Chains: at most a third of the lemmas in judge-4's final library have a chain that holds, both seeds pooled.",
+   "smallest_gap": "about 20 points"
+  },
+  "E11": {
+   "expect": "The judge on swarm-4's log, both seeds pooled: it says YES to at least 10% of the proofs Lean refused, and NO to at least 30% of the proofs Lean accepted.",
+   "smallest_gap": "4 points on the false accepts (some 200 proofs); 18 points on the false rejects (some 25 proofs)"
+  },
+  "E12": {
+   "expect": "The stock-and-flow model: for every k in 1, 2, 4, 8 the mean absolute curve gap is at most 3 lemmas, and the model ends above the measured count for at least 3 of the 4 values of k.",
+   "smallest_gap": "about 1.5 lemmas: below that a gap is no larger than one run's luck"
+  }
+ },
+ "pilot_timing": {
+  "seconds_first_model_call_to_reading": 35.9,
+  "gen_seconds_per_call_single": 3.28,
+  "gen_seconds_per_call_batch_of_8": 1.43,
+  "lean_check_seconds": 0.303
+ }
+}

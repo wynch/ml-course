@@ -6,6 +6,7 @@ LoRA. How many weights train? What fraction is that? Does the wrapped model
 give the same output as the original before any step?
 
     uv run python ../exercises/exercise_b_lora.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k lora -v
 """
 
 from __future__ import annotations
@@ -36,19 +37,19 @@ class LoRALinear(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # TODO(you): the frozen layer's output plus scale times B(A x), for x of shape (..., in_features).
-        ...
+        raise NotImplementedError("exercise_b_lora.py: LoRALinear.forward is not written yet")
 
     def merged_weight(self) -> torch.Tensor:
         """The one matrix that does the same job: W + (alpha / r) B A."""
         # TODO(you): W plus scale times B A.
-        ...
+        raise NotImplementedError("exercise_b_lora.py: LoRALinear.merged_weight is not written yet")
 
 
 def lora_count(d_model: int, n_layer: int, r: int) -> int:
     """Trainable weights of rank-r LoRA on qkv, proj, fc and mlp proj in every block."""
     shapes = [(d_model, 3 * d_model), (d_model, d_model), (d_model, 4 * d_model), (4 * d_model, d_model)]
     # TODO(you): A is r x d_in and B is d_out x r for each (d_in, d_out) in shapes, in every block.
-    ...
+    raise NotImplementedError("exercise_b_lora.py: lora_count is not written yet")
 
 
 def main() -> None:

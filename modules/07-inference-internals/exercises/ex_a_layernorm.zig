@@ -12,7 +12,7 @@
 //! PyTorch's `torch.nn.LayerNorm` (eps = 1e-5). It FAILS until you implement
 //! `layerNorm`.
 //!
-//! Run:  zig test ex_a_layernorm.zig
+//! Run, from zig/:  zig test ../exercises/ex_a_layernorm.zig
 //! Solution:  ../solutions/ex_a_layernorm.zig
 
 const std = @import("std");

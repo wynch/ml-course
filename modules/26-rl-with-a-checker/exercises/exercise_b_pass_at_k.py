@@ -9,6 +9,7 @@ Predict first: the base model is right on 59% of single samples. At k = 16,
 is it nearer 60% or 100%? Does the RL model ever fall below it?
 
     uv run python ../exercises/exercise_b_pass_at_k.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k pass_at_k -v
 """
 
 from __future__ import annotations
@@ -22,12 +23,12 @@ RUNS = Path(__file__).resolve().parents[1] / "results" / "runs"
 
 def pass_at_k(n: int, c: int, k: int) -> float:
     # TODO(you): 1 - C(n - c, k) / C(n, k), with math.comb; when n - c < k every draw holds a right one.
-    ...
+    raise NotImplementedError("exercise_b_pass_at_k.py: pass_at_k is not written yet")
 
 
 def curve(right_per_problem: list[int], n: int, ks: list[int]) -> list[float]:
     # TODO(you): for each k, the mean of pass_at_k(n, c, k) over the problems.
-    ...
+    raise NotImplementedError("exercise_b_pass_at_k.py: curve is not written yet")
 
 
 def main() -> None:

@@ -14,7 +14,7 @@ does each rule return: v_old, v_new, or a blend? Give the cosine you expect
 with v_new for each.
 
     uv run python ../exercises/exercise_a_delta_step.py
-    uv run pytest tests/test_solutions.py -k delta_step -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k delta_step -v
 """
 
 from __future__ import annotations

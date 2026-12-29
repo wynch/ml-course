@@ -1,5 +1,6 @@
 # Module 03 — Tokenization: from bytes to tokens
 
+Module 02's network read pixels, which are already numbers. Text is not.
 Before a language model sees a single number, something has to chop text into
 pieces. That something is the **tokenizer**, and its choices ripple through
 everything: context length, cost, which languages are cheap, even which
@@ -53,6 +54,11 @@ frequent adjacent pair** of tokens. Start from bytes; the pair `('t','h')` is
 everywhere in English, so merge it into a new token `th`; now `('th','e')` is
 common, merge into `the`; and so on. The ordered list of merges *is* the model.
 
+Each token ends up as an integer id, and that id is all a language model sees:
+it looks the id up in an **embedding table** (module 04 builds one), and its
+output is a softmax over the whole vocabulary — the same move as module 02's
+output layer, a softmax over its ten classes.
+
 Production tokenizers add one step before BPE: **pre-tokenization**. A regex
 first splits the text into words, numbers and punctuation, keeping each word's
 leading space, and merges never cross those pieces. That is why GPT-2 and
@@ -82,6 +88,10 @@ never splits the text into words first, many of them span spaces and
 punctuation: `'to the '`, `',\nAnd '`, even `'LOUCESTER:\n'`.
 
 ![token length histogram](figures/token_length_hist.png)
+
+**Guess first.** SmolLM3's vocabulary holds about 128,000 tokens. How does it
+cut the numbers `4096` and `2026`: one token each, one per digit, or some
+other way? Write your cuts down.
 
 **Same text, three tokenizers.** Each colored box is one token. Watch SmolLM3's
 128k vocab swallow whole words while our 500-merge toy nibbles byte by byte —
@@ -150,7 +160,7 @@ ties broken by the lexicographically smallest pair), so their merge lists must
 match byte for byte. Build the Zig trainer in release mode:
 
 ```bash
-cd modules/03-tokenization/zig
+cd ../zig
 ```
 
 ```bash
@@ -199,12 +209,10 @@ loads SmolLM3's tokenizer from cache. A headless launch/close is exercised in
 ## Exercises
 
 Skeletons with `# TODO(you):` markers live in [`exercises/`](exercises/);
-verified reference solutions are in [`solutions/`](solutions/). Check your work
-against the solution tests:
-
-```bash
-uv run pytest tests/test_solutions.py -v
-```
+verified reference solutions are in [`solutions/`](solutions/).
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
 
 - **(a) `exercise_a_merge.py`** — implement the merge-application function, the
   core primitive shared by training and encoding.
@@ -223,6 +231,8 @@ uv run pytest tests/test_solutions.py -v
 uv run pytest
 ```
 
+They check the module and our solutions, not your files.
+
 ## Checkpoint — you should now be able to…
 
 - describe the bytes ↔ subwords ↔ words tradeoff and why byte-level BPE avoids
@@ -235,6 +245,29 @@ uv run pytest
   pulling in model weights or torch;
 - read a fertility chart and articulate why tokenizers are "unfair" across
   languages — and what that costs users of under-represented languages.
+
+## Next
+
+**Track 1 in one look.** *How does a machine learn from examples, and how does
+text become numbers it can learn from?* 01: by backprop — each node multiplies
+the incoming gradient by its local derivative, walked in reverse over the
+graph. 02: the same rule, by hand for whole layers, takes an MLP past 85% on
+FashionMNIST images it never saw, and the validation curve shows it overfit.
+03: byte-level BPE turns any text into ids from a list of merges, with no
+unknown token, ever.
+
+[Module 04](../04-attention-transformer/README.md) trains your first language
+model, and it reads characters, not these BPE tokens: a vocabulary of 65
+symbols keeps the model small and its attention maps readable. BPE comes back
+in [module 05](../05-transformers-library/README.md), inside a real model's
+tokenizer.
+Module 04 is also where the course moves from numpy to PyTorch. Its autograd
+is your module 01 engine scaled up to whole arrays of numbers, so you will
+recognise what it does for you.
+
+If you want the classic math first, the optional Origins track
+([00a](../00a-perceptron/README.md)–00c) fits here; it ends where module 04
+begins.
 
 ## Links
 

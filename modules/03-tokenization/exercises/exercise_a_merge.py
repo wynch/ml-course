@@ -4,11 +4,12 @@ This one function is the beating heart of both training and encoding: given a
 sequence of token ids and a pair to merge, replace every occurrence of that
 pair with a single new id.
 
-Fill in `merge_apply` below, then check yourself:
+Fill in `merge_apply` below, then check your work, from python/ (the test
+imports this file):
 
-    uv run pytest tests/test_solutions.py -k merge      # (against the solution)
-    # or eyeball it:
-    uv run python exercises/exercise_a_merge.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k merge -v
+    # or run the three asserts at the bottom:
+    uv run python ../exercises/exercise_a_merge.py
 
 The reference solution lives in ../solutions/solution_a_merge.py.
 """
@@ -27,7 +28,7 @@ def merge_apply(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]
     """
     # TODO(you): build and return the merged list.
     # Hint: walk an index i with a while loop so you can advance by 2 on a hit.
-    raise NotImplementedError("implement merge_apply")
+    raise NotImplementedError("exercise_a_merge.py: merge_apply is not written yet")
 
 
 if __name__ == "__main__":

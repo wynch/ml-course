@@ -48,9 +48,11 @@ Apple M5, Zig 0.16.0 `ReleaseFast`, single thread, best of 20 runs. Shapes:
   is minor; it grows with larger matrices.
 
 * **numpy is another ~220x beyond our best loop (~535x beyond the naive one).** Apple's Accelerate BLAS
-  (`sgemm`) uses register blocking, hand-written SIMD/AMX microkernels, prefetch,
-  and multithreading — decades of kernel engineering. Our tidy Zig loop cannot
-  touch it, and neither could a tidy C or Rust loop.
+  (`sgemm`) uses register blocking, hand-written SIMD/AMX microkernels and
+  prefetch — decades of kernel engineering. Our tidy Zig loop cannot touch it,
+  and neither could a tidy C or Rust loop. It is one thread against one thread:
+  on matrices this small Accelerate starts no others (capping it with
+  `VECLIB_MAXIMUM_THREADS=1` changes nothing). On larger ones it does.
 
 ## The takeaway for the course
 

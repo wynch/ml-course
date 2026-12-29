@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -193,16 +194,14 @@ const QUESTIONS = [
           "<b>test</b> set.</i> With the default 70/15/15 split, validation and test are the " +
           "same size — so why does it matter which one you sweep the threshold on?",
     options: [
-      "The test split is larger, so its estimate has lower variance and deserves the harder decision.",
-      "Sweeping a threshold on a split makes that split part of your fitting procedure; the test set is only an honest estimate of a rule that was frozen before it was touched.",
+      "A sweep on the test set would update the model's weights, so its score would describe another model.",
+      "Sweeping on a split makes it part of the fitting; the test set is honest only for a rule frozen beforehand.",
       "Validation probabilities come out better calibrated than test probabilities, so thresholds chosen there transfer more reliably.",
       "It is a convention inherited from the Trainer API; with a fixed seed the two splits are interchangeable."
     ],
     answer: 1,
     explain: "Every choice you make by looking at a split — threshold, checkpoint, feature, prompt — " +
-             "spends that split's honesty. Both are 15% of the data here, so it is not about size: it is " +
-             "about which one has already been consulted. The “test is bigger” answer is worth checking " +
-             "against the code — <code>split_indices(100)</code> returns 70/15/15, exactly equal.",
+             "spends that split's honesty. Both are 15% of the data here — <code>split_indices(100)</code> returns 70/15/15 — so it is not about size: it is about which one has already been consulted. The “update the weights” answer is the near miss: a sweep trains nothing, but the rule you keep still depends on the split you read it from.",
     source: "modules/05a-data-evaluation/README.md — “Thresholds encode costs” and “Why this comes before fine-tuning” · python/src/metrics.py:94-116 (split_indices)"
   },
   /* ── 2 ─────────────────────────────────────────────────── read-code ── */
@@ -314,7 +313,7 @@ const QUESTIONS = [
     options: [
       "In <code>sorted(candidates)</code> alone — visiting candidates in ascending order is enough.",
       "In <code>best_score = -1.0</code> — starting below any achievable F1 is what makes the first candidate win a tie.",
-      "In both lines together: ascending order means the smallest tied threshold is seen first, and the strict <code>&gt;</code> refuses to let a later equal score displace it.",
+      "In both lines together: ascending order shows the smallest tied threshold first, and the strict <code>&gt;</code> lets no later tie in.",
       "Nowhere — two different thresholds cannot produce bit-identical F1, so the tie case never arises."
     ],
     answer: 2,
@@ -332,7 +331,7 @@ const QUESTIONS = [
           "<b>0.50 to 0.70</b>. At 0.50 the page reads accuracy 85%, precision 82%, recall 90%. " +
           "<b>Predict</b> the three numbers at 0.70.",
     options: [
-      "Precision 100%, recall 50%, and accuracy <i>falls</i> to 75% — half the positives are now missed.",
+      "Precision 100%, recall 50%, and accuracy falls to 75% — half the positives are now missed.",
       "Precision 100%, recall 50%, and accuracy holds at 85% — the errors have swapped type, not count.",
       "Precision 100%, recall 50%, and accuracy rises to 92% — every surviving prediction is right.",
       "All three fall together: a stricter rule is simply a worse rule on a balanced set."
@@ -357,7 +356,7 @@ const QUESTIONS = [
       "They tie at 0.0 — identical class predictions must give identical calibration error.",
       "The calibrated one, 0.10 versus 0.30: ECE is what punishes overconfidence, by construction.",
       "The overconfident one, but only because 5 bins is too few; at 10 bins the ranking flips back.",
-      "The overconfident one, 0.03 versus 0.20 — on four examples the observed rate in every occupied bin is exactly 0 or 1, so near-certainty is the better-calibrated answer."
+      "The overconfident one, 0.03 versus 0.20: on four examples, each observed rate is 0 or 1."
     ],
     answer: 3,
     explain: "This is the trap the exercise is built to spring. With four examples each bin's empirical " +
@@ -396,14 +395,14 @@ const QUESTIONS = [
           "and it returns <code>[]</code>. What should you conclude?",
     options: [
       "The evaluation is clean on the dimension that matters: disjoint IDs mean no example was seen twice.",
-      "Almost nothing — the check only rules out exact ID overlap, and here the leaking unit is the speaker: nearly every test speaker also appears in training.",
+      "Almost nothing — it only rules out exact ID overlap, and nearly every test speaker is in training too.",
       "The result is meaningless because <code>duplicate_overlap</code> compares row positions rather than sets, so it cannot detect a reordered duplicate.",
       "It confirms the split was stratified, since a stratified split is what forces the ID sets apart."
     ],
     answer: 1,
     explain: "Exact duplicates are the easy case; the README's instruction is to split by the unit that " +
              "could leak — patient, customer, document, conversation, time window — not blindly by row. " +
-             "With ~33 clips per speaker, a by-clip split puts the same voice on both sides and the test " +
+             "With ~33 clips per speaker, a by-clip split puts the same voice on both sides, so here the leaking unit is the speaker and the test " +
              "score measures memorised speakers. The third option is a misreading of the helper: it does " +
              "compare sets, <code>sorted(set(map(str, train_ids)) &amp; set(map(str, test_ids)))</code>, " +
              "which is exactly why it is blind to anything but identical IDs.",
@@ -443,7 +442,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -747,5 +746,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

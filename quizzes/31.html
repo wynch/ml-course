@@ -149,7 +149,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
       of two rooms, planned with CEM, random shooting and gradients on 200 test tasks, and module 25's grid
       JEPA with PLDM's and LeWM's extra terms.</p>
     <p>Answer in any order; answering locks a question and shows the explanation.
-      Your answers stay in this browser. Two questions ask you to <b>predict</b> a result
+      Your answers stay in this browser. Three questions ask you to <b>predict</b> a result
       before you look it up; commit to an answer first.</p>
   </section>
 
@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -194,12 +195,12 @@ const QUESTIONS = [
     options: [
       "Near 1: a loss that low means the latent tracks the agent.",
       "About 0.5: the latent keeps the room but blurs the place in it.",
-      "About 0.14, below the untrained network's 0.30: every frame maps to nearly the same point.",
+      "About 0.14: every frame maps to nearly the same point.",
       "Exactly 0: a zero loss forces a constant latent, and a constant holds nothing."
     ],
     answer: 2,
     explain: "0.135 on average over three seeds. The latents spread by 0.0004 per number, so predicting the next one is " +
-             "trivial. The untrained network's probe reads 0.30. Option D fails on the detail: the latent is nearly, not " +
+             "trivial. The untrained network's probe reads more, 0.30. Option D fails on the detail: the latent is nearly, not " +
              "exactly, constant, and the probe still finds a little.",
     source: "modules/31-world-model-from-pixels/results/train.json → arms.pred_only.probe_r2_xy, held_pred_loss; random_weights.probe_r2_xy",
     tryIt: { href: "../explorables/31-world-model-from-pixels.html", label: "see it — panel 3's table" }
@@ -210,13 +211,13 @@ const QUESTIONS = [
     text: "For the prediction-only model, module 16's normalised std reads 0.02 (collapse), but the effective rank reads " +
           "about 29 of 32 (healthy). Why does the effective rank miss it?",
     options: [
-      "It is blind to scale: it looks only at how the spread is shared between directions, and the tiny leftover spread points every way.",
+      "It is blind to scale, and the tiny leftover spread points every way.",
       "It needs more than 2,048 latents to be reliable.",
       "BatchNorm in the projector hides the collapse from both meters, and std only catches it by chance.",
       "The effective rank is measured on the predictor's outputs, not the encoder's."
     ],
     answer: 0,
-    explain: "The effective rank is exp of the entropy of the covariance's eigenvalues divided by their sum, so " +
+    explain: "The effective rank is exp of the entropy of the covariance's eigenvalues divided by their sum, so it looks only at how the spread is shared between directions: " +
              "multiplying every latent by 10⁻⁴ changes nothing. A latent that shrinks to a point with a little round noise " +
              "keeps a high rank. Normalised std divides each latent by its length first, and sees that they all point " +
              "the same way.",
@@ -231,7 +232,7 @@ const QUESTIONS = [
       "D = 8: closest to the world's two dimensions.",
       "D = 32: the middle size balances the two losses.",
       "All three about the same, near 0.9: SIGReg does the same job at any size.",
-      "D = 192: the largest."
+      "D = 192: the most room to lay the two dimensions out flat."
     ],
     answer: 3,
     explain: "R² 0.999 at D = 192, 0.82 at D = 32, 0.28 at D = 8 (means of three seeds). The module had expected the " +
@@ -265,12 +266,12 @@ const QUESTIONS = [
     file: "modules/31-world-model-from-pixels/python/src/plan.py",
     options: [
       "The clamp: no candidate can move faster than the world allows.",
-      "The plan is the mean of the 30 cheapest; on a flat cost they point different ways, and their moves cancel.",
-      "The std grows each round, so the search drifts away from the goal.",
-      "topk with largest=False keeps the 30 most expensive plans."
+      "The mean: the 30 cheapest point different ways, and their moves cancel.",
+      "The std: it grows each round, so the search drifts away from the goal.",
+      "The topk: largest=False keeps the 30 most expensive of the 300 plans."
     ],
     answer: 1,
-    explain: "When most plans land where the cost no longer changes, the 30 cheapest differ by noise. Their mean is a " +
+    explain: "When most plans land where the cost no longer changes, the 30 cheapest differ by noise and point different ways. Their mean is a " +
              "short move. Random shooting keeps the single cheapest plan instead. A follow-up, written after the results, " +
              "returns CEM's cheapest plan seen instead of the mean: see README §3.",
     source: "modules/31-world-model-from-pixels/python/src/plan.py (cem, cem_best) · README.md §3"
@@ -297,13 +298,13 @@ const QUESTIONS = [
     text: "CEM with the true world as its model reaches 99% of goals in the same room but 49% across the wall. Its model " +
           "is perfect. What goes wrong?",
     options: [
-      "Its 150-step budget is too short to cross the rooms.",
+      "Its 150-step budget is too short to walk to the other room.",
       "CEM's random plans never pass through a door 28 units wide.",
       "The world's collision rule pushes the agent back into its room.",
-      "Its cost is the straight-line distance, which falls as the agent walks into the wall, not as it walks to the door."
+      "Its cost is the straight-line distance, which ignores the wall."
     ],
     answer: 3,
-    explain: "A plan moves the agent at most 125 units along each axis. When the door lies in a direction that first takes the agent away from " +
+    explain: "The straight-line distance falls as the agent walks into the wall, not as it walks to the door. A plan moves the agent at most 125 units along each axis. When the door lies in a direction that first takes the agent away from " +
              "the goal, every plan towards the door costs more than one towards the wall. The expert, which aims at the " +
              "door first, reaches every goal in at most 58 steps. A cost that knows the door, or a planner that proposes " +
              "subgoals (HWM), is what fixes it.",
@@ -318,12 +319,12 @@ const QUESTIONS = [
     options: [
       "About 50%: the agent is back, so the planner works.",
       "About 20%: better, but the latent is noisy.",
-      "About 5%, as before, beside random actions (3.7%).",
+      "About 5%, as before: near what random actions reach.",
       "About 75%, like the one-hot model."
     ],
     answer: 2,
     explain: "4.8% on average (6.0, 2.7, 5.7). Every arm of section 4, with or without the agent in its latent, stays " +
-             "between 3.4% and 6.2%. The module had expected 20% or more.",
+             "between 3.4% and 6.2%, beside random actions (3.7%). The module had expected 20% or more.",
     source: "modules/31-world-model-from-pixels/results/grid.json → arms.ema_idm.plan_success, agent_r2",
     tryIt: { href: "../explorables/31-world-model-from-pixels.html", label: "see it — panel 4" }
   },
@@ -333,12 +334,12 @@ const QUESTIONS = [
     text: "Why does the planner still fail when the latent holds the agent?",
     options: [
       "The predictor cannot follow a moving agent for 8 steps.",
-      "The planner reads the goal's offset, so the goal must be in the latent too, and it is not: nothing in the loss asks for a thing that never moves.",
+      "The latent must hold the goal too, and it does not.",
       "64 random plans are too few once the latent is richer.",
       "Inverse dynamics needs the EMA target removed to work."
     ],
     answer: 1,
-    explain: "A probe reads the goal's cell at R² 0.01 to 0.03 in every arm. In a follow-up written after the results, the " +
+    explain: "The planner reads the goal's offset, but nothing in the loss asks for a thing that never moves: a probe reads the goal's cell at R² 0.01 to 0.03 in every arm. In a follow-up written after the results, the " +
              "planner reads only the agent and is given the goal's cell from outside: 61.0% with inverse dynamics, " +
              "57.0% with all of PLDM's terms, 12.8% for module 25's latent. LeWM avoids the problem by encoding the goal " +
              "as its own frame.",
@@ -350,14 +351,13 @@ const QUESTIONS = [
     text: "In a pilot, the model's held-out prediction loss was 0.26 in test mode. With the same weights, on the " +
           "same frames, one change brought it to 0.018. What was wrong, and what fixed it?",
     options: [
-      "BatchNorm's running averages were gathered while the weights still moved, and the features before it have a variance of only about 3 × 10⁻⁴, so a small drift was large in units of that spread; recomputing the averages on the final weights fixed it.",
-      "Test mode turns dropout off; adding dropout at test time fixed it.",
+      "BatchNorm's running averages lagged behind the final weights; recomputing them fixed it.",
+      "Dropout was still active in test mode; turning it off for the test fixed it.",
       "The held-out episodes come from another policy; training longer fixed it.",
       "Test mode runs on the CPU and training on the GPU; running both on the GPU fixed it."
     ],
     answer: 0,
-    explain: "BatchNorm divides by the batch's spread in training and by a running average in test mode. Here the spread " +
-             "before BatchNorm is tiny, so a running average a little behind the weights is far off once divided by it. " +
+    explain: "BatchNorm divides by the batch's spread in training and by a running average in test mode. Here the averages were gathered while the weights still moved, and the features before BatchNorm have a variance of only about 3 × 10⁻⁴, so a running average a little behind the weights is far off once divided by that spread. " +
              "lewm.recalibrate resets the averages and recomputes them over 50 batches with the weights frozen; after it, " +
              "the held-out loss is 0.018. Dropout is not in this model.",
     source: "modules/31-world-model-from-pixels/python/src/lewm.py (recalibrate) · results/expectations.json → seen_before_writing"
@@ -396,7 +396,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -700,5 +700,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

@@ -12,7 +12,7 @@ N(0, I) scaled by 0.1; every latent equal to zero. Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_sigreg.py
-    uv run pytest tests/test_solutions.py -k sigreg -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k sigreg -v
 """
 
 from __future__ import annotations
@@ -33,14 +33,14 @@ def epps_pulley(p: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
     pt = p.unsqueeze(-1) * t                          # (N, K, T)
     # TODO(you): the real and imaginary parts of the empirical characteristic function
     # (mean over N of cos and of sin), then torch.trapezoid of the weighted squared gap, dim=-1.
-    ...
+    raise NotImplementedError("exercise_c_sigreg.py: epps_pulley is not written yet")
 
 
 def sigreg(z: torch.Tensor, A: torch.Tensor) -> torch.Tensor:
     """z: (N, d) latents; A: (d, K) unit columns. Mean Epps-Pulley statistic of the K projections, times N."""
     t = torch.linspace(-5, 5, 17)
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_c_sigreg.py: sigreg is not written yet")
 
 
 def main() -> None:

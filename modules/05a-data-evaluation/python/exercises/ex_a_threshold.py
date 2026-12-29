@@ -1,4 +1,10 @@
-"""Exercise A — choose a threshold on validation, report once on test."""
+"""Exercise A — choose a threshold on validation, report once on test.
+
+Run it, from python/:  uv run python -m exercises.ex_a_threshold
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k threshold -v
+"""
 
 from __future__ import annotations
 
@@ -12,7 +18,7 @@ def best_f1_threshold(y_true, probability, candidates):
 
     TODO(you): evaluate every candidate. On ties, keep the smaller threshold.
     """
-    raise NotImplementedError("choose the validation threshold")
+    raise NotImplementedError("ex_a_threshold.py: best_f1_threshold is not written yet")
 
 
 if __name__ == "__main__":

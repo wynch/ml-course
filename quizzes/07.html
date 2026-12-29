@@ -181,6 +181,7 @@ a.tryit:hover{background:var(--soft)}
   <span class="vshort" id="verdictShort"></span>
   <span class="spacer"></span>
   <button id="resetBtn">Reset this quiz</button>
+  <a href="review.html">Due today</a>
 </div>
 
 <footer>
@@ -217,12 +218,12 @@ var QUESTIONS = [
     prompt: "The PyTorch reference builds a <code>T×T</code> score matrix and masks its upper triangle to <code>-inf</code> so a token cannot see the future. The Zig engine's <code>attention</code> has no mask at all. Why not?",
     options: [
       "Because softmax already drives future positions to zero once the scores are scaled by <code>1/√d_head</code>.",
-      "Because at position <code>pos</code> the cache only holds keys for positions 0…pos — the future literally does not exist yet, so looping <code>j</code> up to <code>pos</code> <i>is</i> the mask.",
+      "Because at position <code>pos</code> the cache only holds keys for 0…pos, so <code>j</code> cannot reach the future.",
       "Because the causal mask is folded into the learned position embedding <code>wpe</code> when the checkpoint is exported.",
       "Because the engine writes <code>-inf</code> into the unused cache slots whenever <code>resetCache</code> runs."
     ],
     answer: 1,
-    explain: "In the decode loop the cache only ever holds positions 0…pos, so <code>for (0..pos + 1) |j|</code> cannot reach a future token: the whole quadratic score matrix collapses to one length-(pos+1) <code>scores</code> vector (ALGORITHM.md §3, <code>gpt.zig</code> lines 196–208). The last option is the tempting one — but <code>resetCache</code> is deliberately a <b>no-op</b> (<code>gpt.zig</code> lines 120–126): nothing is ever zeroed, and the driver alone decides how many positions are live via the <code>pos</code> it passes to <code>step</code>."
+    explain: "In the decode loop the cache only ever holds positions 0…pos, so <code>for (0..pos + 1) |j|</code> cannot reach a future token. The future does not exist yet, so the loop bound <i>is</i> the mask, and the whole quadratic score matrix collapses to one length-(pos+1) <code>scores</code> vector (ALGORITHM.md §3, <code>gpt.zig</code> lines 196–208). The last option is the tempting one — but <code>resetCache</code> is deliberately a <b>no-op</b> (<code>gpt.zig</code> lines 120–126): nothing is ever zeroed, and the driver alone decides how many positions are live via the <code>pos</code> it passes to <code>step</code>."
   },
   {
     id: "q2",
@@ -232,13 +233,13 @@ var QUESTIONS = [
     hint: "ALGORITHM.md §4 — weight tying, and why no <code>lm_head</code> tensor exists in the blob.",
     prompt: "After the final LayerNorm the engine computes <code>logits[v] = xn · row_v</code> for all 65 vocabulary entries. Which matrix supplies <code>row_v</code>?",
     options: [
-      "<code>wte</code>, the token embedding table — the LM head is <i>tied</i> to it, and no separate head matrix exists in the weight file.",
+      "<code>wte</code>, the token embedding table, used again.",
       "A dedicated <code>lm_head</code> tensor of shape <code>[vocab_size, d_model]</code>, the last entry in the manifest.",
       "<code>wpe</code>, the position embedding table, transposed.",
       "The last block's attention output projection <code>proj_w</code>."
     ],
     answer: 0,
-    explain: "<code>gpt.zig</code> lines 163–168 loop over <code>self.w.wte[v * dm ..][0..dm]</code>: the same <code>[vocab, d_model]</code> matrix that embedded the input token is reused as the output projection. The second option is the natural guess if you have only read <code>nn.Linear</code>-shaped code, but tying is exactly why <code>wte</code> appears twice in one forward pass and why the checkpoint stays at 619,776 parameters instead of carrying another 8,320-float head."
+    explain: "<code>gpt.zig</code> lines 163–168 loop over <code>self.w.wte[v * dm ..][0..dm]</code>: the same <code>[vocab, d_model]</code> matrix that embedded the input token is reused as the output projection. The LM head is <i>tied</i> to it, and the weight file holds no separate head matrix. The second option is the natural guess if you have only read <code>nn.Linear</code>-shaped code, but tying is exactly why <code>wte</code> appears twice in one forward pass and why the checkpoint stays at 619,776 parameters instead of carrying another 8,320-float head."
   },
   {
     id: "q3",
@@ -266,11 +267,11 @@ var QUESTIONS = [
     options: [
       "Roughly 4× faster: a quarter of the weight bytes means a quarter of the memory traffic per token.",
       "Roughly 4× slower: every matmul now pays a dequantize per weight it touches.",
-      "Essentially unchanged (~490 tok/s): the engine dequantizes the int8 weights back to f32 at load and then runs the identical compute path.",
+      "Essentially unchanged, ~490 tok/s: the engine turns the int8 weights back into f32 when it loads them.",
       "About 15% slower, and perplexity climbs from 4.657 to about 5.2."
     ],
     answer: 2,
-    explain: "<code>quant.dequantizeToBlob</code> reconstructs the full f32 blob at load time (<code>main.zig</code> lines 84–90), so the hot loop never sees an int8 value; the win is 3.91× on disk and in RAM at essentially zero quality cost — perplexity on the held-out Shakespeare slice moves from <b>4.6574</b> (f32) to <b>4.6568</b> (int8), with a max logit shift of 0.06. The '4× faster' answer is the tempting one and is right for real engines, but only on large memory-bandwidth-bound models with true int8 kernels; at 619,776 parameters these matmuls are compute-bound, so there is no bandwidth to save.",
+    explain: "<code>quant.dequantizeToBlob</code> reconstructs the full f32 blob at load time (<code>main.zig</code> lines 84–90), so the hot loop never sees an int8 value and runs the identical compute path; the win is 3.91× on disk (none in RAM) at essentially zero quality cost — perplexity on the held-out Shakespeare slice moves from <b>4.6574</b> (f32) to <b>4.6568</b> (int8), with a max logit shift of 0.06. The '4× faster' answer is the tempting one and is right for real engines, but only on large memory-bandwidth-bound models with true int8 kernels; at 619,776 parameters these matmuls are compute-bound, so there is no bandwidth to save.",
     tryIt: true
   },
   {
@@ -328,7 +329,7 @@ var QUESTIONS = [
     options: [
       "Still ~63× — the ratio saturates once the cache is warm.",
       "~1,024× — the ratio is 2n.",
-      "~235× — weight work dominates, so the ratio keeps growing roughly as n/2, a little under it.",
+      "~234× — the ratio grows roughly as n/2.",
       "~131,000× — the ratio is quadratic in n."
     ],
     answer: 2,
@@ -350,10 +351,10 @@ var QUESTIONS = [
       "Nothing measurable — <code>eps</code> (1e-5) swamps a ÷127-vs-÷128 difference.",
       "The output length changes from <code>d_model</code> to <code>d_model - 1</code>.",
       "The forward pass still matches PyTorch, but <code>selfcheck</code> starts failing.",
-      "The parity check against PyTorch fails: <code>torch.nn.LayerNorm</code> uses the <i>biased</i> variance (divide by N), so every activation is scaled slightly wrong and the error compounds through all three blocks."
+      "The parity check against PyTorch fails: <code>nn.LayerNorm</code> divides by N."
     ],
     answer: 3,
-    explain: "ALGORITHM.md §1 names <code>eps = 1e-5</code> and the biased variance as the two details that, if you get them wrong, blow the parity check — they are the usual suspects when a from-scratch transformer 'almost' matches its reference. 'Nothing measurable' is the trap: with n = 128 the ÷127-vs-÷128 change looks like rounding, but the resulting ~0.4% scale error is over a thousand times the 2.86e-06 parity margin. The <code>selfcheck</code> option is backwards: that command compares the cached decode against a full recompute that uses the same <code>layerNorm</code> kernel, so both paths go wrong together and it still passes. It tests the cache, not the kernels; only the parity check against PyTorch catches this."
+    explain: "ALGORITHM.md §1 names <code>eps = 1e-5</code> and the biased variance as the two details that, if you get them wrong, blow the parity check — they are the usual suspects when a from-scratch transformer 'almost' matches its reference. <code>torch.nn.LayerNorm</code> divides by N, so with <code>n - 1</code> every activation is scaled slightly wrong, and the error compounds through all three blocks. 'Nothing measurable' is the trap: with n = 128 the ÷127-vs-÷128 change looks like rounding, but the resulting ~0.4% scale error is over a thousand times the 2.86e-06 parity margin. The <code>selfcheck</code> option is backwards: that command compares the cached decode against a full recompute that uses the same <code>layerNorm</code> kernel, so both paths go wrong together and it still passes. It tests the cache, not the kernels; only the parity check against PyTorch catches this."
   },
   {
     id: "q10",
@@ -368,12 +369,12 @@ var QUESTIONS = [
     },
     options: [
       "Nothing: <code>gpt.softmax</code> already normalized the vector before <code>applyTopP</code> ran.",
-      "The survivors now sum to about 0.9, so any draw with r ≥ 0.9 falls straight through <code>multinomial</code>'s loop and it returns <code>probs.len - 1</code> — the last vocabulary id — roughly 10% of the time.",
+      "The survivors sum to about 0.9, so one draw in ten or so returns the last vocabulary id.",
       "<code>multinomial</code> divides by the sum and starts returning NaN.",
       "Sampling silently becomes greedy: the highest-probability token is always chosen."
     ],
     answer: 1,
-    explain: "<code>multinomial</code> (<code>sampler.zig</code> lines 58–66) walks a running sum and returns the first index where <code>r &lt; acc</code>; with only ~p of the mass left, every draw above p exits the loop and hits the <code>return probs.len - 1</code> fallback. 'Nothing, softmax normalized it' is the trap — softmax <i>did</i> normalize, but zeroing the tail afterwards removed mass and nothing put it back. This is why the renormalize is load-bearing rather than cosmetic."
+    explain: "<code>multinomial</code> (<code>sampler.zig</code> lines 58–66) walks a running sum and returns the first index where <code>r &lt; acc</code>; with only ~p of the mass left, every draw above p exits the loop and hits the <code>return probs.len - 1</code> fallback: at <code>--top-p 0.9</code>, about 10% of the time. 'Nothing, softmax normalized it' is the trap — softmax <i>did</i> normalize, but zeroing the tail afterwards removed mass and nothing put it back. This is why the renormalize is load-bearing rather than cosmetic."
   }
 ];
 
@@ -391,7 +392,7 @@ function gradeMulti(q, resp) {
 }
 function gradeNumeric(q, resp) {
   var v = typeof resp === "number" ? resp : parseFloat(resp);
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeOne(q, resp) {
   if (resp === undefined || resp === null) return false;
@@ -416,7 +417,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score) {
   if (score >= 9) return { tone: "ok", text: "Solid — move on." };
   if (score >= 6) return { tone: "mid", text: "Review the flagged topics, then move on." };
-  return { tone: "low", text: "Re-run the module notebook first, then retake this." };
+  return { tone: "low", text: "Re-run the module's code first, then retake this." };
 }
 function missedTopics(questions, answers) {
   var out = [];
@@ -735,5 +736,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

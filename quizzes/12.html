@@ -170,6 +170,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -194,13 +195,13 @@ const QUESTIONS = [
           "features have a column of norm above 0.5?",
     options: [
       "All 20, each at a small angle to its neighbours.",
-      "5, one per dimension, at right angles; the other 15 are dropped.",
+      "5, one per dimension; the other 15 are dropped.",
       "10, two per dimension, pointing in opposite directions.",
       "None: with every feature on, the loss cannot go below the mean."
     ],
     answer: 1,
     explain: "5. Wᵀ W is five dots on the diagonal and nothing else: the five most important features get an " +
-             "axis each, with no sharing. Packing starts as features get sparser (6 kept at S = 0.5, 13 at " +
+             "axis each, at right angles, with no sharing. The other 15 are dropped. Packing starts as features get sparser (6 kept at S = 0.5, 13 at " +
              "S = 0.999): two rare features seldom fire together, so the ReLU can clip the crosstalk.",
     source: "modules/12-features-and-dictionaries/results/toy.json → setups.A.frames[0] · figures/toy_superposition.png",
     tryIt: { href: "../explorables/12-features-and-dictionaries.html", label: "try it — set the sparsity to 0 in panel 1" }
@@ -245,12 +246,12 @@ const QUESTIONS = [
     options: [
       "Exactly 2,048: TopK only sorts the latents.",
       "Whatever the L1 penalty allows; k is a soft target.",
-      "At most 32, and 32 unless fewer than 32 pre-activations are positive.",
+      "At most 32: fewer if the top 32 include zeros.",
       "Exactly 1: the largest latent wins."
     ],
     answer: 2,
     explain: "<code>topk</code> keeps the 32 largest values; <code>scatter_</code> puts them back in place in a " +
-             "tensor of zeros. A kept value can itself be 0 after the ReLU, so 32 is a ceiling. On the " +
+             "tensor of zeros. When fewer than 32 pre-activations are positive, some kept values are 0 after the ReLU, so 32 is a ceiling. On the " +
              "validation text the measured L0 is 32.0. No L1 term is involved: k sets the sparsity directly.",
     source: "modules/12-features-and-dictionaries/results/sae.json → sweep[k=32].l0 · python/src/sae.py (TopKSAE.encode)"
   },
@@ -290,14 +291,14 @@ const QUESTIONS = [
     text: "By eye, the top ten contexts of the five drawn latents look cleaner than those of the five drawn " +
           "neurons. Which fact, besides meaning, can explain part of that?",
     options: [
-      "The latents fire on 0.4% to 2.1% of characters, the neurons on 28% to 41%, so a neuron's top ten show a thinner slice of what it does.",
+      "The latents fire on far fewer characters than the neurons do.",
       "The latents were picked by hand and the neurons at random.",
       "The neurons come from a different layer.",
       "The latents were read on training text and the neurons on validation text."
     ],
     answer: 0,
     explain: "Both sets were drawn by the same rule (numpy seed 0) from the same layer, on the same validation " +
-             "text. What differs is how often they fire. The automatic check (share of a unit's top 50 on one " +
+             "text. What differs is how often they fire: the latents on 0.4% to 2.1% of characters, the neurons on 28% to 41%. So a neuron's top ten show a thinner slice of what it does. The automatic check (share of a unit's top 50 on one " +
              "character) gives a median of 1.0 for latents and 0.72 for neurons, but it measures one narrow " +
              "kind of “one thing”, not meaning.",
     source: "modules/12-features-and-dictionaries/README.md §2, “Latents against neurons, hedged” · results/sae.json → purity"
@@ -350,10 +351,10 @@ const QUESTIONS = [
       "Steering ×4 beats prompting, since its score is higher.",
       "Both work equally well, since both score about 1.",
       "Nothing about sentiment: a random direction of the same norm scores the same.",
-      "The score misses what matters: three of the four ×4 replies leave the request, while the prompted replies stay on topic."
+      "The score cannot see what matters: three of the four ×4 replies leave the request."
     ],
     answer: 3,
-    explain: "The sentiment scorer cannot see whether the reply answers the request. The random direction " +
+    explain: "The sentiment scorer cannot see whether the reply answers the request; the prompted replies do stay on topic. The random direction " +
              "scores 0.38 and breaks the text into strings of words and dots. Four requests, with the layer and " +
              "scales chosen by eye on two of them, make this a demo; a measured comparison is a separate experiment.",
     source: "modules/12-features-and-dictionaries/results/steer.json → conditions · README.md §4",
@@ -371,7 +372,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -393,7 +394,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -697,5 +698,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

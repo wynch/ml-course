@@ -10,7 +10,8 @@ Your job:
   1. Implement `normal_equations` and `ridge`.
   2. Implement `condition_number` (hint: `np.linalg.eigvalsh` on XᵀX).
 Then run this file and watch the coefficient norm collapse as λ grows, while
-the training error barely moves.
+the training error barely moves. A check at the end compares your three
+functions with numpy's own.
 
 Run:  cd python && uv run ../exercises/ex2_ridge.py
 """
@@ -68,6 +69,19 @@ def main():
     print("\nThe two collinear coefficients are huge and opposite without ridge: "
           "the model\nhas found a direction along which it can move a long way "
           "and barely change the fit.")
+
+    # the same three answers by another road: numpy's least squares (ridge is
+    # plain least squares with √λ·I stacked under X) and its condition number
+    lam, d = 1.0, X.shape[1]
+    X_ridge, y_ridge = np.vstack([X, np.sqrt(lam) * np.eye(d)]), np.concatenate([y, np.zeros(d)])
+    checks = [
+        ("normal_equations", np.allclose(w, np.linalg.lstsq(X, y, rcond=None)[0], rtol=1e-5)),
+        ("ridge", np.allclose(ridge(X, y, lam), np.linalg.lstsq(X_ridge, y_ridge, rcond=None)[0])),
+        ("condition_number", np.isclose(condition_number(X), np.linalg.cond(X.T @ X), rtol=1e-5)),
+    ]
+    print()
+    for name, ok in checks:
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name}")
 
 
 if __name__ == "__main__":

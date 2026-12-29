@@ -130,7 +130,7 @@ def quizzes() -> list[dict]:
     titles = {m[0].split("-")[0]: (m[1], m[0]) for m in MODULES}
     found = []
     for path in sorted((ROOT / "quizzes").glob("*.html")):
-        if path.stem == "index":
+        if path.stem in ("index", "review") or "." in path.stem:  # 01.fr.html is a built translation
             continue
         title, slug = titles.get(path.stem, (path.stem, path.stem))
         questions = [(qid, topic) for qid, _, topic in QUESTION.findall(path.read_text())]

@@ -1,13 +1,24 @@
-"""The data, LoRA, the measures and the reference solutions, against src/. CPU only, a few seconds."""
+"""The data, LoRA, the measures and the reference solutions, against src/. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import pytest  # noqa: E402
@@ -19,6 +30,12 @@ import data  # noqa: E402
 import forget  # noqa: E402
 import lora  # noqa: E402
 import plasticity  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_kl, or exercise_a_kl when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 # ------------------------------------------------------------------ data
@@ -57,7 +74,7 @@ def test_lora_starts_equal_and_counts():
 
 
 def test_solution_b_lora():
-    import solution_b_lora as sb
+    sb = load("b_lora")
 
     torch.manual_seed(1)
     base = nn.Linear(16, 24)
@@ -75,7 +92,7 @@ def test_solution_b_lora():
 
 # ------------------------------------------------------------------ measures
 def test_forward_kl_and_solution_a():
-    import solution_a_kl as sa
+    sa = load("a_kl")
 
     torch.manual_seed(2)
     p = F.log_softmax(torch.randn(4, 7, 91), -1)
@@ -101,7 +118,7 @@ def test_soft_loss_is_cross_entropy_plus_kl():
 
 # ------------------------------------------------------------------ continual backprop
 def test_solution_c_cbp_matches_src():
-    import solution_c_cbp as sc
+    sc = load("c_cbp")
 
     torch.manual_seed(4)
     net = plasticity.Net()

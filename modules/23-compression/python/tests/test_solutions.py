@@ -2,25 +2,42 @@
 
 One test runs mx.quantize on a small random matrix (no model) to check the
 hand rule in src/compress.py bit for bit.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_distil_loss, or exercise_a_distil_loss when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------ (a) distil
 def test_distil_loss_matches_script():
     import distil
-    import solution_a_distil_loss as sol
+
+    sol = load("a_distil_loss")
 
     g = torch.Generator().manual_seed(0)
     s, t = torch.randn(2, 5, 65, generator=g), torch.randn(2, 5, 65, generator=g)
@@ -30,8 +47,8 @@ def test_distil_loss_matches_script():
     assert float(sol.distil_loss(t, t, y, 2.0, 1.0)) < 1e-5                 # a perfect copy costs nothing
 
 
-def test_soften_flattens():
-    import solution_a_distil_loss as sol
+def test_distil_soften_flattens():
+    sol = load("a_distil_loss")
 
     x = torch.tensor([3.0, 1.0, 0.0])
     assert sol.soften(x, 1.0)[0] > sol.soften(x, 2.0)[0] > sol.soften(x, 8.0)[0] > 1 / 3
@@ -40,7 +57,8 @@ def test_soften_flattens():
 # ------------------------------------------------------------- (b) prune
 def test_prune_mask_matches_script():
     import compress
-    import solution_b_prune_tiny as sol
+
+    sol = load("b_prune_tiny")
 
     W = torch.randn(64, 96, generator=torch.Generator().manual_seed(1))
     for f in (0.0, 0.1, 0.3, 0.5):
@@ -54,7 +72,8 @@ def test_prune_mask_matches_script():
 # ------------------------------------------------------------- (c) quant
 def test_minmax_quant():
     import compress
-    import solution_c_group_quant as sol
+
+    sol = load("c_group_quant")
 
     W = torch.randn(32, 128, generator=torch.Generator().manual_seed(2))
     for bits in (3, 4):

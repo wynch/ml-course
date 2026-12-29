@@ -14,6 +14,12 @@ the numbers beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
+Module 14 watched the path training takes; this one looks at where it ends.
+For track 5's question, *what does training do to a network?*, it sets the
+same network before and after training side by side: its regions, the
+dimension of what it holds, and how much two trained copies agree. The
+untrained copy turns out to be the baseline that matters.
+
 This is the second module of track 5, **How learning works**. Next,
 [module 16](../16-self-supervised-and-jepa/README.md) trains one encoder
 without labels, three ways, and shows what makes it collapse.
@@ -36,46 +42,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/15-geometry-of-representations/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| FashionMNIST (`zalando-datasets/fashion_mnist`) | 34 MB | Hugging Face cache; module 02 already fetched it |
-| Module 02's MLP code | none | read from `../02-neural-networks/python/src/` |
-| ViT-base (`google/vit-base-patch16-224`) | 330 MB | Hugging Face cache, on first run of `intrinsic_dim.py` |
-| imagenette, 160-px release | 99 MB archive | `~/.cache/huggingface/mlcourse/`, downloaded and unpacked on first run of `intrinsic_dim.py` |
-
-Imagenette is ten easy ImageNet classes (fish, dog, church, parachute…),
-published by fast.ai. Sections 2 and 4 train module 02's MLP with module 02's
-own NumPy code and recipe, so "module 02's MLP" here means the same network
-and the same training, not a copy.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/regions.py` | 0.11 | 1.19 GB | 0 (runs on the CPU) |
-| `src/intrinsic_dim.py` | 1.36 | 3.68 GB | 2.39 GB |
-| `src/manifold.py` | 0.16 | 1.52 GB | 0 (runs on the CPU) |
-| `src/cka.py` | 0.15 | 1.31 GB | 0 (runs on the CPU) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. Most of `intrinsic_dim.py`'s
-time is ViT-base reading 5,000 photos on the GPU (65 s).
-
-**MPS against CPU.** ViT-base on eight imagenette photos, on MPS and then on
-the CPU: max abs difference in the CLS vector 8.0 × 10⁻⁶ (its entries reach
-4.24). In `results/intrinsic_dim.json`, `vit.mps_vs_cpu`.
+You need FashionMNIST and module 02's MLP code; section 2 also fetches ViT-base
+and imagenette (ten easy ImageNet classes). Every script stays under five
+minutes on a 16 GB laptop and caps its own memory. You can read the lesson
+without running anything. What to fetch, times and peak memory are at the top
+of [Run it](#run-it); how the cap works and an MPS-against-CPU check are in
+[lab notes](#lab-notes).
 
 ## 1 · Linear regions
 
@@ -132,8 +104,8 @@ for regions in the full input space. A region count that grew with the *product*
 the most a network could hold, would multiply by about 4 per doubling here.
 Training changes the count by about 15% or less at these widths (trained over
 init: 1.15, 0.87, 0.97, 0.85). It does change who does the cutting: from width
-64 up, trained nets cross about half as many first-layer boundaries as
-untrained ones (40.9 against 76.8 at width 256), and the second layer adds more
+64 up, a line crosses about half as many first-layer boundaries in a
+trained net as in an untrained one (40.9 against 76.8 pieces at width 256), and the second layer adds more
 cuts of its own.
 
 **This is a demo, not a measurement.** One seed and 30 lines, and the
@@ -193,7 +165,7 @@ The pixels sit near a set of 13 to 16 dimensions. The trained MLP lowers that
 at each layer. The untrained one keeps the pixel value at its hidden layer:
 a random ReLU layer of 256 units roughly preserves the geometry of its input.
 So the drop to 8.5–10.2 comes with training, in this one run. The two
-estimators disagree by 1 to 2.5 at every layer, TwoNN always higher; read the
+estimators disagree by 0.8 to 2.5 at every layer, TwoNN always higher; read the
 pair as a range.
 
 **ViT-base on imagenette.** The CLS vector (768 numbers) of
@@ -335,6 +307,40 @@ the score of the right random or untrained baseline.
 
 ## Run it
 
+```bash
+cd modules/15-geometry-of-representations/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| FashionMNIST (`zalando-datasets/fashion_mnist`) | 34 MB | Hugging Face cache; module 02 already fetched it |
+| Module 02's MLP code | none | read from `../02-neural-networks/python/src/` |
+| ViT-base (`google/vit-base-patch16-224`) | 330 MB | Hugging Face cache, on first run of `intrinsic_dim.py` |
+| imagenette, 160-px release | 99 MB archive | `~/.cache/huggingface/mlcourse/`, downloaded and unpacked on first run of `intrinsic_dim.py` |
+
+Imagenette is ten easy ImageNet classes (fish, dog, church, parachute…),
+published by fast.ai. Sections 2 and 4 train module 02's MLP with module 02's
+own NumPy code and recipe, so "module 02's MLP" here means the same network
+and the same training, not a copy.
+
+Each script
+logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`) into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/regions.py` | 0.11 | 1.19 GB | 0 (runs on the CPU) |
+| `src/intrinsic_dim.py` | 1.36 | 3.68 GB | 2.39 GB |
+| `src/manifold.py` | 0.16 | 1.52 GB | 0 (runs on the CPU) |
+| `src/cka.py` | 0.15 | 1.31 GB | 0 (runs on the CPU) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. Most of `intrinsic_dim.py`'s
+time is ViT-base reading 5,000 photos on the GPU (65 s).
+
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure.
 
@@ -372,6 +378,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All three run on the CPU in seconds.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_id.py`**: write TwoNN and MLE from the neighbour
   distances, and run them on curved cubes of dimension 2, 5 and 10. The test
   checks both against `src/idest.py`.
@@ -389,13 +399,13 @@ uv run pytest
 ```
 
 Nineteen tests, about 12 seconds on an idle Mac, no GPU and no model download. They run the
-estimator check on sets of known dimension, check the solutions against the
+estimator check on sets of known dimension, check our solutions against the
 scripts, and check the committed results against the laptop budget and the
 explorable.
 
 ## To go further
 
-- Hanin and Rolnick, [Deep ReLU Networks Have Surprisingly Few Activation Patterns](https://arxiv.org/abs/1906.00904) (2019), and [Complexity of Linear Regions in Deep Networks](https://arxiv.org/abs/1901.09021) (2019): why the count grows with neuron count, not with its product.
+- Hanin and Rolnick, [Deep ReLU Networks Have Surprisingly Few Activation Patterns](https://arxiv.org/abs/1906.00904) (2019), and [Complexity of Linear Regions in Deep Networks](https://arxiv.org/abs/1901.09021) (2019): why the count grows with neuron count, not with the product of the widths.
 - Ansuini et al., [Intrinsic dimension of data representations in deep neural networks](https://arxiv.org/abs/1905.12784) (2019): TwoNN across the layers of trained CNNs.
 - Pope et al., [The Intrinsic Dimension of Images and Its Impact on Learning](https://arxiv.org/abs/2104.08894) (2021): MLE on ImageNet and others, and how ID relates to how many samples a network needs.
 - Kornblith et al., [Similarity of Neural Network Representations Revisited](https://arxiv.org/abs/1905.00414) (2019): CKA and its baselines.
@@ -413,6 +423,12 @@ explorable.
 - say what is near the midpoint of two images of different classes;
 - read a CKA score against the right baseline.
 
+## Next
+
+[Module 16](../16-self-supervised-and-jepa/README.md) changes what the
+network learns from: it trains an image encoder with no labels, three ways,
+and shows what makes it collapse.
+
 ## Links
 
 - Hanin and Rolnick, [Complexity of Linear Regions in Deep Networks](https://arxiv.org/abs/1901.09021) (2019)
@@ -422,3 +438,19 @@ explorable.
 - Ansuini et al., [Intrinsic dimension of data representations in deep neural networks](https://arxiv.org/abs/1905.12784) (2019)
 - Kornblith et al., [Similarity of Neural Network Representations Revisited](https://arxiv.org/abs/1905.00414) (2019)
 - [ViT-base on the Hub](https://huggingface.co/google/vit-base-patch16-224) · [imagenette](https://github.com/fastai/imagenette) · [FashionMNIST](https://huggingface.co/datasets/zalando-datasets/fashion_mnist)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap. The time
+and memory of each script are at the top of [Run it](#run-it).
+
+### MPS against CPU
+
+ViT-base on eight imagenette photos, on MPS and then on
+the CPU: max abs difference in the CLS vector 8.0 × 10⁻⁶ (its entries reach
+4.24). In `results/intrinsic_dim.json`, `vit.mps_vs_cpu`.

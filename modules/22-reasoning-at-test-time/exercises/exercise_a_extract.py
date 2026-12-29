@@ -10,7 +10,7 @@ Predict before you run: Qwen3 often ends with "**Answer:** $18" instead of
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_extract.py
-    uv run pytest tests/test_solutions.py -k extract -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k extract -v
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def extract(text: str) -> str | None:
     # TODO(you): find every "answer is" followed by a number (allow ":", spaces,
     # "**" and "$" in between; ignore case). If any, return canon() of the last.
     # TODO(you): else return canon() of the last NUM in the text, or None.
-    ...
+    raise NotImplementedError("exercise_a_extract.py: extract is not written yet")
 
 
 CHECKS = [

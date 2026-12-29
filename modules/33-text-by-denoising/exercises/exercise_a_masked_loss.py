@@ -10,7 +10,9 @@ the 1/t weight make small t cost more or less than large t? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_masked_loss.py
-    uv run pytest tests/test_solutions.py -k masked -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k masked -v
+
+The test imports this file.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ def mask_line(x0: torch.Tensor, t: torch.Tensor, mask_id: int, gen=None):
     torch.rand(x0.shape, generator=gen), on the CPU."""
     # TODO(you): one uniform draw per character; masked where it falls under that line's t;
     # x_t = mask_id where masked, x0 elsewhere.
-    ...
+    raise NotImplementedError("exercise_a_masked_loss.py: mask_line is not written yet")
 
 
 def masked_loss(logits: torch.Tensor, x0: torch.Tensor, masked: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
@@ -43,7 +45,7 @@ def masked_loss(logits: torch.Tensor, x0: torch.Tensor, masked: torch.Tensor, t:
     each line's sum divided by its t and by T; mean over the batch."""
     # TODO(you): per-position cross-entropy (F.cross_entropy wants the class axis second, reduction="none"),
     # keep the masked positions, sum per line, divide by t and by T, mean over lines.
-    ...
+    raise NotImplementedError("exercise_a_masked_loss.py: masked_loss is not written yet")
 
 
 def main() -> None:

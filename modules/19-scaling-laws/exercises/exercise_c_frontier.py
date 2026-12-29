@@ -9,7 +9,7 @@ Predict before you run: at C = 1e12 FLOPs, which d wins, a small model trained
 long or a large one trained short? (d 32 at 4M tokens costs 1.2e12.)
 
     uv run python ../exercises/exercise_c_frontier.py
-    uv run pytest tests/test_solutions.py -k frontier -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k frontier -v
 """
 
 from __future__ import annotations

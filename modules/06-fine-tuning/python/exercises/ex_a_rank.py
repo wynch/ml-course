@@ -8,6 +8,9 @@ update scale alpha/r is 8 at r=4 and 1 at r=32.)
 
 Runtime on the M5: ~2 short runs, roughly 6-10 min total for 120 steps each.
 
+No test covers this one. It is right when both curves start near 1.25 and end
+near 0.655, and the second trainable-parameter count printed is 8 times the first.
+
 Fill in the TODOs, then:  uv run python exercises/ex_a_rank.py
 """
 

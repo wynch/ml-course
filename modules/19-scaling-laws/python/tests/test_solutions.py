@@ -1,7 +1,15 @@
-"""The reference solutions, checked against the scripts and the committed results. CPU, a few seconds."""
+"""The reference solutions, checked against the scripts and the committed results. CPU, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -10,23 +18,33 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402  (MPS guard before torch)
+
+
+def load(name: str):
+    """Import e.g. solution_a_count, or exercise_a_count when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 # ------------------------------------------------------------ (a) count
 @pytest.mark.parametrize("d", common.SIZES)
 def test_count_matches_model(d):
-    import solution_a_count as sol
     from char_gpt import GPT, GPTConfig
+
+    sol = load("a_count")
 
     m = GPT(GPTConfig(vocab_size=142, block_size=128, n_layer=4, n_head=4, d_model=d, dropout=0.0))
     assert sol.non_embedding_params(d) == m.num_params_non_embedding()
 
 
 def test_count_matches_results():
-    import solution_a_count as sol
+    sol = load("a_count")
 
     for d, r in common.read_runs().items():
         run = r["runs"][0]
@@ -38,7 +56,8 @@ def test_count_matches_results():
 # ------------------------------------------------------------ (b) fit
 def test_fit_matches_script():
     import fit
-    import solution_b_fit as sol
+
+    sol = load("b_fit")
 
     r = common.read_results("fit")
     alpha, a, r2 = sol.fit_power(r["n_non_embedding"], r["loss_4M_seed0"])
@@ -48,7 +67,7 @@ def test_fit_matches_script():
 
 
 def test_fit_recovers_known_alpha():
-    import solution_b_fit as sol
+    sol = load("b_fit")
 
     alpha, _, r2 = sol.fit_power(sol.N, sol.synthetic(0.1, 0.0, 0))
     assert alpha == pytest.approx(0.1) and r2 == pytest.approx(1.0)
@@ -57,7 +76,7 @@ def test_fit_recovers_known_alpha():
 
 # ------------------------------------------------------------ (c) frontier
 def test_frontier_matches_script():
-    import solution_c_frontier as sol
+    sol = load("c_frontier")
 
     fr = common.read_results("frontier")
     runs = sol.load_seed0()
@@ -71,8 +90,9 @@ def test_frontier_matches_script():
 # ------------------------------------------------------------ (d) router
 def test_router_matches_script():
     import moe
-    import solution_d_router as sol
     import torch
+
+    sol = load("d_router")
 
     torch.manual_seed(0)
     logits = torch.randn(512, 8)
@@ -86,7 +106,7 @@ def test_router_matches_script():
 
 
 def test_router_mixtral_record():
-    import solution_d_router as sol
+    sol = load("d_router")
 
     m = sol.mixtral_active()
     assert m["active"] == m["record_active"]

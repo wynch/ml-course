@@ -2,7 +2,18 @@
 
 Modules 05 and 06 taught a model by showing it good replies. This module
 teaches from choices instead: a judge sees two replies and says which is
-better. It has four sections, each with a figure and the numbers beside it:
+better.
+
+**Track 6 · Signal and memory** asks: *What can change besides the data: the
+signal a model learns from, and the memory it carries?* It is easier to say
+which of two replies is better than to write a good one, so choices can be
+collected where good replies are scarce. This module changes the signal, to
+choices between two replies; module 18 changes the memory, to a fixed-size
+state carried from token to token in place of a growing KV cache; module 27
+asks how much such a state can recall, and why the field moved from decay to
+the delta rule.
+
+This module has four sections, each with its numbers and, in all but section 2, a figure:
 
 1. **Bradley-Terry**: scores from choices, first on made-up items, then as a reward head on a real model.
 2. **DPO by hand**: the loss derived from Bradley-Terry and a KL penalty, checked against TRL.
@@ -12,7 +23,7 @@ better. It has four sections, each with a figure and the numbers beside it:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
-This is the first module of track 6, **Other recipes**. Next,
+This is the first module of track 6, **Signal and memory**. Next,
 [module 18](../18-beyond-attention/README.md) swaps attention for a state
 carried from token to token.
 
@@ -31,78 +42,6 @@ By the end you will be able to:
 - derive the DPO loss from Bradley-Terry plus a KL penalty, and compute it by hand;
 - run DPO with TRL and LoRA, and read its implicit reward, its logs and its replies;
 - say why a reply's length can pass for its quality, and check for it.
-
-## Setup
-
-```bash
-cd modules/17-learning-from-preferences/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| `trl-lib/ultrafeedback_binarized`, 8 train row groups and the 1-row-group test file | 18.8 MB read from 133 MB of Parquet | `~/.cache/huggingface/mlcourse/`, on first run of `src/data.py` |
-
-**The data.** [`trl-lib/ultrafeedback_binarized`](https://huggingface.co/datasets/trl-lib/ultrafeedback_binarized)
-(revision `47124cb`, no licence click) is TRL's reformatted
-[`HuggingFaceH4/ultrafeedback_binarized`](https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized),
-which is MIT-licensed and built from [UltraFeedback](https://huggingface.co/datasets/openbmb/UltraFeedback)
-(MIT). The TRL card names neither a licence nor a source; the name, the
-columns and the counts (62,135 + 1,000 pairs against H4's 61,135 + 2,000)
-point to H4. The scripts download the pairs to your cache; the module ships
-none of them, apart from the 32 prompts quoted in `results/` and the
-explorable. Each row holds a
-prompt, a chosen and a rejected reply, and the GPT-4 rating of each.
-`src/data.py` opens the Parquet files over HTTP and reads only the row groups
-it needs, as module 11 does with wikitext. A row group here holds 1,000 pairs,
-so 2,000 training pairs need more than one: the script reads 8 train groups
-and the test file, 18.8 MB in all.
-
-It keeps single-turn pairs whose two replies differ, whose two ratings differ
-(1,096 of 9,000 pairs are ties, where "chosen" is arbitrary), and whose prompt
-and reply fit in 640 tokens of SmolLM2's chat template. That leaves 4,717
-train pairs and 594 test pairs. The splits:
-
-| Split | Pairs | From | Used by |
-|---|---|---|---|
-| reward train | 2,000 | train | section 1's reward head; exercise (c) |
-| DPO train | 2,717 (1,459 under 384 tokens) | train, the rest | section 3 |
-| held-out | 500 | test | sections 1 to 4 |
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/bt_synthetic.py` | 0.17 | 0.22 GB | 0 (runs on the CPU) |
-| `src/reward_head.py` | 3.93 | 2.68 GB | 3.45 GB |
-| `src/dpo_by_hand.py` | 0.25 | 2.49 GB | 3.72 GB |
-| `src/dpo_train.py --config preview` | 3.27 | 2.58 GB | 4.92 GB |
-| `src/dpo_train.py --config full` | 13.58 | 4.57 GB | 5.09 GB |
-| `src/length_bias.py` | 0.00 | 0.62 GB | 0 (no model) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. The full DPO config is the
-one script here allowed past 5 minutes; the preview config is its 5-minute
-stand-in, with every setting the same but the budget.
-
-**Tools.** The module's uv project pins TRL 1.14.2 and PEFT 0.21.2, beside
-transformers 5.20.1. TRL 1.15.0 failed on this Mac: its DPO trainer calls a
-fused log-prob kernel that needs Triton, which PyTorch ships on Linux only.
-1.14.2 has a plain-PyTorch path.
-
-**MPS against CPU.** One SmolLM2 forward pass over a held-out prompt and reply
-(503 tokens), on MPS and then on the CPU: max abs difference in logits
-1.05 × 10⁻⁴ (logits span −29.8 to 32.8), same top-1 token at every position.
-The layer-18 residual differs by at most 0.0078, on values up to 22,883 in
-size. In `results/reward_head.json`, `mps_vs_cpu`.
 
 ## 1 · Bradley-Terry: scores from choices
 
@@ -163,7 +102,13 @@ Now the items are replies and the judge is UltraFeedback's GPT-4 rating. A
 **reward model** gives each reply a score r, and Bradley-Terry trains it on
 pairs: loss = −log σ(r(chosen) − r(rejected)).
 
-`src/reward_head.py` keeps SmolLM2-360M-Instruct frozen. Each (prompt,
+The pairs come from UltraFeedback: each row holds a prompt, a chosen and a
+rejected reply, and GPT-4's rating of each. The reward head trains on 2,000
+pairs, and every section scores on held-out pairs drawn from the same 500;
+[Setup](#setup) says how they were picked.
+
+`src/reward_head.py` keeps SmolLM2-360M-Instruct, the model you opened in
+module 05, frozen. Each (prompt,
 reply), in the chat template, runs through the first 18 of the model's 32
 blocks; the residual stream there at the reply's last token is a vector h of
 960 numbers. "Last token" means the last token of the templated turn, the
@@ -172,9 +117,8 @@ standardised). Only w is trained: L-BFGS (an optimiser that uses the last few
 gradients to estimate the curvature; on a small convex problem like this one
 it converges in a few hundred steps) on the Bradley-Terry loss with an L2
 penalty, whose weight 5-fold cross-validation on the training pairs picked
-from 10⁻³ to 10³ (it chose 1.0). The first run used a narrower grid and
-picked its edge, so we widened the grid once and ran again: a choice made
-after seeing results, though on the training folds, never the held-out pairs. We chose the last token as the main feature
+from 10⁻³ to 10³ (it chose 1.0). (The grid was widened once, on the training folds only; [lab notes](#lab-notes).)
+We chose the last token as the main feature
 before the run; the mean over the reply's tokens is reported beside it.
 
 ![Held-out pair accuracy, and the reward margin against the length ratio](figures/reward_head.png)
@@ -194,9 +138,6 @@ the reward correlates 0.30 with the log of the reply's length, and on the
 pairs where the two replies differ in length, the head agrees with "the
 longer one wins" 66% of the time. Section 4 splits this further.
 
-The early stop is exact: the hook's residual at block 18 equals a full
-forward pass's `hidden_states[18]` to the last digit on a test reply.
-
 ## 2 · DPO, derived and computed by hand
 
 RLHF (Christiano et al., [2017](https://arxiv.org/abs/1706.03741); Ouyang et
@@ -210,7 +151,10 @@ maximise over π:   E_{y ~ π(·|x)} [ r(x, y) ]  −  β · KL( π(·|x) ‖ π
 
 KL(π ‖ π_ref), the Kullback-Leibler divergence, is the average over replies
 drawn from π of log π(y|x) − log π_ref(y|x): zero when the two models agree,
-larger the more π moves. β sets how far π may move. This objective has an
+larger the more π moves. β sets how far π may move.
+Module 29 used a KL to the start model to measure how far fine-tuning had
+moved a model; here a KL to the start model is a penalty that holds π near
+π_ref. This objective has an
 exact best answer, known before DPO; DPO's step (Rafailov et al., 2023) is to
 use it to cancel Z(x):
 
@@ -256,7 +200,7 @@ logits in a dozen lines of torch, and with TRL's `compute_loss`.
 | reward accuracy | 0.25 | 0.25 |
 | mean log π(chosen) | −281.01366 | −281.01360 |
 
-The two agree to 2 × 10⁻⁶ on the loss. The random adapter happens to prefer
+The two agree to 2 × 10⁻⁶ on the loss, before rounding. The random adapter happens to prefer
 the rejected reply on six of eight pairs, so the loss sits above log 2; that
 does not matter for the check. With the adapter off, every pair's loss is
 0.693147, log 2. TRL counts the reply's tokens as everything after the
@@ -409,13 +353,74 @@ training pairs the chosen reply is longer only 50.7% of the time, so this run
 had little length signal to learn.
 
 **In the replies.** Over 32 prompts the full run's replies did not get
-longer: mean 103.1 → 98.0 tokens, median 118 → 135.5, and 15 of 32 hit the
+longer on average: the mean went 103.1 → 98.0 tokens, though the median rose, 118 → 135.5, and 15 of 32 hit the
 160-token limit both before and after, which hides any growth past it. Short,
 length-balanced training pairs are one reason not to expect growth here. In
 published runs, length often grows over longer DPO training; 200 small steps
 at this learning rate did not show it. Park et al. (2024) add a length term
 to the DPO loss for this reason; TRL's `ld_alpha` option (LD-DPO) is another
 fix.
+
+## Setup
+
+```bash
+cd modules/17-learning-from-preferences/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| `trl-lib/ultrafeedback_binarized`, 8 train row groups and the 1-row-group test file | 18.8 MB read from 133 MB of Parquet | `~/.cache/huggingface/mlcourse/`, on first run of `src/data.py` |
+
+**The data.** [`trl-lib/ultrafeedback_binarized`](https://huggingface.co/datasets/trl-lib/ultrafeedback_binarized)
+(revision `47124cb`, no licence click) is TRL's reformatted
+[`HuggingFaceH4/ultrafeedback_binarized`](https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized),
+which is MIT-licensed and built from [UltraFeedback](https://huggingface.co/datasets/openbmb/UltraFeedback)
+(MIT). The TRL card names neither a licence nor a source; the name, the
+columns and the counts (62,135 + 1,000 pairs against H4's 61,135 + 2,000)
+point to H4. The scripts download the pairs to your cache; the module ships
+none of them, apart from the 32 prompts quoted in `results/` and the
+explorable. Each row holds a
+prompt, a chosen and a rejected reply, and the GPT-4 rating of each.
+`src/data.py` opens the Parquet files over HTTP and reads only the row groups
+it needs, as module 11 does with wikitext. A row group here holds 1,000 pairs,
+so 2,000 training pairs need more than one: the script reads 8 train groups
+and the test file, 18.8 MB in all.
+
+It keeps single-turn pairs whose two replies differ, whose two ratings differ
+(1,096 of 9,000 pairs are ties, where "chosen" is arbitrary), and whose prompt
+and reply fit in 640 tokens of SmolLM2's chat template. That leaves 4,717
+train pairs and 594 test pairs. The splits:
+
+| Split | Pairs | From | Used by |
+|---|---|---|---|
+| reward train | 2,000 | train | section 1's reward head; exercise (c) |
+| DPO train | 2,717 (1,459 under 384 tokens) | train, the rest | section 3 |
+| held-out | 500 | test | sections 1 to 4 |
+
+How the memory guard is built, the tool pins and the check of MPS against
+the CPU are in [lab notes](#lab-notes).
+
+Each script
+logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`) into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/bt_synthetic.py` | 0.17 | 0.22 GB | 0 (runs on the CPU) |
+| `src/reward_head.py` | 3.93 | 2.68 GB | 3.45 GB |
+| `src/dpo_by_hand.py` | 0.25 | 2.49 GB | 3.72 GB |
+| `src/dpo_train.py --config preview` | 3.27 | 2.58 GB | 4.92 GB |
+| `src/dpo_train.py --config full` | 13.58 | 4.57 GB | 5.09 GB |
+| `src/length_bias.py` | 0.00 | 0.62 GB | 0 (no model) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. The full DPO config is the
+one script here allowed past 5 minutes; the preview config is its 5-minute
+stand-in, with every setting the same but the budget.
 
 ## Run it
 
@@ -472,6 +477,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_bt.py`**: write the Bradley-Terry gradient and the fit;
   recover twelve hidden scores from 30 and from 1,000 simulated choices. Runs
   on the CPU in a second.
@@ -488,7 +497,7 @@ you run.
 uv run pytest
 ```
 
-Seventeen tests, under 5 seconds. They check the solutions against the
+Seventeen tests, under 5 seconds. They check our solutions against the
 scripts and the stored TRL batch, the committed results against the laptop
 budget, and the explorable against the results. No test loads a model.
 
@@ -533,6 +542,12 @@ budget, and the explorable against the results. No test loads a model.
 - read DPO's implicit-reward accuracy, and say why it is undefined at step 0;
 - check a preference result for length bias.
 
+## Next
+
+[Module 18](../18-beyond-attention/README.md). This module changed the
+signal a model learns from; module 18 changes the memory it carries, from a
+KV cache that grows with the context to a state of fixed size.
+
 ## Links
 
 - Bradley and Terry, *Rank analysis of incomplete block designs* (Biometrika, 1952)
@@ -543,3 +558,38 @@ budget, and the explorable against the results. No test loads a model.
 - Park et al., [Disentangling Length from Quality in Direct Preference Optimization](https://arxiv.org/abs/2403.19159) (2024)
 - Razin et al., [Unintentional Unalignment: Likelihood Displacement in Direct Preference Optimization](https://arxiv.org/abs/2410.08847) (2024)
 - [TRL DPOTrainer](https://huggingface.co/docs/trl/dpo_trainer) · [PEFT](https://huggingface.co/docs/peft)
+
+## Lab notes
+
+### The grid of the reward head
+
+The first run used a narrower grid and
+picked its edge, so we widened the grid once and ran again: a choice made
+after seeing results, though on the training folds, never the held-out pairs.
+
+### The early stop
+
+Stopping the forward pass early is exact: the hook's residual at block 18 equals a full
+forward pass's `hidden_states[18]` to the last digit on a test reply.
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap.
+
+### Tools
+
+The module's uv project pins TRL 1.14.2 and PEFT 0.21.2, beside
+transformers 5.20.1. TRL 1.15.0 failed on this Mac: its DPO trainer calls a
+fused log-prob kernel that needs Triton, which PyTorch ships on Linux only.
+1.14.2 has a plain-PyTorch path.
+
+### MPS against CPU
+
+One SmolLM2 forward pass over a held-out prompt and reply
+(503 tokens), on MPS and then on the CPU: max abs difference in logits
+1.05 × 10⁻⁴ (logits span −29.8 to 32.8), same top-1 token at every position.
+The layer-18 residual differs by at most 0.0078, on values up to 22,883 in
+size. In `results/reward_head.json`, `mps_vs_cpu`.

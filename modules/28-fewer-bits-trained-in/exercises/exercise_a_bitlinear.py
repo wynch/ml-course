@@ -10,7 +10,7 @@ you round its block weights to ternary after training? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_bitlinear.py
-    uv run pytest tests/test_solutions.py -k bitlinear -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k bitlinear -v
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import torch
 def ternary_codes(W: torch.Tensor) -> torch.Tensor:
     """g = mean|W|; code = clamp(round(W / g), -1, 1)."""
     # TODO(you): g from mean |W| (clamp_min(1e-5)); return the rounded, clamped codes.
-    ...
+    raise NotImplementedError("exercise_a_bitlinear.py: ternary_codes is not written yet")
 
 
 def ternary(W: torch.Tensor) -> torch.Tensor:
@@ -38,7 +38,7 @@ def ternary(W: torch.Tensor) -> torch.Tensor:
 def ste_ternary(W: torch.Tensor) -> torch.Tensor:
     """Forward: ternary(W). Backward: the gradient of W, as if the rounding were not there."""
     # TODO(you): one line; the value of ternary(W), the gradient of W. Hint: .detach().
-    ...
+    raise NotImplementedError("exercise_a_bitlinear.py: ste_ternary is not written yet")
 
 
 def main() -> None:

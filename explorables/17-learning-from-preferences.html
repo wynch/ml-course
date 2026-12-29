@@ -86,7 +86,7 @@
   table.st{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed}
   table.st td,table.st th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
   table.st th{font-family:var(--display);font-size:12px;color:var(--muted);font-weight:600}
-  table.st td.num{font-family:var(--mono);white-space:nowrap}
+  table.st td.num{font-family:var(--mono)}
   table.st td.reply{font-size:12.5px;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
   table.st th:nth-child(1){width:5.5em} table.st th:nth-child(2){width:8.5em}
   .prompt{font-size:13px;margin:0 0 8px;overflow-wrap:anywhere}
@@ -101,7 +101,7 @@
 <div class="wrap">
 <header class="top">
   <h1>Learning from preferences</h1>
-  <span class="pill">Module 17 · Other recipes</span>
+  <span class="pill">Module 17 · Signal and memory</span>
   <span class="spacer"></span>
   <a class="backlink" href="index.html">← All explorables</a>
 </header>
@@ -280,7 +280,7 @@ function simulate(){
   FIT=s.map(v=>v+mean);                 // put the fit on the same shift as the dots
   const tau=kendall(S,FIT);
   const err=Math.max(...FIT.map((v,i)=>Math.abs(v-S[i])));
-  $("#fitout").innerHTML="Fitted from <b>"+n.toLocaleString()+"</b> simulated choices: Kendall τ <b>"+tau.toFixed(2)+
+  $("#fitout").innerHTML="Fitted from <b>"+n.toLocaleString("en-US")+"</b> simulated choices: Kendall τ <b>"+tau.toFixed(2)+
     "</b>, largest score error <b>"+err.toFixed(2)+"</b>. Each press draws new choices; close scores swap places often.";
   drawLine();
 }
@@ -348,7 +348,7 @@ function drawMeasured(){
     "Each is one run with one seed: a demo, not a measurement. On "+d.pairs+" held-out pairs one standard error "+
     "is about "+(100*Math.sqrt(0.25/d.pairs)).toFixed(1)+" points; the reward head's bar uses 500 pairs.";
   $("#mchips").innerHTML=
-    '<span class="chip">BT on synthetic pairs: Kendall τ <b>'+DATA.bt.main.kendall_tau.toFixed(2)+'</b> from '+DATA.bt.main.comparisons.toLocaleString()+' choices</span>'+
+    '<span class="chip">BT on synthetic pairs: Kendall τ <b>'+DATA.bt.main.kendall_tau.toFixed(2)+'</b> from '+DATA.bt.main.comparisons.toLocaleString("en-US")+' choices</span>'+
     '<span class="chip">reward head, held-out: <b>'+DATA.head.acc.toFixed(3)+'</b> (longer reply wins: '+DATA.head.longer.toFixed(3)+')</span>'+
     '<span class="chip">DPO loss by hand <b>'+DATA.check.hand.toFixed(5)+'</b>, TRL <b>'+DATA.check.trl.toFixed(5)+'</b></span>'+
     '<span class="chip">reply tokens <b>'+g.before.tokens_mean+' → '+g.after.tokens_mean+'</b></span>'+

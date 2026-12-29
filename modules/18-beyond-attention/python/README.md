@@ -15,7 +15,7 @@ up: [`../README.md`](../README.md).
 - `src/hf_compare.py`: section 4, Mamba-130M against GPT-2 small through transformers
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against the code; the results against the budget and the explorable
+- `tests/`: the solutions against the code; the results against the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

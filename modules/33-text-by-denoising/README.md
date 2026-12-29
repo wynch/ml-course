@@ -21,14 +21,17 @@ sections, each with a figure and the numbers beside it:
 
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it. What we expected, written before the
-runs, is in [`results/expectations.json`](results/expectations.json); the end
-of the README scores it.
+runs, is in [`results/expectations.json`](results/expectations.json); the
+[lab notes](#lab-notes) score it. Part two's lessons work this way where they
+can, and this one already does: expectations first, the twin as the control,
+and the misses kept.
 
 This module belongs to track 3, **Breadth**. It builds on
 [module 04](../04-attention-transformer/README.md) (the char-GPT, its corpus
 and its recipe) and [module 09](../09-diffusion/README.md) (diffusion, the
-spiral, DDPM); read it after module 10. Next,
-[module 11](../11-inside-a-language-model/README.md) opens track 4.
+spiral, DDPM); read it after module 09. Next,
+[module 10](../10-agents/README.md) puts a language model in a loop where its
+outputs are actions.
 
 **🕹 Interactive:** [Text by denoising](../../explorables/33-text-by-denoising.html):
 watch a recorded line unmask step by step, slide the number of steps, play a
@@ -49,44 +52,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/33-text-by-denoising/python
-```
-
-```bash
-uv sync
-```
-
-Nothing to download from the Hub. The corpus is module 04's tiny-shakespeare
-(1,115,394 characters, 65 distinct), copied into [`corpus/`](corpus/). `uv
-sync` installs Meta's `flow_matching` 1.0.10 from PyPI for section 6 (CC
-BY-NC licence; it imports `tqdm` without declaring it, so the project adds it).
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.3` and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.2`, which caps the GPU allocator at
-3.55 GB, under the module's 4 GB budget, and fixes torch at 4 threads.
-Training runs on the GPU (MPS) in processes of at most 270 seconds of
-training; a run saves itself and goes on in a new process. Each process logs
-its time and peak memory to [`results/guards.jsonl`](results/guards.jsonl):
-
-| Script | Processes | Longest | Total | Peak RSS | Peak MPS driver |
-|---|---|---|---|---|---|
-| `src/flow2d.py` | 1 | 0.15 min | 0.15 min | 0.32 GB | 0 (CPU) |
-| `src/train.py --main`: ar, mdm | 2 | 3.99 min | 7.0 min | 0.51 GB | 1.09 GB |
-| `src/train.py --main`: bd4, bd16 | 7 | 4.53 min | 27.3 min | 0.50 GB | 2.07 GB |
-| `src/train.py --main`: mdm6x | 7 | 4.53 min | 28.5 min | 0.50 GB | 1.09 GB |
-| `src/train.py --repeat`, 100,000 characters (9 runs) | 9 | 3.45 min | 27.0 min | 0.50 GB | 1.09 GB |
-| `src/train.py --repeat`, whole split (2 runs) | 4 | 4.53 min | 17.1 min | 0.51 GB | 1.09 GB |
-| `src/train.py --repeat`, 800 epochs (1 run) | 3 | 4.53 min | 10.8 min | 0.50 GB | 1.09 GB |
-| `src/evaluate.py` | 1 | 0.50 min | 0.50 min | 0.45 GB | 3.06 GB |
-| `src/sample.py` | 1 | 0.29 min | 0.29 min | 0.55 GB | 1.06 GB |
-| `src/block.py` | 1 | 0.30 min | 0.30 min | 0.73 GB | 1.14 GB |
-| `src/library.py` | 1 | 0.58 min | 0.58 min | 0.64 GB | 0 (CPU) |
-
-Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, while other
-jobs shared the machine. MPS training is not bit-for-bit repeatable; the CPU
-parts are.
+Nothing to download from the Hub. Every script caps itself to fit a laptop:
+the GPU allocator is held at 3.55 GB, under the module's 4 GB budget, and
+training runs in processes of at most 270 seconds that save and go on in a new
+process. You can read the lesson without running anything. [Run it](#run-it)
+lists each script's time and memory; the [lab notes](#lab-notes) say how the
+guard is built.
 
 ## 1 · From noise to a spiral
 
@@ -104,7 +75,8 @@ def fm_target(x0, x1, t):
 
 Sampling starts from noise and follows the learned velocity with Euler steps
 from t = 0 to 1. [`src/flow2d.py`](python/src/flow2d.py) copies module 09's
-spiral, MLP and time embedding, trains both models for 4,000 Adam steps with
+spiral, MLP and time embedding, with one change: DDPM here uses the cosine
+schedule of module 09's exercise (b), in continuous time. It trains both models for 4,000 Adam steps with
 the same data, rate and seed, and samples each from the same 4,000 noise
 points. DDPM is sampled two ways: module 09's stochastic (ancestral) sampler
 and DDIM's deterministic one (DDIM: the same trained network, sampled without fresh noise at each step). The score is the sliced Wasserstein-1 distance
@@ -125,7 +97,8 @@ squared error is E[x₁] − x₀, so one Euler step sends every point to the
 data's mean: flow matching's one-step cloud has a spread (standard deviation per axis,
 averaged over the two axes) of 0.13, against 1 for the data. Section 3 meets the same thing in text. DDPM's one step is
 worse: at noise level 1 the cosine schedule keeps no signal, so its data
-estimate divides by almost zero and lands on the clip at ±3.
+estimate divides by almost zero and lands on ±3, where DDIM clips it (the
+[lab notes](#section-1-after-the-first-run) say why the clip is there).
 
 **Fewer steps.** Flow matching reaches 0.127 in 4 steps, where the ancestral
 sampler needs between 8 and 16 and DDIM does not get there in 200. Two misses: flow
@@ -134,10 +107,6 @@ not straight (path length over end-to-end distance 1.81 at 64 steps, against
 DDIM's 1.41). Each training pair is joined by a straight line, but the
 network learns the average over all pairs that pass through a point, and
 that field bends.
-
-Two fixes went in after the first run, both in DDIM: the data estimate is
-clipped to ±3, and the noise estimate is recomputed from the clipped one.
-Without them DDIM diverged (points at 10⁸).
 
 **From points to characters.** Text has no straight line between "the" and
 noise. Masked diffusion replaces the line with a coin per character: at time
@@ -282,7 +251,7 @@ and at 128, one at a time:
 ```
 
 **The confidence rule buys words with repetition.** From 4 steps on it beats
-the random rule in word score by 0.13 to 0.52. But it picks the
+the random rule in word score by 0.24 to 0.52 before rounding (`mdm`: 0.13 to 0.43). But it picks the
 safest guesses first, and the safest guesses at this size are "the" and
 "you": at 128 steps its lines reach a word score of 0.95, above the twin's,
 but only 10% of their 4-grams are distinct (the twin's lines: 59%):
@@ -431,70 +400,59 @@ the same random draws it writes the same characters as our confidence
 sampler, at 16 and at 128 steps. Its `block_length` option runs the plain
 diffusion model block by block, without training for blocks (LLaDA calls it
 semi-autoregressive remasking). On `mdm`, blocks of 16, 128 steps: word score
-0.48 and distinct 4-grams 0.28, against 0.60 and 0.08 for one block; the
+0.48 and distinct 4-grams 0.28, against 0.60 and 0.08 for one block (0.62 in section 4, a separate run); the
 trained `bd16` scores 0.56 and 0.28.
 
 The 8 B LLaDA itself needs about 16 GB in bfloat16, four times this module's
 budget; no small masked diffusion model sits in the local cache, so the
 library section runs on our own models.
 
-## Written down before the runs
+## What missed
 
-[`results/expectations.json`](results/expectations.json) lists what we
-expected, written before any run whose numbers appear here, with what we had
-seen by then: a smoke test of the samplers on untrained networks, and a
-200-step pilot of three objectives (deleted, not reported). Two groups were
-added later, each before its own run, and say so in the file: E29 and E30,
-after `mdm`'s result, for `mdm6x`; E31, after the 200-epoch runs, for the
-800-epoch run. After the runs we changed two things in section 1 (DDIM's
-clip, and the ancestral sampler added beside DDIM), added the one-character
-check in section 2, and fixed a logging slip in `train.py`: the 50-step loss
-average did not carry across chunks, so the committed logs hold one short
-average per chunk, which `figures.py` drops. No model or measurement changed.
+Each expectation was written down before its run; twenty-one met, ten missed.
+The full scorecard, and what changed after the runs, are in the
+[lab notes](#lab-notes).
 
-Twenty-one met, ten missed.
-
-| | Expected | Measured | Verdict |
-|---|---|---|---|
-| E1 | one step collapses toward the centre: spread under 0.3, W1 above 0.3 (both samplers) | flow matching: 0.13, 0.79; DDIM: spread 1.88, points on the ±3 clip | missed (the DDIM half) |
-| E2 | flow matching W1 under 0.05 at 16 steps, under 0.04 at 64 | 0.062, 0.060 | missed |
-| E3 | at 4 steps flow matching beats DDIM | 0.127 against 0.580 | met |
-| E4 | flow matching's paths straighter than DDIM's, under 1.2 | 1.81 against 1.41 | missed |
-| E5 | the twin within 0.08 of module 04's 1.725 | 1.748 | met |
-| E6 | diffusion bound 0.15 to 0.6 above the twin | 0.81 above | missed |
-| E7 | left to right below the bound; right to left within 0.1 of left to right | 2.521 < 2.562; 2.493 | met |
-| E8 | random order within 0.05 of the bound | 2.557 against 2.562 | met |
-| E9 | both sides beats the twin by 10 points on the gap; left only within 5 | 0.117 against 0.144; 0.095 | missed |
-| E10 | one step: word score under 0.3, judge NLL above 3 | 0.13, 5.74 | met |
-| E11 | word score rises with steps; random at 128 within 0.1 of the twin's lines | mdm random flat at 0.13 to 0.19; 0.16 against 0.74 | missed |
-| E12 | at 4 to 16 steps confidence beats random by 0.1 | +0.13, +0.28, +0.28 | met |
-| E13 | at 128 steps confidence repeats more than random | distinct 4-grams 0.08 against 0.88 | met |
-| E14 | bound orders ar < bd4 < bd16 < mdm | 1.748 < 2.148 < 2.373 < 2.562 | met |
-| E15 | cache and no cache agree at 99% of positions | 100% | met |
-| E16 | bd16 with cache at least twice as fast as mdm | 0.33 s against 1.10 s | met |
-| E17 | bd16's word score at least mdm's | 0.56 against 0.62 | missed |
-| E18 | 100,000 characters: the twin's best before epoch 32, rising 0.2 by 200 | best at 64; rise 0.25 | missed (the timing half) |
-| E19 | the diffusion bound stays within 0.03 of its lowest value until epoch 64 (read as: never 0.03 above its best so far) | it never rose | met |
-| E20 | at epoch 200 the diffusion bound below the twin | 2.498 against 2.538 | met |
-| E21 | the twin's best below diffusion's best by 0.05 | 2.287 against 2.498 | met |
-| E22 | dropout 0.3: lower best than dropout 0.1, smaller rise | 2.346 against 2.287; no rise | missed (the first half) |
-| E23 | whole split: no crossover by epoch 64 | twin ahead at every mark | met |
-| E24 | library loss equals ours with carry-over, differs without | 2.4 × 10⁻⁷; 5.52 against 2.60 | met |
-| E25 | library sampler within 0.05 of ours at 128 steps | 0.140 against 0.152 | met |
-| E26 | re-typed LLaDA sampler equals ours | equal at 16 and 128 steps | met |
-| E27 | LLaDA's semi-autoregressive mdm below trained bd16 by 0.03 | 0.48 against 0.56 | met |
-| E28 | library path and Euler solver equal ours | gap 0 | met |
-| E29 | mdm6x bound at most 2.15 | 2.060 | met |
-| E30 | mdm6x random-order lines at 128 steps: word score at least 0.4 | 0.42 | met |
-| E31 | 800 epochs on 100,000 characters: diffusion below the twin's best | 2.339 against 2.287 | missed |
-
-The misses that change what the module teaches: E6 and E11 (at this size,
+The misses that change what the module teaches, numbered as in the
+scorecard: E6 and E11 (at this size,
 equal compute leaves the diffusion model writing non-words; six times the
 compute is needed for words), E9 (a bidirectional view only helps at the gap's
 edges), and E31 (the data-repeat crossover holds at equal epochs, but not
 against a twin stopped at its best).
 
 ## Run it
+
+```bash
+cd modules/33-text-by-denoising/python
+```
+
+```bash
+uv sync
+```
+
+The corpus is module 04's tiny-shakespeare (1,115,394 characters, 65
+distinct), copied into [`corpus/`](corpus/). `uv sync` installs Meta's `flow_matching` 1.0.10 from PyPI for section 6 (CC
+BY-NC licence; it imports `tqdm` without declaring it, so the project adds it).
+
+Each process logs its time and peak memory to [`results/guards.jsonl`](results/guards.jsonl):
+
+| Script | Processes | Longest | Total | Peak RSS | Peak MPS driver |
+|---|---|---|---|---|---|
+| `src/flow2d.py` | 1 | 0.15 min | 0.15 min | 0.32 GB | 0 (CPU) |
+| `src/train.py --main`: ar, mdm | 2 | 3.99 min | 7.0 min | 0.51 GB | 1.09 GB |
+| `src/train.py --main`: bd4, bd16 | 7 | 4.53 min | 27.3 min | 0.50 GB | 2.07 GB |
+| `src/train.py --main`: mdm6x | 7 | 4.53 min | 28.5 min | 0.50 GB | 1.09 GB |
+| `src/train.py --repeat`, 100,000 characters (9 runs) | 9 | 3.45 min | 27.0 min | 0.50 GB | 1.09 GB |
+| `src/train.py --repeat`, whole split (2 runs) | 4 | 4.53 min | 17.1 min | 0.51 GB | 1.09 GB |
+| `src/train.py --repeat`, 800 epochs (1 run) | 3 | 4.53 min | 10.8 min | 0.50 GB | 1.09 GB |
+| `src/evaluate.py` | 1 | 0.50 min | 0.50 min | 0.45 GB | 3.06 GB |
+| `src/sample.py` | 1 | 0.29 min | 0.29 min | 0.55 GB | 1.06 GB |
+| `src/block.py` | 1 | 0.30 min | 0.30 min | 0.73 GB | 1.14 GB |
+| `src/library.py` | 1 | 0.58 min | 0.58 min | 0.64 GB | 0 (CPU) |
+
+Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, while other
+jobs shared the machine. MPS training is not bit-for-bit repeatable; the CPU
+parts are.
 
 Each script prints its numbers and writes its JSON. Order matters: the
 measuring scripts load the checkpoints `train.py` writes to `artifacts/runs/`
@@ -533,6 +491,9 @@ uv run python src/export_explorable.py
 Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and runs in seconds on the CPU.
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
 
 - **(a) `exercise_a_masked_loss.py`**: write the masking process and the
   1/t-weighted loss; predict an untrained model's loss at three masking
@@ -577,6 +538,12 @@ library checks; and the explorable against the results.
 - draw block diffusion's attention pattern and say why its finished blocks can be cached;
 - read a data-repeat curve, and say what "diffusion beats autoregressive" did and did not mean here.
 
+## Next
+
+[Module 10](../10-agents/README.md) closes track 3 and part one. This module and
+the last two changed what the model reads or writes; module 10 changes what it
+does with its output: it acts.
+
 ## Links
 
 - Nie et al., [Large Language Diffusion Models](https://arxiv.org/abs/2502.09992) (2025): LLaDA
@@ -592,3 +559,70 @@ library checks; and the explorable against the results.
 - Austin et al., [Structured Denoising Diffusion Models in Discrete State-Spaces](https://arxiv.org/abs/2107.03006) (2021): D3PM
 - Chang et al., [MaskGIT: Masked Generative Image Transformer](https://arxiv.org/abs/2202.04200) (2022)
 - Zheng et al., [Masked Diffusion Models are Secretly Time-Agnostic Masked Models and Exploit Inaccurate Categorical Sampling](https://arxiv.org/abs/2409.02908) (2024): why the sampler draws in float64
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.3` and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.2`, which caps the GPU allocator at
+3.55 GB, under the module's 4 GB budget, and fixes torch at 4 threads.
+Training runs on the GPU (MPS) in processes of at most 270 seconds of
+training; a run saves itself and goes on in a new process.
+
+### Section 1, after the first run
+
+Two fixes went in after the first run, both in DDIM: the data estimate is
+clipped to ±3, and the noise estimate is recomputed from the clipped one.
+Without them DDIM diverged (points at 10⁸).
+
+### Written down before the runs
+
+[`results/expectations.json`](results/expectations.json) lists what we
+expected, written before any run whose numbers appear here, with what we had
+seen by then: a smoke test of the samplers on untrained networks, and a
+200-step pilot of three objectives (deleted, not reported). Two groups were
+added later, each before its own run, and say so in the file: E29 and E30,
+after `mdm`'s result, for `mdm6x`; E31, after the 200-epoch runs, for the
+800-epoch run. After the runs we changed two things in section 1 (DDIM's
+clip, and the ancestral sampler added beside DDIM), added the one-character
+check in section 2, and fixed a logging slip in `train.py`: the 50-step loss
+average did not carry across chunks, so the committed logs hold one short
+average per chunk, which `figures.py` drops. No model or measurement changed.
+
+Twenty-one met, ten missed. Rows E9 to E13 measure `mdm`, not `mdm6x`.
+
+| | Expected | Measured | Verdict |
+|---|---|---|---|
+| E1 | one step collapses toward the centre: spread under 0.3, W1 above 0.3 (both samplers) | flow matching: 0.13, 0.79; DDIM: spread 1.88, points on the ±3 clip | missed (the DDIM half) |
+| E2 | flow matching W1 under 0.05 at 16 steps, under 0.04 at 64 | 0.062, 0.060 | missed |
+| E3 | at 4 steps flow matching beats DDIM | 0.127 against 0.580 | met |
+| E4 | flow matching's paths straighter than DDIM's, under 1.2 | 1.81 against 1.41 | missed |
+| E5 | the twin within 0.08 of module 04's 1.725 | 1.748 | met |
+| E6 | diffusion bound 0.15 to 0.6 above the twin | 0.81 above | missed |
+| E7 | left to right below the bound; right to left within 0.1 of left to right | 2.521 < 2.562; 2.493 | met |
+| E8 | random order within 0.05 of the bound | 2.557 against 2.562 | met |
+| E9 | both sides beats the twin by 10 points on the gap; left only within 5 | 0.117 against 0.144; 0.095 | missed |
+| E10 | one step: word score under 0.3, judge NLL above 3 | 0.13, 5.74 | met |
+| E11 | word score rises with steps; random at 128 within 0.1 of the twin's lines | mdm random flat at 0.13 to 0.19; 0.16 against 0.74 | missed |
+| E12 | at 4 to 16 steps confidence beats random by 0.1 | +0.13, +0.28, +0.28 | met |
+| E13 | at 128 steps confidence repeats more than random | distinct 4-grams 0.08 against 0.88 | met |
+| E14 | bound orders ar < bd4 < bd16 < mdm | 1.748 < 2.148 < 2.373 < 2.562 | met |
+| E15 | cache and no cache agree at 99% of positions | 100% | met |
+| E16 | bd16 with cache at least twice as fast as mdm | 0.33 s against 1.10 s | met |
+| E17 | bd16's word score at least mdm's | 0.56 against 0.62 | missed |
+| E18 | 100,000 characters: the twin's best before epoch 32, rising 0.2 by 200 | best at 64; rise 0.25 | missed (the timing half) |
+| E19 | the diffusion bound stays within 0.03 of its lowest value until epoch 64 (read as: never 0.03 above its best so far) | it never rose | met |
+| E20 | at epoch 200 the diffusion bound below the twin | 2.498 against 2.538 | met |
+| E21 | the twin's best below diffusion's best by 0.05 | 2.287 against 2.498 | met |
+| E22 | dropout 0.3: lower best than dropout 0.1, smaller rise | 2.346 against 2.287; no rise | missed (the first half) |
+| E23 | whole split: no crossover by epoch 64 | twin ahead at every mark | met |
+| E24 | library loss equals ours with carry-over, differs without | 2.4 × 10⁻⁷; 5.52 against 2.60 | met |
+| E25 | library sampler within 0.05 of ours at 128 steps | 0.140 against 0.152 | met |
+| E26 | re-typed LLaDA sampler equals ours | equal at 16 and 128 steps | met |
+| E27 | LLaDA's semi-autoregressive mdm below trained bd16 by 0.03 | 0.48 against 0.56 | met |
+| E28 | library path and Euler solver equal ours | gap 0 | met |
+| E29 | mdm6x bound at most 2.15 | 2.060 | met |
+| E30 | mdm6x random-order lines at 128 steps: word score at least 0.4 | 0.42 | met |
+| E31 | 800 epochs on 100,000 characters: diffusion below the twin's best | 2.339 against 2.287 | missed |

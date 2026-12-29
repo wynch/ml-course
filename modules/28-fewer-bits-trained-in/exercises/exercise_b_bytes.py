@@ -8,7 +8,7 @@ ternary model than the 4-bit one? What share of the ternary file sits outside
 the block matrices? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_bytes.py
-    uv run pytest tests/test_solutions.py -k bytes -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k bytes -v
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def model_bytes(d: int, n_layer: int, weight_bits: float, meta_bytes_per_weight:
     four biases (3d + d + 4d + d = 9d), and the final LayerNorm (2d).
     """
     # TODO(you): lin, the block weights; other, every other parameter; then the bytes.
-    ...
+    raise NotImplementedError("exercise_b_bytes.py: model_bytes is not written yet")
 
 
 def width_for(budget: float, n_layer: int, weight_bits: float, meta: float, step: int = 32) -> int:

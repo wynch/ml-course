@@ -9,7 +9,7 @@ same vector, what is the loss for B = 256? (Hint: what does a softmax over
 2B - 1 equal numbers give?) Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_nt_xent.py
-    uv run pytest tests/test_solutions.py -k nt_xent -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k nt_xent -v
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ def nt_xent(z1: torch.Tensor, z2: torch.Tensor, tau: float) -> torch.Tensor:
     sim = ...
     # TODO(you): the index of each view's partner: view i <-> view i + B.
     partner = ...
+    raise NotImplementedError("exercise_a_nt_xent.py: nt_xent is not written yet")  # delete this line once it is
     return F.cross_entropy(sim, partner)
 
 

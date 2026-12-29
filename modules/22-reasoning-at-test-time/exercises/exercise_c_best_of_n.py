@@ -13,7 +13,7 @@ Predict before you run: at n = 8, which beats plain majority vote, if either?
 Reads results/analysis.json; no model. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_best_of_n.py
-    uv run pytest tests/test_solutions.py -k best -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k best -v
 """
 
 from __future__ import annotations
@@ -30,13 +30,13 @@ from common import read_results  # noqa: E402
 def best_of(answers: list[str | None], scores: list[float]) -> str | None:
     """The answer of the highest-scored sample; ties go to the earliest."""
     # TODO(you): one max() over the indices.
-    ...
+    raise NotImplementedError("exercise_c_best_of_n.py: best_of is not written yet")
 
 
 def weighted_vote(answers: list[str | None], scores: list[float]) -> str | None:
     """Each sample adds its score to its answer; the heaviest answer wins, ties to the one seen first."""
     # TODO(you): like vote(), but sum scores instead of counting; skip None answers.
-    ...
+    raise NotImplementedError("exercise_c_best_of_n.py: weighted_vote is not written yet")
 
 
 def is_right(a: str | None, gold: str) -> bool:

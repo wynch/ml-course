@@ -137,7 +137,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <body>
 <header class="topbar">
   <h1>Quiz · Learning from preferences</h1>
-  <span class="pill">Module 17 · Other recipes</span>
+  <span class="pill">Module 17 · Signal and memory</span>
   <span class="spacer"></span>
   <a class="back" href="index.html">← All quizzes</a>
 </header>
@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -208,14 +209,14 @@ const QUESTIONS = [
     id: "q2", kind: "single", tag: "conceptual", topic: "What Bradley-Terry identifies",
     text: "You fit Bradley-Terry scores, then add 5 to every item's score. What changes?",
     options: [
-      "Nothing: every probability depends only on a difference of scores, so the fit fixes the mean by convention.",
-      "Every item becomes more likely to win.",
-      "The loss rises by 5 nats.",
-      "The ranking flips for items with negative scores."
+      "Nothing: a win probability depends only on the difference of two scores.",
+      "Every win probability moves closer to 1, since σ grows with its input.",
+      "The loss rises by 5 nats, one for each point added.",
+      "The ranking flips for items whose score goes from negative to positive."
     ],
     answer: 0,
     explain: "σ((s<sub>i</sub> + 5) − (s<sub>j</sub> + 5)) = σ(s<sub>i</sub> − s<sub>j</sub>). The data cannot tell the " +
-             "two apart, so the script subtracts the mean after each step. In DPO the same fact makes β log Z(x) cancel.",
+             "two apart, so the script fixes the mean by convention: it subtracts it after each step. In DPO the same fact makes β log Z(x) cancel.",
     source: "modules/17-learning-from-preferences/README.md §1 · python/src/bt_synthetic.py (fit_bt)"
   },
   /* ── 3 ───────────────────────────────────────────────── real numbers ── */
@@ -243,7 +244,7 @@ const QUESTIONS = [
       "<code>-F.logsigmoid(beta * (pi_w - pi_l))</code>",
       "<code>-F.logsigmoid(beta * ((pi_w - ref_w) - (pi_l - ref_l)))</code>",
       "<code>F.logsigmoid(beta * ((pi_w - ref_w) - (pi_l - ref_l)))</code>",
-      "<code>-(pi_w - ref_w) + beta * (pi_l - ref_l)</code>"
+      "<code>-F.logsigmoid(beta * (pi_w - ref_w)) - F.logsigmoid(beta * (ref_l - pi_l))</code>"
     ],
     answer: 1,
     explain: "Bradley-Terry's −log σ(r<sub>w</sub> − r<sub>l</sub>), with each reward β times the reply's log-ratio " +
@@ -257,13 +258,13 @@ const QUESTIONS = [
     text: "The best policy under “reward minus β·KL to the reference” is π* = π<sub>ref</sub>·exp(r/β)/Z(x). " +
           "Solving for r gives β log(π*/π<sub>ref</sub>) + β log Z(x). Why can DPO ignore Z(x), which no one can compute?",
     options: [
-      "Z(x) is 1 for any trained model.",
-      "LoRA keeps Z(x) fixed.",
+      "Z(x) normalises π<sub>ref</sub>, and a softmax already makes that sum 1.",
+      "LoRA trains so few weights that Z(x) hardly moves.",
       "β is small enough to make β log Z(x) negligible.",
-      "Bradley-Terry only uses the difference of two rewards for the same prompt, so β log Z(x) cancels."
+      "The two replies of a pair share the prompt x, so β log Z(x) cancels."
     ],
     answer: 3,
-    explain: "Both replies in a pair share the prompt x, so they share Z(x). Only differences enter Bradley-Terry, " +
+    explain: "The same x means the same Z(x), and only the difference of two rewards enters Bradley-Terry, " +
              "as question 2 showed for item scores.",
     source: "modules/17-learning-from-preferences/README.md §2"
   },
@@ -273,13 +274,13 @@ const QUESTIONS = [
     text: "<b>Predict.</b> Before DPO's first step, the LoRA adapter's B matrices are zero. What does TRL report " +
           "as <code>rewards/accuracies</code> on held-out pairs?",
     options: [
-      "0.5: half the pairs are right by chance.",
-      "The reference model's own preference, 0.47.",
-      "0: every implicit reward is exactly 0, every pair is a tie, and TRL counts a tie as wrong.",
-      "1: the chosen reply always starts ahead."
+      "0.5: with nothing learned yet, half the pairs are right by chance.",
+      "0.47: the policy still prefers the replies the reference prefers.",
+      "0: every pair is a tie, and TRL counts a tie as wrong.",
+      "1: the chosen reply starts ahead, and training has to keep it there."
     ],
     answer: 2,
-    explain: "With the policy equal to the reference every log-ratio is 0, so “before” accuracy is undefined; " +
+    explain: "With the policy equal to the reference every log-ratio, and so every implicit reward, is exactly 0, so “before” accuracy is undefined; " +
              "TRL's strict “chosen > rejected” gives 0, and every pair's loss is log 2. The useful baseline is the " +
              "reference's own log-prob preference: 0.47 on the 200 held-out pairs.",
     source: "modules/17-learning-from-preferences/results/dpo_full.json → heldout.implicit_reward_accuracy_before"
@@ -306,10 +307,10 @@ const QUESTIONS = [
     text: "Before training, the reference model gives the chosen reply the higher total log-probability on only 47% " +
           "of held-out pairs: 14% when the chosen reply is the longer one, 88% when it is the shorter. Why?",
     options: [
-      "The reference model was trained to prefer rejected replies.",
-      "A sum of per-token log-probabilities falls with every token, so the shorter reply nearly always scores higher.",
-      "The held-out pairs are mislabelled.",
-      "The chat template adds tokens only to the chosen reply."
+      "The reference model was trained to prefer the replies GPT-4 rejected.",
+      "Each token lowers the sum, so the shorter reply nearly always wins.",
+      "The held-out pairs store chosen and rejected the wrong way round.",
+      "The chat template adds tokens only to the chosen reply, which lowers its sum."
     ],
     answer: 1,
     explain: "Each token adds a negative number. DPO compares log-ratios to the reference, so this pull cancels " +
@@ -336,16 +337,16 @@ const QUESTIONS = [
   /* ── 10 ────────────────────────────────────────────────── conceptual ── */
   {
     id: "q10", kind: "single", tag: "conceptual", topic: "Reading the DPO demo",
-    text: "Section 1's reward head prefers the old reply on most of the 32 prompts (after wins 39%), and the median " +
+    text: "Section 1's reward head prefers the old reply more often than the new one on the 32 prompts (after wins 39%, a tie counting half), and the median " +
           "perplexity under the reference moved 1.946 → 1.899. What can you conclude?",
     options: [
-      "DPO made the model worse.",
-      "DPO made the model more fluent.",
-      "Little: one run, one seed, an untuned learning rate, 32 prompts, and a judge that is weak (0.658) and leans on length.",
-      "The reward head is broken and should be discarded."
+      "DPO made the model worse: the old reply wins more often.",
+      "DPO made the model more fluent: its median perplexity fell.",
+      "Little: one seed, 32 prompts, and a judge that is weak itself.",
+      "The reward head is broken: a sound judge would prefer the new replies."
     ],
     answer: 2,
-    explain: "It is a demo, not a measurement. The mean perplexity rose (1.949 → 1.980) while the median fell, and " +
+    explain: "It is a demo, not a measurement: one run, one seed, an untuned learning rate, 32 prompts, and a judge that is weak (0.658) and leans on length. The mean perplexity rose (1.949 → 1.980) while the median fell, and " +
              "seven replies did not change at all. A measured comparison needs several seeds, a learning-rate sweep, " +
              "many more prompts and a stronger judge.",
     source: "modules/17-learning-from-preferences/results/dpo_full.json → generations · README.md §3",
@@ -363,7 +364,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -385,7 +386,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -689,5 +690,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

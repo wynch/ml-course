@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -220,12 +221,12 @@ const QUESTIONS = [
     text: "A group of 8 replies to one sum, all 8 right. What does this group add to the update?",
     options: [
       "A strong push up on all 8, since every one earned the reward.",
-      "Nothing: every advantage is the reward minus the group's mean, which is 0 for each.",
+      "Nothing: every reward equals the mean, so every advantage is 0.",
       "A push down, to keep the model from growing too sure.",
-      "It depends on the KL penalty."
+      "A push up on the shortest reply, the cheapest of the 8."
     ],
     answer: 1,
-    explain: "The group is its own baseline. Late in training most groups are all right: 55% to 61% of them over steps " +
+    explain: "The group is its own baseline: an advantage is the reward minus the group's mean. Late in training most groups are all right: 55% to 61% of them over steps " +
              "100 to 290. The push fades as the model improves, which is one reason the runs settle at about 1.4 nats " +
              "from the base.",
     source: "modules/26-rl-with-a-checker/python/src/rl.py (adv_group) · results/rl.json → arms.*.dead_groups_100_290"
@@ -277,10 +278,10 @@ const QUESTIONS = [
       "Because 128 samples are too few to estimate pass@k.",
       "Because the trained models are bigger than the base.",
       "Because the checker grades the steps as well as the answer.",
-      "Because the base already reaches 99.56% at k = 16 and gets every test sum right at least once in 128: there is no room above it."
+      "Because the base is near 100% already, with no room above it."
     ],
     answer: 3,
-    explain: "Every trained model also solves all 500 sums at least once, so no sum is lost. The result fits the reading " +
+    explain: "At k = 16 the base is already at 99.56%. In 128 tries it gets every one of the 500 test sums right at least once, and so does every trained model: no sum is lost. The result fits the reading " +
              "that RL picks among answers the base already gives; it cannot test whether something is lost. A harder " +
              "task, where the base misses sums even at large k, could.",
     source: "modules/26-rl-with-a-checker/results/rl.json → base.pass_at_k, arms.*.crossover · figures/passk.png",
@@ -315,9 +316,9 @@ const QUESTIONS = [
           "return per_seq.mean()",
     file: "modules/26-rl-with-a-checker/python/src/rl.py",
     options: [
-      "1/7 as large: each reply's push is shared among its own characters.",
+      "1/7 as large: a reply's push is shared by its characters.",
       "The same: every character gets the advantage.",
-      "7 times as large: longer replies carry more weight.",
+      "7 times as large: a longer reply carries more weight in the sum.",
       "Zero: wrong replies are not pushed."
     ],
     answer: 0,
@@ -330,14 +331,13 @@ const QUESTIONS = [
     id: "q9", kind: "single", tag: "conceptual", topic: "Why the coin's rate",
     text: "The random-reward control flips each coin with the batch's true success rate, not with 50%. Why?",
     options: [
-      "To make the control train faster.",
-      "So it hands out as many 1s as the checker would: the only difference left is whether the 1s land on right replies.",
+      "To make the control learn faster than a fair coin would.",
+      "So that it hands out as many 1s as the checker would.",
       "Because GRPO needs rewards between 0 and 1.",
-      "To match the clip of PPO."
+      "To keep the ratio inside PPO's clip range."
     ],
     answer: 1,
-    explain: "A control should change one thing. Same loop, same number of rewarded replies; only the link between " +
-             "reward and correctness is cut. Without the checker's link, the model fell from 59.1% to 4.6%.",
+    explain: "A control should change one thing. Same loop, same number of rewarded replies; the only difference left is whether the 1s land on right replies. Without the checker's link, the model fell from 59.1% to 4.6%.",
     source: "modules/26-rl-with-a-checker/python/src/rl.py (run) · README.md §3"
   },
   /* ── 10 ────────────────────────────────────────────────── conceptual ── */
@@ -347,12 +347,11 @@ const QUESTIONS = [
     options: [
       "RL with a checker teaches a small model to add numbers it could not add before.",
       "Random rewards help any model, as Shao et al. found.",
-      "Here, RL lifted pass@1 by about 35 points mostly by making a style the base already did well the default; it lost no test sum, and the test had no room to show a crossover.",
-      "GRPO is the best of the three methods."
+      "RL mostly turned a style the base already did well into the default.",
+      "GRPO is the best of the three methods on this task."
     ],
     answer: 2,
-    explain: "The worked share went from 24.7% to over 98%, and accuracy within that style moved from 91.2% to about " +
-             "95%. The base got every test sum right at least once in 128 tries before training. One task, one small " +
+    explain: "pass@1 rose by about 35 points. The worked share went from 24.7% to over 98%, and accuracy within that style moved from 91.2% to about 95%. The base got every test sum right at least once in 128 tries before training, so the test had no room to show a crossover; training lost none of these sums. One task, one small " +
              "model, 3 seeds.",
     source: "modules/26-rl-with-a-checker/README.md §2–3"
   }
@@ -390,7 +389,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -694,5 +693,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

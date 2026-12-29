@@ -167,6 +167,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -200,7 +201,7 @@ const QUESTIONS = [
              "still see the whole context — what shrinks is the <i>cached</i> state: 5·64 = 320 numbers of K " +
              "and V per token instead of 960, which is what makes long-context decoding affordable (module 07). " +
              "The tempting wrong answer is “3× cheaper attention”: the number of query-key dot products is " +
-             "unchanged, only the storage is.",
+             "unchanged, only the storage shrinks.",
     source: "modules/05-transformers-library/python/src/anatomy.py (SMOLLM2 config) · explorables/05-transformer-anatomy.html, “GQA is visible in the shapes”"
   },
   /* ── 2 ─────────────────────────────────────────────────── read-code ── */
@@ -258,7 +259,7 @@ const QUESTIONS = [
       "Layer 4 of 32, at 27% — the answer is present early and is only sharpened afterwards."
     ],
     answer: 1,
-    explain: "Layer 27 is the decision layer: <code>' Paris'</code> jumps from rank 148 to rank 1 at 71%, " +
+    explain: "Layer 27 is the decision layer: <code>' Paris'</code> jumps from rank 149 to rank 1 at 71%, " +
              "then sits at 98–99% from layer 28 to the end (98.5% at layer 32). The “layer 16 at 90%” " +
              "distractor is a real number from the same run — but that 90% belongs to <code>' psychiat'</code>, " +
              "a confident piece of nonsense. High confidence is not the same as the right answer.",
@@ -267,13 +268,13 @@ const QUESTIONS = [
   /* ── 5 ───────────────────────────────────────────────── conceptual ── */
   {
     id: "q5", kind: "single", tag: "conceptual", topic: "MPS vs CPU at batch 1",
-    text: "Exercise (c) times 64 greedy-decoded tokens at batch size 1 and finds <b>CPU at 29–32 tok/s " +
-          "beating MPS at 16–21 tok/s</b>. What explains it?",
+    text: "Exercise (c) times 64 greedy-decoded tokens at batch size 1 and finds <b>CPU at 29.4–32.5 tok/s " +
+          "beating MPS at 15.7–20.7 tok/s</b>. What explains it?",
     options: [
       "SmolLM2 is too large for the GPU's memory, so MPS falls back to swapping through the CPU anyway.",
       "MPS runs in float16 while the CPU path stays in float32, and the conversion cost dominates.",
       "The MPS backend does not implement the KV cache, so it recomputes attention from scratch each step.",
-      "Decoding one token is a tiny sequential matmul; at batch 1 the per-step kernel-launch overhead on MPS outweighs its throughput advantage."
+      "Each token is one tiny sequential job at batch 1, so on MPS the kernel launches cost more than the throughput gains."
     ],
     answer: 3,
     explain: "Autoregressive decode is a long chain of very small, dependent operations — there is nothing " +
@@ -292,7 +293,7 @@ const QUESTIONS = [
           "<b>Predict</b> the three counts on <span class=\"mono\">\"The capital of France is\"</span>, " +
           "where <code>' Paris'</code> holds 91%.",
     options: [
-      "top-k 5, top-p 1, min-p 1 — the two adaptive filters shrink to the one sure token; the count filter does not.",
+      "top-k 5, top-p 1, min-p 1 — the two adaptive filters shrink to the one sure token.",
       "top-k 5, top-p 14, min-p 5 — the settings fix the counts, whatever the prompt.",
       "top-k 5, top-p 1, min-p 5 — min-p is a count like top-k; only top-p adapts.",
       "top-k 1, top-p 1, min-p 1 — every filter collapses to greedy when the model is sure."
@@ -322,7 +323,7 @@ const QUESTIONS = [
       "The loop never terminates — nothing else bounds it.",
       "The output is unchanged, because <code>decode(..., skip_special_tokens=True)</code> already drops everything from the EOS token onward.",
       "It still stops cleanly but the answer becomes non-deterministic, since argmax over a finished sequence is undefined.",
-      "It runs on to the full <code>max_new_tokens</code>, appending whatever follows the end-of-turn marker — chat-template scaffolding and a fresh invented turn."
+      "It runs on to the full <code>max_new_tokens</code>, writing chat-template scaffolding and an invented new turn."
     ],
     answer: 3,
     explain: "<code>range(max_new_tokens)</code> already bounds the loop, so nothing hangs — the model simply " +
@@ -339,7 +340,7 @@ const QUESTIONS = [
           "(V 128,256 · H 2,048 · <code>intermediate</code> 11,008). <b>Predict</b> what the budget bar does.",
     options: [
       "Embeddings take over: the vocab grew 2.6×, so the embedding table becomes the largest single block.",
-      "The MLP share grows to ~79% and embeddings shrink to ~8.5% — the intermediate size grew faster than the hidden size.",
+      "The MLP share grows to ~79% and embeddings shrink to ~8.5%, because the MLP grew faster.",
       "The shares barely move: they are set by the architecture, not by the specific dimensions.",
       "Attention overtakes the MLP, because SmolLM3 has 36 layers instead of 32."
     ],
@@ -348,9 +349,9 @@ const QUESTIONS = [
              "beat the embedding table's ×2.6 vocab growth (embeddings only scale as <code>V·H</code>, and the " +
              "head is tied). So 65.2% → 79.2% MLP and 13.0% → 8.5% embeddings on a 3.08B total. The " +
              "“vocab grew, so embeddings dominate” answer is the classic misread — it is the ratio that matters, " +
-             "and every other term grew faster.",
+             "and the MLP grew about twice as fast (×10.3 against ×5.6).",
     source: "explorables/05-transformer-anatomy.html — budget() over the MODELS array · modules/05-transformers-library/python/src/anatomy.py (SMOLLM3 config)",
-    tryIt: { href: "../explorables/05-transformer-anatomy.html", label: "try it — switch models in panel 2" }
+    tryIt: { href: "../explorables/05-transformer-anatomy.html", label: "try it — switch models in panel 1" }
   },
   /* ── 9 ────────────────────────────────────── conceptual, multi ── */
   {
@@ -384,11 +385,11 @@ const QUESTIONS = [
     ],
     answer: 2,
     explain: "With a tied head, running an embedding vector back through the unembedding gives that same row " +
-             "a large score, here and usually the largest (a row with a much bigger norm could win instead) — the lens reads the last input token, <code>' of'</code>, at 100%, and " +
-             "<code>' Paris'</code> sits at rank 7,043. Layer 0 is a mirror: the stack has to do work before " +
+             "a large score, usually the largest, as it is here (a row with a much bigger norm could win instead). So the lens reads the last input token, <code>' of'</code>, at 100%, and " +
+             "<code>' Paris'</code> sits at rank 7,044. Layer 0 is a mirror: the stack has to do work before " +
              "the lens says anything. The tempting “weak Paris” answer assumes retrieval starts in the " +
              "embedding; the ranks say it does not.",
-    source: "explorables/05-transformer-anatomy.html — LENS row 0 = [0, \"' of'\", 1.000, 7043] · modules/05-transformers-library/python/src/logit_lens.py",
+    source: "explorables/05-transformer-anatomy.html — LENS row 0 = [0, \"' of'\", 1.000, 7043] (ranks from 0) · modules/05-transformers-library/python/src/logit_lens.py",
     tryIt: { href: "../explorables/05-transformer-anatomy.html", label: "try it — hover the lens strip in panel 3" }
   }
 ];
@@ -425,7 +426,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -729,5 +730,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

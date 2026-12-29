@@ -9,7 +9,7 @@ decoder row. Which latent comes out on top, and does it come out at 40?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_sae_by_hand.py
-    uv run pytest tests/test_solutions.py -k by_hand -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k by_hand -v
 
 The download (151 MB) happens once; ``src/gpt2_sae.py`` already fetched it.
 """
@@ -39,12 +39,12 @@ def load_sae() -> dict[str, torch.Tensor]:
 def encode(sae: dict, x: torch.Tensor) -> torch.Tensor:
     """ReLU((x - b_dec) W_enc + b_enc): this SAE subtracts the decoder bias first."""
     # TODO(you): ReLU((x - b_dec) W_enc + b_enc).
-    ...
+    raise NotImplementedError("exercise_c_sae_by_hand.py: encode is not written yet")
 
 
 def decode(sae: dict, f: torch.Tensor) -> torch.Tensor:
     # TODO(you): f W_dec + b_dec.
-    ...
+    raise NotImplementedError("exercise_c_sae_by_hand.py: decode is not written yet")
 
 
 def main() -> None:

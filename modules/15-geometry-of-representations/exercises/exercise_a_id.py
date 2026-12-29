@@ -12,7 +12,7 @@ Predict before you run: on a curved 10-d cube with 5,000 points, will the two
 estimates land above 10, at 10, or below? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_id.py
-    uv run pytest tests/test_solutions.py -k id -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k id -v
 """
 
 from __future__ import annotations
@@ -31,13 +31,13 @@ def twonn(d: np.ndarray) -> float:
     """d (n, >= 2): sorted distances to each point's nearest neighbours. Returns TwoNN's d."""
     # TODO(you): mu = d[:, 1] / d[:, 0], sorted; keep the smallest 90%;
     # x = log(mu), y = -log(1 - i/n) for i = 1..keep; return (x @ y) / (x @ x).
-    ...
+    raise NotImplementedError("exercise_a_id.py: twonn is not written yet")
 
 
 def mle_k(d: np.ndarray, k: int) -> float:
     """Levina-Bickel at one k: 1 / mean over points and j < k of log(T_k / T_j)."""
     # TODO(you): T_k is column k-1, T_j the columns before it.
-    ...
+    raise NotImplementedError("exercise_a_id.py: mle_k is not written yet")
 
 
 def main() -> None:

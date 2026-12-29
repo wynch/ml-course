@@ -160,6 +160,7 @@ pre.code{font-family:var(--mono);font-size:.8rem;line-height:1.45;background:var
     <span class="spacer"></span>
     <span class="verdict" id="verdict"></span>
     <button id="reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
     <ul class="reviewlist" id="review" hidden></ul>
   </div>
 </div>
@@ -194,18 +195,17 @@ const QUESTIONS = [
       fusing actually buy?`,
     options: [
       `It removes the need to subtract the row max for numerical stability.`,
-      `The algebra collapses: no per-row (C, C) softmax Jacobian has to be built or multiplied — the gradient becomes one subtraction and a divide, and it is numerically cleaner.`,
+      `It spares building a (C, C) softmax Jacobian for every row of the batch.`,
       `Cross-entropy is not differentiable unless the softmax is folded into it.`,
       `Softmax has no derivative at its largest entry, and fusing sidesteps that.`
     ],
     answer: 1,
-    explain: `Composed separately you would form
-      <code>∂p_k/∂z_m = p_k(δ_km − p_m)</code> for every row and multiply it by
-      <code>∂L/∂p</code> — correct, but far more work and noisier. Fused, the two collapse to
-      <code>p − onehot</code>. The stability answer is the trap: <code>softmax()</code> in
-      <span class="mono">nn.py</span> still does
-      <code>logits - logits.max(axis=1, keepdims=True)</code> whether or not the loss is fused.
-      Softmax is smooth everywhere, so it has a derivative at every entry.`,
+    explain: `Composed separately you would form <code>∂p_k/∂z_m = p_k(δ_km − p_m)</code> for every row and
+      multiply it by <code>∂L/∂p</code> — correct, but far more work and noisier. Fused, the two
+      collapse to <code>p − onehot</code>: one subtraction, then a divide by N. The stability answer is
+      the trap: <code>softmax()</code> in <span class="mono">nn.py</span> still does <code>logits -
+      logits.max(axis=1, keepdims=True)</code> whether or not the loss is fused. Softmax is smooth
+      everywhere, so it has a derivative at every entry.`,
     src: `python/src/nn.py lines 92-135; derivation in exercises/ex_a_softmax_backward.py docstring`
   },
   {
@@ -257,18 +257,19 @@ def backward(self, grad_out: np.ndarray) -> np.ndarray:
         if i < len(sizes) - 2:  # ReLU between hidden layers, not after logits
             self.layers.append(ReLU())`,
     options: [
-      `Every logit would be clamped to ≥ 0, so the model could never push a class <em>below</em> the others by going negative — and every clamped logit would receive exactly zero gradient.`,
+      `Every logit would be clamped to ≥ 0, and a clamped one gets no gradient.`,
       `The forward output shape would change from (N, 10) to (N,).`,
       `<code>cross_entropy</code> would return NaN, because <code>log(0)</code> is undefined.`,
       `Nothing — softmax expects non-negative inputs anyway.`
     ],
     answer: 0,
-    explain: `Softmax is shift-invariant, but it is the <em>differences</em> between logits that set
-      the probabilities; putting a floor at 0 throws away half the range. Worse,
-      <code>ReLU.backward</code> multiplies by the <code>x &gt; 0</code> mask, so any logit sitting at
-      0 gets no gradient and can never come back. The NaN answer is the tempting one but it is wrong
-      twice over: softmax of an all-zero row is a uniform 0.1, and <code>cross_entropy</code> clips
-      probabilities to <code>1e-12</code> before taking the log anyway.`,
+    explain: `Softmax is shift-invariant, but it is the <em>differences</em> between logits that set the
+      probabilities; with a floor at 0 the model can no longer push a class <em>below</em> the others by
+      going negative, and half the range is thrown away. Worse, <code>ReLU.backward</code> multiplies by
+      the <code>x &gt; 0</code> mask, so any logit sitting at 0 gets no gradient and can never come
+      back. The NaN answer is the tempting one but it is wrong twice over: softmax of an all-zero row is
+      a uniform 0.1, and <code>cross_entropy</code> clips probabilities to <code>1e-12</code> before
+      taking the log anyway.`,
     src: `python/src/nn.py lines 66-84 and 151-156`
   },
   {
@@ -351,15 +352,15 @@ def backward(self, grad_out: np.ndarray) -> np.ndarray:
       `It still reaches ~97%, just needing more epochs.`,
       `It overfits hard: ~100% train accuracy against ~60% validation.`,
       `Training diverges to NaN within a few epochs.`,
-      `It collapses to predicting a single class — with only two units, one large early step can kill both (the classic dying-ReLU failure).`
+      `It collapses and predicts a single class.`
     ],
     answer: 3,
-    explain: `A ReLU unit whose pre-activation is negative for every input is dead:
-      <code>ReLU.backward</code> multiplies by <code>x &gt; 0</code>, so it never receives gradient
-      again. With two units there is no redundancy left to recover with. "Slower but fine" is the
-      tempting answer, and it <em>is</em> true for tanh — switch the activation and even
-      <code>hidden = 2</code> manages ~88%, because tanh units never die. With ReLU you need about
-      3–4 units for ~85–90%, and 6 or more before it really fits.`,
+    explain: `A ReLU unit whose pre-activation is negative for every input is dead: <code>ReLU.backward</code>
+      multiplies by <code>x &gt; 0</code>, so it never receives gradient again. With only two units, one
+      large early step can kill both, and there is no redundancy left to recover with: the classic
+      dying-ReLU failure. "Slower but fine" is the tempting answer, and it <em>is</em> true for tanh —
+      switch the activation and even <code>hidden = 2</code> manages ~88%, because tanh units never die.
+      With ReLU you need about 3–4 units for ~85–90%, and 6 or more before it really fits.`,
     src: `explorables/02-nn-playground.html — "What to notice", second bullet`,
     tryIt: `try it — set activation ReLU, hidden size 2, and restart a few seeds`
   },
@@ -375,7 +376,7 @@ def backward(self, grad_out: np.ndarray) -> np.ndarray:
       <code>μ = 0.9</code> step like, and what do you see if you move the slider there?`,
     options: [
       `About <code>lr·μ</code> = 0.27 — indistinguishable from 0.3, so nothing changes.`,
-      `About <code>lr/(1 − μ)</code> = 3.0 along a steady slope — large enough that the run spikes, as the earlier Python run did.`,
+      `About <code>lr/(1 − μ)</code> = 3.0 — ten times the rate, and the loss spikes.`,
       `About <code>lr²/(1 − μ)</code> = 0.9 — a bit faster, still comfortably stable.`,
       `Momentum changes only the direction of the step, never its size.`
     ],
@@ -403,7 +404,7 @@ def backward(self, grad_out: np.ndarray) -> np.ndarray:
     options: [
       `The 2 counts the weight matrix and the bias vector, which are initialized together.`,
       `Dividing by <code>in_features</code> normalizes each row of <code>W</code> so it sums to 1.`,
-      `Summing <code>in_features</code> independent products gives a variance proportional to fan-in, so <code>1/fan_in</code> holds it fixed — and ReLU zeroes about half its inputs, so the extra factor 2 restores the variance that loses.`,
+      `<code>2/fan_in</code> cancels two effects: variance grows with fan-in, and ReLU halves it.`,
       `It matches the factor 2 that appears in the softmax + cross-entropy gradient.`
     ],
     answer: 2,
@@ -481,7 +482,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { text: "solid — move on", cls: "good" };
   if (score >= 6) return { text: "review the flagged topics", cls: "mid" };
-  return { text: "re-run the module notebook first", cls: "low" };
+  return { text: "re-run the module's code first", cls: "low" };
 }
 /* answer-key balance: no option position may be correct more than 4 times
    across the single-choice questions. */
@@ -734,5 +735,6 @@ document.getElementById("reset").addEventListener("click", () => {
 QUESTIONS.forEach(q => { if (isLocked(q)) reveal(q); });
 refreshBar();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

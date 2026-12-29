@@ -1,0 +1,109 @@
+{
+ "what": "brute-force search for a shortest proof against one check of that proof",
+ "time_cap_seconds": 60.0,
+ "check_repeats": 20000,
+ "goals": [
+  {
+   "goal": "A → A",
+   "formulas_in_goal": 2,
+   "found": true,
+   "proof_steps": 2,
+   "candidates_tried": 2,
+   "search_seconds": 1.808302477002144e-05,
+   "check_seconds": 2.665000036358833e-07,
+   "search_over_check": 67.85375055652202,
+   "proof": "Lam(name='x0', prop=Atom(name='A'), body=Var(name='x0'))"
+  },
+  {
+   "goal": "A → B → A",
+   "formulas_in_goal": 4,
+   "found": true,
+   "proof_steps": 3,
+   "candidates_tried": 28,
+   "search_seconds": 4.350021481513977e-05,
+   "check_seconds": 7.059021038003266e-07,
+   "search_over_check": 61.62358007002676,
+   "proof": "Lam(name='x0', prop=Atom(name='A'), body=Lam(name='x1', prop=Atom(name='B'), body=Var(name='x0')))"
+  },
+  {
+   "goal": "A ∧ B → A",
+   "formulas_in_goal": 4,
+   "found": true,
+   "proof_steps": 3,
+   "candidates_tried": 14,
+   "search_seconds": 4.116701893508434e-05,
+   "check_seconds": 4.970166482962668e-07,
+   "search_over_check": 82.8282494685069,
+   "proof": "Lam(name='x0', prop=And(left=Atom(name='A'), right=Atom(name='B')), body=Fst(pair=Var(name='x0')))"
+  },
+  {
+   "goal": "A → (A → B) → B",
+   "formulas_in_goal": 5,
+   "found": true,
+   "proof_steps": 5,
+   "candidates_tried": 490,
+   "search_seconds": 0.002964709186926484,
+   "check_seconds": 1.0899874963797629e-06,
+   "search_over_check": 2719.947886350385,
+   "proof": "Lam(name='x0', prop=Atom(name='A'), body=Lam(name='x1', prop=Imp(left=Atom(name='A'), right=Atom(name='B')), body=App(fn=Var(name='x1'), arg=Var(name='x0'))))"
+  },
+  {
+   "goal": "A ∧ B → B ∧ A",
+   "formulas_in_goal": 5,
+   "found": true,
+   "proof_steps": 6,
+   "candidates_tried": 745,
+   "search_seconds": 0.0011392920278012753,
+   "check_seconds": 1.3667728984728455e-06,
+   "search_over_check": 833.5635196412334,
+   "proof": "Lam(name='x0', prop=And(left=Atom(name='A'), right=Atom(name='B')), body=Pair(left=Snd(pair=Var(name='x0')), right=Fst(pair=Var(name='x0'))))"
+  },
+  {
+   "goal": "A ∨ B → B ∨ A",
+   "formulas_in_goal": 5,
+   "found": true,
+   "proof_steps": 7,
+   "candidates_tried": 37380,
+   "search_seconds": 0.1394139169715345,
+   "check_seconds": 1.582277100533247e-06,
+   "search_over_check": 88109.67239843783,
+   "proof": "Lam(name='x0', prop=Or(left=Atom(name='A'), right=Atom(name='B')), body=Case(scrutinee=Var(name='x0'), left_name='x1', left=Inr(left=Atom(name='B'), proof=Var(name='x1')), right_name='x1', right=Inl(proof=Var(name='x1'), right=Atom(name='A'))))"
+  },
+  {
+   "goal": "(A → B) → (B → C) → A → C",
+   "formulas_in_goal": 8,
+   "found": true,
+   "proof_steps": 8,
+   "candidates_tried": 1427524,
+   "search_seconds": 6.10096808290109,
+   "check_seconds": 2.5776687427423895e-06,
+   "search_over_check": 2366854.9731530873,
+   "proof": "Lam(name='x0', prop=Imp(left=Atom(name='A'), right=Atom(name='B')), body=Lam(name='x1', prop=Imp(left=Atom(name='B'), right=Atom(name='C')), body=Lam(name='x2', prop=Atom(name='A'), body=App(fn=Var(name='x1'), arg=App(fn=Var(name='x0'), arg=Var(name='x2'))))))"
+  },
+  {
+   "goal": "(A → B → C) → A ∧ B → C",
+   "formulas_in_goal": 8,
+   "found": false,
+   "proof_steps": null,
+   "candidates_tried": 12726272,
+   "search_seconds": 60.414137084037066,
+   "sizes_finished": 8
+  },
+  {
+   "goal": "(A → B) → (B → C) → (C → D) → A → D",
+   "formulas_in_goal": 11,
+   "found": false,
+   "proof_steps": null,
+   "candidates_tried": 15478784,
+   "search_seconds": 68.82949679112062,
+   "sizes_finished": 7
+  }
+ ],
+ "guard": {
+  "script": "search.py",
+  "minutes": 2.32,
+  "peak_rss_gb": 3.92,
+  "peak_metal_gb": 0.0,
+  "machine": "arm64 26.6.2"
+ }
+}

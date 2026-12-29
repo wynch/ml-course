@@ -6,6 +6,8 @@ a **manual, hand-derived backward pass**, a real **mini-batch SGD training
 loop**, and two things to train it on — 2D toy datasets you can *watch* learn,
 and **FashionMNIST** loaded from the Hugging Face Hub. No PyTorch: the whole
 point is to derive backprop yourself and see it work on real images.
+For track 1's question, this is the "learning from examples" half at full size:
+a network learns from 18,000 images and is scored on 10,000 it never saw.
 
 **🕹 Interactive:** [Neural-net playground](../../explorables/02-nn-playground.html) —
 this module's from-scratch net, ported to JavaScript and training live on two
@@ -35,7 +37,12 @@ By the end you will be able to:
 The signature visual — an MLP bending its decision boundary around `make_moons`
 as training proceeds (one frame every four epochs; an **epoch** is one pass over
 the training set). The run uses `SGD(lr=0.1, momentum=0.9)`, as the explorable
-does, and ends at 97.5% on all 600 points (`results/toy.json`):
+does, and ends at 97.5% on all 600 points (`results/toy.json`).
+**Momentum** keeps a running velocity of past steps and adds each new gradient
+step to it, so the weights keep moving along directions the gradients agree on;
+`momentum=0.9` sets how much of the velocity carries over. **Adam**, the other
+optimizer in `optim.py`, also divides each weight's step by the size of its
+recent gradients; you write it in exercise (c).
 
 ![decision boundary animation](./figures/decision_boundary_moons.gif)
 
@@ -47,9 +54,16 @@ FashionMNIST — a sample of the raw data with labels:
 
 ![fashion samples](./figures/fashion_samples.png)
 
+**Guess first.** The net makes 25 passes over its training images, and its
+loss on them keeps falling. Does its loss on the images held out for
+validation fall just as long? If you think it stops, write down the epoch.
+
 Training and validation curves for the `784 → 256 → 10` MLP:
 
 ![training curves](./figures/fashion_curves.png)
+
+The validation loss swings up and down as it falls, is lowest at epoch 17, and
+never gets that low again; [It overfits](#it-overfits) says why.
 
 What the first layer *learned* — each tile is one hidden unit's 784 incoming
 weights reshaped to 28×28. Red/blue are positive/negative weights; you can see
@@ -147,6 +161,10 @@ Train the MLP on FashionMNIST to ≥85% test accuracy and emit all four figures:
 uv run python train_fashion.py
 ```
 
+To keep the run short, the script trains on a subset of FashionMNIST's training
+images and holds part of it out for validation, so 18,000 images train; the test
+set is the full 10,000.
+
 The FashionMNIST run downloads ~30MB the first time (cached under
 `~/.cache/huggingface`; nothing is committed to the repo). Representative
 output — the full test accuracy is printed at the end:
@@ -221,6 +239,10 @@ times them, then we compare against numpy's BLAS.
 cd ../zig && zig build run
 ```
 
+**Guess first.** Three hand-written Zig loops, compiled for speed, against one
+`@` in numpy, on the same two matrices. How many times faster than the
+plainest loop is numpy: 2, 20 or 500? Pick one.
+
 Representative results on an Apple M5 (Zig 0.16, `ReleaseFast`, single thread):
 
 | variant                        | time (ms) | GFLOP/s | speedup |
@@ -246,7 +268,8 @@ float32 images to match. The lesson about kernels holds either way.
 
 Skeletons in [`python/exercises/`](./python/exercises) with `# TODO(you):`
 markers; verified answers in [`python/solutions/`](./python/solutions). Each
-exercise runs standalone and tells you whether you got it right.
+exercise runs standalone, from `python/`. (a) and (c) check your code; (b) prints
+both test accuracies for you to compare.
 
 **(a) Derive & implement the softmax + cross-entropy backward.** The forward is
 given; you write the two-line gradient and pass the numerical gradient check.
@@ -303,6 +326,12 @@ of `optim.py`.
       loop, and why frameworks depend on BLAS-class kernels.
 - [ ] Spot overfitting in a train/validation curve and say what early stopping
       would keep.
+
+## Next
+
+[Module 03](../03-tokenization/README.md): this network read pixels, which are
+already numbers. To train on text you must first turn it into integer ids, and
+module 03 builds the tokenizer that does it.
 
 ## Links
 

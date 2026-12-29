@@ -159,6 +159,7 @@ pre.code{font-family:var(--mono);font-size:.8rem;line-height:1.45;background:var
     <span class="spacer"></span>
     <span class="verdict" id="verdict"></span>
     <button id="reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
     <ul class="reviewlist" id="review" hidden></ul>
   </div>
 </div>
@@ -194,16 +195,16 @@ const QUESTIONS = [
     options: [
       `Because forward values are only finalised on the way back — a node's <code>.data</code> is not correct until its consumers have run.`,
       `Because <code>+=</code> would otherwise double-count: running a node early adds the same gradient contribution twice.`,
-      `Because gradients accumulate with <code>+=</code>. A node's <code>.grad</code> is the complete <code>∂o/∂node</code> only once every consumer has added its share — and it is that <em>total</em> that gets multiplied by the local derivative and passed on.`,
+      `Because gradients accumulate with <code>+=</code>: until every consumer has added its share, the sum to pass on is incomplete.`,
       `Because the chain rule is a product of Jacobians and matrix multiplication does not commute, so the factors have to be applied left to right.`
     ],
     answer: 2,
-    explain: `Backward is message passing: each node multiplies the gradient that arrived from
-      above by its own local derivative and adds the result into each input. Visit a node before one
-      of its consumers has reported in and you hand on an incomplete sum.
-      The double-counting answer is tempting but has it backwards — <code>+=</code> is what makes
-      multiple consumers <em>correct</em>; the order is what makes the sum <em>complete</em> before
-      it is used. The forward pass is entirely finished before <code>backward()</code> is even called.`,
+    explain: `Backward is message passing: each node multiplies the gradient that arrived from above by its own
+      local derivative and adds the result into each input. Visit a node before one of its consumers has
+      reported in and you hand on an incomplete sum, not the full <code>∂o/∂node</code>. The
+      double-counting answer is tempting but has it backwards — <code>+=</code> is what makes multiple
+      consumers <em>correct</em>; the order is what makes the sum <em>complete</em> before it is used.
+      The forward pass is entirely finished before <code>backward()</code> is even called.`,
     src: `python/src/micrograd/engine.py — backward(), lines 129-147`
   },
   {
@@ -216,7 +217,7 @@ const QUESTIONS = [
       writes <code>self.grad += …</code>, never <code>self.grad = …</code>. Which situation makes the
       <code>+=</code> mandatory?`,
     options: [
-      `A node feeds more than one consumer — the same <code>Value</code> reused in two places — so its gradient is the sum over every path to the output.`,
+      `A node feeds more than one consumer, as when the same <code>Value</code> is reused in two places of one expression.`,
       `<code>backward()</code> seeds the root with <code>self.grad = 1.0</code>, and every later write has to preserve that seed.`,
       `Floating-point addition loses less precision than assignment.`,
       `<code>zero_grad()</code> needs a non-zero starting value to reset from.`
@@ -253,15 +254,15 @@ const QUESTIONS = [
       `Nothing here — the product rule really does use <code>self.data</code> on both lines; the bug is in <code>tanh</code>.`,
       `Both lines should multiply by <code>out.data</code> rather than <code>self.data</code>.`,
       `The two lines are in the wrong order: <code>other.grad</code> has to be updated before <code>self.grad</code>.`,
-      `The first line is wrong. Since <code>d(a·b)/da = b</code>, <code>self.grad</code> must accumulate <code>other.data * out.grad</code>.`
+      `The first line is wrong: <code>self.grad</code> must accumulate <code>other.data * out.grad</code>.`
     ],
     answer: 3,
-    explain: `Each factor receives the <em>other</em> factor times the incoming gradient — compare the
-      correct engine, whose <code>__mul__</code> reads <code>self.grad += other.data * out.grad</code>.
-      The "use <code>out.data</code>" answer is the trap, because <code>exp</code> really does use
-      <code>out.data</code> (it is its own derivative); for a product the local derivative is the
-      sibling's value, not the output's. Update order never matters: <code>+=</code> into two distinct
-      nodes commutes.`,
+    explain: `Each factor receives the <em>other</em> factor times the incoming gradient, since <code>d(a·b)/da
+      = b</code> — compare the correct engine, whose <code>__mul__</code> reads <code>self.grad +=
+      other.data * out.grad</code>. The "use <code>out.data</code>" answer is the trap, because
+      <code>exp</code> really does use <code>out.data</code> (it is its own derivative); for a product
+      the local derivative is the sibling's value, not the output's. Update order never matters:
+      <code>+=</code> into two distinct nodes commutes.`,
     src: `exercises/buggy_engine.py lines 30-40 vs python/src/micrograd/engine.py lines 49-59`
   },
   {
@@ -284,7 +285,7 @@ const QUESTIONS = [
     return out`,
     options: [
       `<code>out.grad</code> — the forward pass took the <code>else</code> branch at 0, so gradient passes straight through.`,
-      `<code>0.0</code> — <code>out.data</code> is <code>0.0</code>, and <code>(0.0 &gt; 0)</code> is <code>False</code>, so the incoming gradient is multiplied by zero.`,
+      `<code>0.0</code> — the mask <code>(out.data &gt; 0)</code> is <code>False</code> here, so the gradient is multiplied by zero.`,
       `<code>0.5 * out.grad</code> — the sub-gradient at the kink is conventionally the midpoint.`,
       `It raises, because ReLU is not differentiable at 0.`
     ],
@@ -311,7 +312,7 @@ const QUESTIONS = [
     options: [
       `1.3 × 10⁻⁴ — right at the script's PASS threshold`,
       `1.3 × 10⁻⁶ — the same order as <code>eps</code>`,
-      `1.3 × 10⁻¹⁰`,
+      `1.3 × 10⁻¹⁰ — rounding error, far below <code>eps</code>`,
       `1.3 × 10⁻¹⁶ — machine epsilon; the two agree bit for bit`
     ],
     answer: 2,
@@ -382,7 +383,7 @@ const QUESTIONS = [
       `it follows exactly the same path, just reaching the same minimum in fewer steps.`,
       `it reaches the same local minimum, but with a smoother, monotone loss curve.`,
       `it diverges — momentum always pushes the effective step past the stability edge.`,
-      `it can carry enough velocity to roll straight over the ridge and end up in a different basin.`
+      `it can carry enough speed to cross the ridge into a different basin.`
     ],
     answer: 3,
     explain: `Momentum is a velocity, not a larger single step:
@@ -407,17 +408,17 @@ const QUESTIONS = [
       the 100 steps. What is that buying?`,
     options: [
       `It keeps gradient magnitudes roughly constant from step to step.`,
-      `Large early steps to travel across the surface, then small late steps to settle into the minimum instead of bouncing around it.`,
+      `Large early steps to cover ground, then small late steps to settle.`,
       `It offsets the L2 regularization term, which grows as the weights grow.`,
       `It is required to keep the max-margin loss <code>(1 + −y·score).relu()</code> differentiable.`
     ],
     answer: 1,
-    explain: `Decay gives you both regimes in one run — the trade-off the explorable's decay checkbox
-      makes visible: a high fixed rate travels but never settles, a low fixed rate settles but crawls.
-      Here it takes the loss from 0.8047 at step 0 to 0.0151 at step 99, and accuracy from 76% to
-      100%. The regularization answer is tempting because <code>alpha = 1e-4</code> reg loss sits right
-      there in <code>make_loss</code>, but the schedule is a function of <code>k</code> alone and knows
-      nothing about the weights.`,
+    explain: `Decay gives you both regimes in one run — the trade-off the explorable's decay checkbox makes
+      visible: a high fixed rate travels but bounces around the minimum and never settles, a low fixed
+      rate settles but crawls. Here it takes the loss from 0.8047 at step 0 to 0.0151 at step 99, and
+      accuracy from 76% to 100%. The regularization answer is tempting because <code>alpha = 1e-4</code>
+      reg loss sits right there in <code>make_loss</code>, but the schedule is a function of
+      <code>k</code> alone and knows nothing about the weights.`,
     src: `python/scripts/train_moons.py lines 52-62; loss/accuracy re-verified by re-running it`
   },
   {
@@ -484,7 +485,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { text: "solid — move on", cls: "good" };
   if (score >= 6) return { text: "review the flagged topics", cls: "mid" };
-  return { text: "re-run the module notebook first", cls: "low" };
+  return { text: "re-run the module's code first", cls: "low" };
 }
 /* answer-key balance: no option position may be correct more than 4 times
    across the single-choice questions. */
@@ -737,5 +738,6 @@ document.getElementById("reset").addEventListener("click", () => {
 QUESTIONS.forEach(q => { if (isLocked(q)) reveal(q); });
 refreshBar();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

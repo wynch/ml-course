@@ -14,7 +14,7 @@ one level up: [`../README.md`](../README.md).
 - `src/length_bias.py`: section 4, length bias in the data, the reward head and DPO
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against the scripts; the results against the budget and the explorable
+- `tests/`: the solutions against the scripts; the results against the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 - `outputs/` (git-ignored): the trained LoRA adapters
 
 ## Quickstart

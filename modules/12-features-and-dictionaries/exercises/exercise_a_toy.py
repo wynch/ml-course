@@ -10,7 +10,7 @@ does the dense model (S = 0) keep? And the sparse one (S = 0.99)? Fill in the
 ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_toy.py
-    uv run pytest tests/test_solutions.py -k toy -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k toy -v
 """
 
 from __future__ import annotations
@@ -30,19 +30,19 @@ STEPS = 5000
 def toy_forward(W: torch.Tensor, b: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
     """One toy model: W (m, n), b (n,), x (batch, n). Returns ReLU(W^T W x + b), (batch, n)."""
     # TODO(you): h = x squeezed into m dimensions, then ReLU(h W + b).
-    ...
+    raise NotImplementedError("exercise_a_toy.py: toy_forward is not written yet")
 
 
 def toy_loss(W, b, x, importance) -> torch.Tensor:
     """Importance-weighted squared error, summed over features, averaged over the batch."""
     # TODO(you): sum over features of importance * squared error, mean over the batch.
-    ...
+    raise NotImplementedError("exercise_a_toy.py: toy_loss is not written yet")
 
 
 def represented(W: torch.Tensor, threshold: float = 0.5) -> int:
     """How many features have a column of norm above the threshold."""
     # TODO(you): count the columns W[:, i] whose norm is above the threshold.
-    ...
+    raise NotImplementedError("exercise_a_toy.py: represented is not written yet")
 
 
 def train_one(sparsity: float, seed: int = 0) -> torch.Tensor:

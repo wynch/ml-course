@@ -11,7 +11,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import i18n  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,52 +74,84 @@ GUIDES = [
     ),
     ("resources", "Resources and continuations", "Resources", "RESOURCES.md"),
     ("cloud", "Optional cloud lane", "Cloud lane", "CLOUD.md"),
+    ("project", "Run your own experiment", "Your own experiment", "PROJECT.md"),
+]
+
+# The tracks, in order. An id is stable: modules name their track by it, and
+# translations (i18n/reader.json) hang off it, so a display name can change.
+TRACKS = [
+    ("origins", "Origins", "An optional side track, best taken after Foundations: the classic math still running inside every model here."),
+    ("foundations", "Foundations", "Gradients, networks, and the tokenizer that feeds them."),
+    ("transformers", "Transformers & LLMs", "Build the block, evaluate it, adapt it, and run it fast."),
+    ("breadth", "Breadth", "Carry the same ideas into pixels and denoising, write text by denoising, then act."),
+    ("inside", "Looking inside", "Open a trained model while it runs: hooks, probes, patching, neurons, sparse dictionaries, vision and JEPA encoders, and the controls that test them."),
+    ("learning", "How learning works", "Watch training find a solution, measure the shape it leaves, learn without labels, keep the old while learning the new, and learn without a backward pass."),
+    ("recipes", "Signal and memory", "Train from preferences instead of labels, carry a state instead of attention, and write to it with the delta rule."),
+    ("why", "Scale and context", "Fit the curves that plan big models, and watch a model learn from its prompt."),
+    ("using", "Using models well", "Spend tokens on reasoning, tune the prompt like a weight, fetch the right passage, make a model smaller, and train one with fewer bits."),
+    ("acting", "Acting and planning", "Learn from reward, plan inside a model of the world, train a language model against a checker, evolve programs with a language model and a checker, set one against a proof kernel, alone and in a swarm, and learn a world model from pixels."),
 ]
 
 # Reading order, not number order: the lesson's Previous and Next buttons
-# follow this list (each track in turn; 22 and 34 come before 21, and modules
-# 26-35 sit inside their tracks).
+# follow this list (each track in turn; 33 comes before 10, 22 and 34 come
+# before 21, and modules 26-36 sit inside their tracks). The optional Origins
+# track keeps its first place in the list, though a learner takes it after
+# module 03: the buttons leave it out of the main line (01 has no Previous,
+# 03's Next is 04) and 00c's Next leads where SIDE_TRACKS says. The fifth
+# field is a track id from TRACKS.
+SIDE_TRACKS = {"origins": "04-attention-transformer"}
+
 MODULES = [
-    ("00a-perceptron", "The perceptron & least squares", "Perceptron", "modules/00a-perceptron/README.md", "Origins", 120, "00a-perceptron.html", "amber"),
-    ("00b-bayes-knn-pca", "Probability, neighbours, eigenvectors & clusters", "Bayes, k-NN, PCA & k-means", "modules/00b-bayes-knn-pca/README.md", "Origins", 150, "00b-pca.html", "amber"),
-    ("00c-kernels-hopfield", "Kernels, memory & the modern bridge", "Kernels & Hopfield", "modules/00c-kernels-hopfield/README.md", "Origins", 150, "00c-double-descent.html", "amber"),
-    ("01-autograd", "Autograd from scratch", "Autograd", "modules/01-autograd/README.md", "Foundations", 120, "01-gradient-descent.html", "violet"),
-    ("02-neural-networks", "Neural networks & the training loop", "Neural networks", "modules/02-neural-networks/README.md", "Foundations", 150, "02-nn-playground.html", "violet"),
-    ("03-tokenization", "Tokenization: from bytes to tokens", "Tokenization", "modules/03-tokenization/README.md", "Foundations", 120, "03-bpe-stepper.html", "violet"),
-    ("04-attention-transformer", "Attention & the transformer", "Attention", "modules/04-attention-transformer/README.md", "Transformers & LLMs", 180, "04-attention.html", "teal"),
-    ("05-transformers-library", "The transformers library", "Transformers", "modules/05-transformers-library/README.md", "Transformers & LLMs", 150, "05-transformer-anatomy.html", "teal"),
-    ("05a-data-evaluation", "Data & evaluation", "Data & evaluation", "modules/05a-data-evaluation/README.md", "Transformers & LLMs", 90, "05a-evaluation-lab.html", "orange"),
-    ("06-fine-tuning", "Fine-tuning: make the model yours", "Fine-tuning", "modules/06-fine-tuning/README.md", "Transformers & LLMs", 210, "06-lora-rank.html", "teal"),
-    ("07-inference-internals", "Inference internals", "Inference", "modules/07-inference-internals/README.md", "Transformers & LLMs", 210, "07-kv-cache.html", "teal"),
-    ("08-vision", "Vision: convolutions to ViTs", "Vision", "modules/08-vision/README.md", "Breadth", 180, "08-conv-vs-patches.html", "green"),
-    ("09-diffusion", "Diffusion: learning to denoise", "Diffusion", "modules/09-diffusion/README.md", "Breadth", 180, "09-diffusion.html", "green"),
-    ("10-agents", "Agents: models that act", "Agents", "modules/10-agents/README.md", "Breadth", 180, "10-agent-loop.html", "green"),
-    ("33-text-by-denoising", "Text by denoising", "Text by denoising", "modules/33-text-by-denoising/README.md", "Breadth", 75, "33-text-by-denoising.html", "green"),
-    ("11-inside-a-language-model", "Inside a language model", "Inside an LM", "modules/11-inside-a-language-model/README.md", "Looking inside", 150, "11-inside-a-language-model.html", "rose"),
-    ("12-features-and-dictionaries", "Features and dictionaries", "Features", "modules/12-features-and-dictionaries/README.md", "Looking inside", 150, "12-features-and-dictionaries.html", "rose"),
-    ("13-inside-vision-and-jepa", "Inside vision and JEPA models", "Inside vision", "modules/13-inside-vision-and-jepa/README.md", "Looking inside", 90, "13-inside-vision-and-jepa.html", "rose"),
-    ("32-is-the-explanation-real", "Is the explanation real?", "Is it real?", "modules/32-is-the-explanation-real/README.md", "Looking inside", 75, "32-is-the-explanation-real.html", "rose"),
-    ("14-how-training-finds-a-solution", "How training finds a solution", "Training dynamics", "modules/14-how-training-finds-a-solution/README.md", "How learning works", 90, "14-how-training-finds-a-solution.html", "blue"),
-    ("15-geometry-of-representations", "Geometry of representations", "Geometry", "modules/15-geometry-of-representations/README.md", "How learning works", 75, "15-geometry-of-representations.html", "blue"),
-    ("16-self-supervised-and-jepa", "Self-supervised learning and JEPA", "SSL and JEPA", "modules/16-self-supervised-and-jepa/README.md", "How learning works", 90, "16-self-supervised-and-jepa.html", "blue"),
-    ("29-learning-new-keeping-old", "Learning something new without losing the old", "Learning without losing", "modules/29-learning-new-keeping-old/README.md", "How learning works", 90, "29-learning-new-keeping-old.html", "blue"),
-    ("30-learning-without-a-backward-pass", "Learning without a backward pass", "Without a backward pass", "modules/30-learning-without-a-backward-pass/README.md", "How learning works", 80, "30-learning-without-a-backward-pass.html", "blue"),
-    ("17-learning-from-preferences", "Learning from preferences", "Preferences", "modules/17-learning-from-preferences/README.md", "Other recipes", 90, "17-learning-from-preferences.html", "rust"),
-    ("18-beyond-attention", "Beyond attention", "Recurrence and SSMs", "modules/18-beyond-attention/README.md", "Other recipes", 90, "18-beyond-attention.html", "rust"),
-    ("27-memory-as-a-matrix", "Memory as a matrix: the delta rule", "Memory as a matrix", "modules/27-memory-as-a-matrix/README.md", "Other recipes", 75, "27-memory-as-a-matrix.html", "rust"),
-    ("19-scaling-laws", "Scaling laws", "Scaling laws", "modules/19-scaling-laws/README.md", "Why they work", 60, "19-scaling-laws.html", "olive"),
-    ("20-in-context-learning", "In-context learning", "In-context learning", "modules/20-in-context-learning/README.md", "Why they work", 60, "20-in-context-learning.html", "olive"),
-    ("22-reasoning-at-test-time", "Reasoning at test time", "Reasoning at test time", "modules/22-reasoning-at-test-time/README.md", "Using models well", 75, "22-reasoning-at-test-time.html", "ochre"),
-    ("34-prompts-as-parameters", "Prompts as parameters", "Prompts as parameters", "modules/34-prompts-as-parameters/README.md", "Using models well", 90, "34-prompts-as-parameters.html", "ochre"),
-    ("21-retrieval-and-memory", "Retrieval and memory", "Retrieval", "modules/21-retrieval-and-memory/README.md", "Using models well", 75, "21-retrieval-and-memory.html", "ochre"),
-    ("23-compression", "Compression", "Compression", "modules/23-compression/README.md", "Using models well", 120, "23-compression.html", "ochre"),
-    ("28-fewer-bits-trained-in", "Fewer bits, trained in", "Fewer bits", "modules/28-fewer-bits-trained-in/README.md", "Using models well", 120, "28-fewer-bits-trained-in.html", "ochre"),
-    ("24-reinforcement-learning", "Reinforcement learning", "RL", "modules/24-reinforcement-learning/README.md", "Acting and planning", 75, "24-reinforcement-learning.html", "slate"),
-    ("25-world-models-and-planning", "World models and planning", "World models", "modules/25-world-models-and-planning/README.md", "Acting and planning", 60, "25-world-models-and-planning.html", "slate"),
-    ("26-rl-with-a-checker", "RL with a checker", "RL with a checker", "modules/26-rl-with-a-checker/README.md", "Acting and planning", 75, "26-rl-with-a-checker.html", "slate"),
-    ("35-evolution-with-an-llm-mutator", "Evolution with an LLM as the mutator", "LLM evolution", "modules/35-evolution-with-an-llm-mutator/README.md", "Acting and planning", 75, "35-evolution-with-an-llm-mutator.html", "slate"),
-    ("31-world-model-from-pixels", "A world model from pixels", "World model from pixels", "modules/31-world-model-from-pixels/README.md", "Acting and planning", 75, "31-world-model-from-pixels.html", "slate"),
+    ("00a-perceptron", "The perceptron & least squares", "Perceptron", "modules/00a-perceptron/README.md", "origins", 120, "00a-perceptron.html", "amber"),
+    ("00b-bayes-knn-pca", "Probability, neighbours, eigenvectors & clusters", "Bayes, k-NN, PCA & k-means", "modules/00b-bayes-knn-pca/README.md", "origins", 150, "00b-pca.html", "amber"),
+    ("00c-kernels-hopfield", "Kernels, memory & the modern bridge", "Kernels & Hopfield", "modules/00c-kernels-hopfield/README.md", "origins", 150, "00c-double-descent.html", "amber"),
+    ("01-autograd", "Autograd from scratch", "Autograd", "modules/01-autograd/README.md", "foundations", 120, "01-gradient-descent.html", "violet"),
+    ("02-neural-networks", "Neural networks & the training loop", "Neural networks", "modules/02-neural-networks/README.md", "foundations", 150, "02-nn-playground.html", "violet"),
+    ("03-tokenization", "Tokenization: from bytes to tokens", "Tokenization", "modules/03-tokenization/README.md", "foundations", 120, "03-bpe-stepper.html", "violet"),
+    ("04-attention-transformer", "Attention & the transformer", "Attention", "modules/04-attention-transformer/README.md", "transformers", 180, "04-attention.html", "teal"),
+    ("05-transformers-library", "The transformers library", "Transformers", "modules/05-transformers-library/README.md", "transformers", 150, "05-transformer-anatomy.html", "teal"),
+    ("05a-data-evaluation", "Data & evaluation", "Data & evaluation", "modules/05a-data-evaluation/README.md", "transformers", 90, "05a-evaluation-lab.html", "orange"),
+    ("06-fine-tuning", "Fine-tuning: make the model yours", "Fine-tuning", "modules/06-fine-tuning/README.md", "transformers", 210, "06-lora-rank.html", "teal"),
+    ("07-inference-internals", "Inference internals", "Inference", "modules/07-inference-internals/README.md", "transformers", 210, "07-kv-cache.html", "teal"),
+    ("08-vision", "Vision: convolutions to ViTs", "Vision", "modules/08-vision/README.md", "breadth", 180, "08-conv-vs-patches.html", "green"),
+    ("09-diffusion", "Diffusion: learning to denoise", "Diffusion", "modules/09-diffusion/README.md", "breadth", 180, "09-diffusion.html", "green"),
+    ("33-text-by-denoising", "Text by denoising", "Text by denoising", "modules/33-text-by-denoising/README.md", "breadth", 75, "33-text-by-denoising.html", "green"),
+    ("10-agents", "Agents: models that act", "Agents", "modules/10-agents/README.md", "breadth", 180, "10-agent-loop.html", "green"),
+    ("11-inside-a-language-model", "Inside a language model", "Inside an LM", "modules/11-inside-a-language-model/README.md", "inside", 150, "11-inside-a-language-model.html", "rose"),
+    ("12-features-and-dictionaries", "Features and dictionaries", "Features", "modules/12-features-and-dictionaries/README.md", "inside", 150, "12-features-and-dictionaries.html", "rose"),
+    ("13-inside-vision-and-jepa", "Inside vision and JEPA models", "Inside vision", "modules/13-inside-vision-and-jepa/README.md", "inside", 90, "13-inside-vision-and-jepa.html", "rose"),
+    ("32-is-the-explanation-real", "Is the explanation real?", "Is it real?", "modules/32-is-the-explanation-real/README.md", "inside", 75, "32-is-the-explanation-real.html", "rose"),
+    ("14-how-training-finds-a-solution", "How training finds a solution", "Training dynamics", "modules/14-how-training-finds-a-solution/README.md", "learning", 90, "14-how-training-finds-a-solution.html", "blue"),
+    ("15-geometry-of-representations", "Geometry of representations", "Geometry", "modules/15-geometry-of-representations/README.md", "learning", 75, "15-geometry-of-representations.html", "blue"),
+    ("16-self-supervised-and-jepa", "Self-supervised learning and JEPA", "SSL and JEPA", "modules/16-self-supervised-and-jepa/README.md", "learning", 90, "16-self-supervised-and-jepa.html", "blue"),
+    ("29-learning-new-keeping-old", "Learning something new without losing the old", "Learning without losing", "modules/29-learning-new-keeping-old/README.md", "learning", 90, "29-learning-new-keeping-old.html", "blue"),
+    ("30-learning-without-a-backward-pass", "Learning without a backward pass", "Without a backward pass", "modules/30-learning-without-a-backward-pass/README.md", "learning", 80, "30-learning-without-a-backward-pass.html", "blue"),
+    ("17-learning-from-preferences", "Learning from preferences", "Preferences", "modules/17-learning-from-preferences/README.md", "recipes", 90, "17-learning-from-preferences.html", "rust"),
+    ("18-beyond-attention", "Beyond attention", "Recurrence and SSMs", "modules/18-beyond-attention/README.md", "recipes", 90, "18-beyond-attention.html", "rust"),
+    ("27-memory-as-a-matrix", "Memory as a matrix: the delta rule", "Memory as a matrix", "modules/27-memory-as-a-matrix/README.md", "recipes", 75, "27-memory-as-a-matrix.html", "rust"),
+    ("19-scaling-laws", "Scaling laws", "Scaling laws", "modules/19-scaling-laws/README.md", "why", 60, "19-scaling-laws.html", "olive"),
+    ("20-in-context-learning", "In-context learning", "In-context learning", "modules/20-in-context-learning/README.md", "why", 60, "20-in-context-learning.html", "olive"),
+    ("22-reasoning-at-test-time", "Reasoning at test time", "Reasoning at test time", "modules/22-reasoning-at-test-time/README.md", "using", 75, "22-reasoning-at-test-time.html", "ochre"),
+    ("34-prompts-as-parameters", "Prompts as parameters", "Prompts as parameters", "modules/34-prompts-as-parameters/README.md", "using", 90, "34-prompts-as-parameters.html", "ochre"),
+    ("21-retrieval-and-memory", "Retrieval and memory", "Retrieval", "modules/21-retrieval-and-memory/README.md", "using", 75, "21-retrieval-and-memory.html", "ochre"),
+    ("23-compression", "Compression", "Compression", "modules/23-compression/README.md", "using", 120, "23-compression.html", "ochre"),
+    ("28-fewer-bits-trained-in", "Fewer bits, trained in", "Fewer bits", "modules/28-fewer-bits-trained-in/README.md", "using", 120, "28-fewer-bits-trained-in.html", "ochre"),
+    ("24-reinforcement-learning", "Reinforcement learning", "RL", "modules/24-reinforcement-learning/README.md", "acting", 75, "24-reinforcement-learning.html", "slate"),
+    ("25-world-models-and-planning", "World models and planning", "World models", "modules/25-world-models-and-planning/README.md", "acting", 60, "25-world-models-and-planning.html", "slate"),
+    ("26-rl-with-a-checker", "RL with a checker", "RL with a checker", "modules/26-rl-with-a-checker/README.md", "acting", 75, "26-rl-with-a-checker.html", "slate"),
+    ("35-evolution-with-an-llm-mutator", "Evolution with an LLM as the mutator", "LLM evolution", "modules/35-evolution-with-an-llm-mutator/README.md", "acting", 75, "35-evolution-with-an-llm-mutator.html", "slate"),
+    ("36-proofs-a-machine-can-check", "Proofs a machine can check", "Lean proofs", "modules/36-proofs-a-machine-can-check/README.md", "acting", 100, "36-proofs-a-machine-can-check.html", "slate"),
+    ("31-world-model-from-pixels", "A world model from pixels", "World model from pixels", "modules/31-world-model-from-pixels/README.md", "acting", 75, "31-world-model-from-pixels.html", "slate"),
 ]
+
+# A long lesson may go on in a second part: a page of its own, after the first.
+# The two stay one module, with one quiz, one explorable and one completion.
+#   module id: (id, title, short title, file, minutes)
+# The file is modules/<module>/PART-2.md, its translations beside it. The
+# minutes are the second part's share of the module's, which stay the total.
+SECOND_PARTS: dict[str, tuple[str, str, str, str, int]] = {
+    "36-proofs-a-machine-can-check": ("36-a-swarm-on-a-blueprint", "A swarm on a blueprint, and the frontier", "A swarm of provers", "modules/36-proofs-a-machine-can-check/PART-2.md", 40),
+}
 
 QUIZZES = {
     "01-autograd": [
@@ -123,8 +159,8 @@ QUIZZES = {
             "id": "chain-rule",
             "prompt": "In reverse-mode autodiff, what flows backward along each edge?",
             "choices": [
-                "The original input value",
-                "A local derivative multiplied by the gradient arriving from downstream",
+                "The input value that the node received on the forward pass",
+                "The incoming gradient times the local derivative",
                 "A fresh numerical approximation of the entire function",
             ],
             "correct": 1,
@@ -134,9 +170,9 @@ QUIZZES = {
             "id": "topology",
             "prompt": "Why process the graph in reverse topological order?",
             "choices": [
-                "So every node has received all downstream gradient contributions before it propagates",
-                "Because Python recursion requires it",
-                "To keep the forward values sorted numerically",
+                "So each node has its full gradient before it propagates",
+                "Because Python's recursion only works in that order",
+                "To keep the forward values sorted from smallest to largest",
             ],
             "correct": 0,
             "explanation": "A parent must wait until every consumer has contributed to its gradient. Reverse topological order guarantees that dependency.",
@@ -145,12 +181,12 @@ QUIZZES = {
             "id": "gradcheck",
             "prompt": "A finite-difference gradient check is primarily useful for…",
             "choices": [
-                "Making training faster",
-                "Finding mistakes in analytic backward rules",
+                "Replacing backpropagation in large networks",
+                "Finding mistakes in the backward rules",
                 "Selecting the best hidden-layer width",
             ],
             "correct": 1,
-            "explanation": "Finite differences are slow but independent of the backward implementation, which makes them a strong debugging oracle.",
+            "explanation": "Finite differences are slow but independent of the analytic backward rules, which makes them a strong debugging oracle.",
         },
     ],
     "02-neural-networks": [
@@ -158,9 +194,9 @@ QUIZZES = {
             "id": "softmax",
             "prompt": "Why is softmax usually computed after subtracting the largest logit?",
             "choices": [
-                "It changes the winning class",
-                "It prevents exponential overflow without changing the probabilities",
-                "It makes every class equally likely",
+                "It changes which class wins when two logits are close",
+                "It prevents overflow and keeps the probabilities the same",
+                "It makes every class equally likely at the start of training",
             ],
             "correct": 1,
             "explanation": "Softmax is invariant to adding or subtracting one constant from every logit. Subtracting the maximum keeps exponentials in a safe range.",
@@ -181,7 +217,7 @@ QUIZZES = {
             "prompt": "What happens if every layer in a multilayer network is linear?",
             "choices": [
                 "Depth still creates arbitrary curved boundaries",
-                "The composition collapses to one linear transformation",
+                "The composition collapses to one linear map",
                 "Backpropagation becomes impossible",
             ],
             "correct": 1,
@@ -193,9 +229,9 @@ QUIZZES = {
             "id": "bpe-merge",
             "prompt": "At each BPE training step, what is added to the vocabulary?",
             "choices": [
-                "The rarest character",
-                "The most frequent adjacent token pair merged into one token",
-                "Every word not seen before",
+                "The rarest character left in the training corpus",
+                "The most frequent adjacent pair, as one token",
+                "Every word that has not been seen before",
             ],
             "correct": 1,
             "explanation": "BPE repeatedly counts adjacent pairs, merges the most frequent one, and applies that merge throughout the training corpus.",
@@ -216,7 +252,7 @@ QUIZZES = {
             "prompt": "High tokenizer fertility for a language means…",
             "choices": [
                 "The language needs fewer training examples",
-                "Its text is split into more tokens per word",
+                "Its text splits into more tokens per word",
                 "Every word receives a unique token",
             ],
             "correct": 1,
@@ -226,9 +262,20 @@ QUIZZES = {
 }
 
 
+def tracked_data(source: Path) -> bool:
+    """A data/ folder git tracks (module 36's committed statements) is lesson
+    material, not a dataset: copy it like any other folder."""
+    if source.name != "data":
+        return False
+    listed = subprocess.run(
+        ["git", "ls-files", "--", str(source)], cwd=ROOT, capture_output=True, text=True
+    )
+    return bool(listed.stdout.strip())
+
+
 def copy_filtered(source: Path, target: Path) -> None:
     if source.is_dir():
-        if source.name in EXCLUDED_DIRS:
+        if source.name in EXCLUDED_DIRS and not tracked_data(source):
             return
         target.mkdir(parents=True, exist_ok=True)
         for child in source.iterdir():
@@ -251,8 +298,9 @@ def module_target(match: re.Match[str]) -> str:
     """
     path, anchor = match.group(1), match.group(2) or ""
     slug, _, rest = path.partition("/")
-    route = MODULE_ROUTES.get(slug)
-    if route and rest in ("", "README.md"):
+    parts = {part[3]: part[0] for part in SECOND_PARTS.values()}
+    route = parts.get(f"modules/{path}") or (MODULE_ROUTES.get(slug) if rest in ("", "README.md") else None)
+    if route:
         return f'href="../index.html#/{route}"'
     # A bare source path downloads on Pages, so aim at its readable view.
     suffix = ".html" if is_viewable(Path(path)) else ""
@@ -297,17 +345,64 @@ def pin_reader_layout(directory: Path) -> None:
         raise SystemExit(f"build_reader: no INREADER line found under {directory}")
 
 
-def page_payload() -> dict:
+def lesson(path: str, lang: str) -> dict:
+    """A lesson's text in one language, or the English marked `untranslated`.
+
+    `path` stays the English file: the translated one sits beside it, so its
+    links and figures resolve from the same folder.
+    """
+    if lang == "en":
+        return {"markdown": (ROOT / path).read_text()}
+    translated = i18n.lesson_text(path, lang)
+    english = (ROOT / path).read_text()
+    if translated is None:
+        return {"markdown": english, "untranslated": True}
+    return {"markdown": translated, "anchors": heading_anchors(english, translated)}
+
+
+def heading_slugs(text: str, space: str = r"\s+") -> list[str]:
+    """The id of each heading of a lesson: site/app.js slugify, on its raw text."""
+    kept = ("".join(char for char in re.sub(r"<[^>]+>", "", heading.lower())
+                    if char.isalnum() or char.isspace() or char == "-").strip()
+            for _, (_, heading) in i18n.md_structure(text)["headings"])
+    return [re.sub(space, "-", slug) for slug in kept]
+
+
+def heading_anchors(english: str, translated: str) -> dict[str, str]:
+    """English heading anchor -> the translated lesson's, heading for heading.
+
+    A link from another lesson keeps its English target in every language
+    (`../05a-data-evaluation/README.md#the-evaluation-card`), and the
+    translated lesson's headings have other ids. The reader looks the anchor
+    up here, as slugify writes it or as GitHub does, with both dashes of
+    "3 · Grokking" (`#3--grokking`). `i18n.py check` keeps the two lists of
+    headings in step.
+    """
+    there = heading_slugs(translated)
+    return {en: tr for space in (r"\s+", r"\s") for en, tr in zip(heading_slugs(english, space), there) if en != tr}
+
+
+def page_payload(lang: str = "en", pages: list[str] | None = None) -> dict:
+    """What one language's reader loads: course-content[.<lang>].js.
+
+    Titles, track names and the inline quizzes come from i18n/reader.json when
+    it holds them; `pages` lists the bundled pages that exist in this language.
+    """
+    strings = {} if lang == "en" else i18n.reader_strings(lang)
+
+    def said(key: str, english: str) -> str:
+        return strings.get(key) or english
+
     guides = []
     for page_id, title, short_title, path in GUIDES:
         guides.append(
             {
                 "id": page_id,
-                "title": title,
-                "shortTitle": short_title,
+                "title": said(f"guide.{page_id}.title", title),
+                "shortTitle": said(f"guide.{page_id}.shortTitle", short_title),
                 "path": path,
                 "kind": "guide",
-                "markdown": (ROOT / path).read_text(),
+                **lesson(path, lang),
             }
         )
     modules = []
@@ -324,18 +419,103 @@ def page_payload() -> dict:
         modules.append(
             {
                 "id": page_id,
-                "title": title,
-                "shortTitle": short_title,
+                "title": said(f"module.{page_id}.title", title),
+                "shortTitle": said(f"module.{page_id}.shortTitle", short_title),
                 "path": path,
                 "kind": "module",
                 "track": track,
                 "minutes": minutes,
                 "explorable": f"explorables/{explorable}",
                 "accent": accent,
-                "markdown": (ROOT / path).read_text(),
+                **lesson(path, lang),
             }
         )
-    return {"guides": guides, "modules": modules, "quizzes": QUIZZES}
+    parts = []
+    for module in modules:
+        if module["id"] not in SECOND_PARTS:
+            continue
+        page_id, title, short_title, path, minutes = SECOND_PARTS[module["id"]]
+        parts.append(
+            {
+                "id": page_id,
+                "title": said(f"part.{page_id}.title", title),
+                "shortTitle": said(f"part.{page_id}.shortTitle", short_title),
+                "path": path,
+                "kind": "part",
+                "module": module["id"],
+                "track": module["track"],
+                "minutes": minutes,
+                "accent": module["accent"],
+                **lesson(path, lang),
+            }
+        )
+    quizzes = {
+        module_id: [
+            {
+                "id": question["id"],
+                "prompt": said(f"quiz.{module_id}.{question['id']}.prompt", question["prompt"]),
+                "choices": [
+                    said(f"quiz.{module_id}.{question['id']}.choice.{index}", choice)
+                    for index, choice in enumerate(question["choices"])
+                ],
+                "correct": question["correct"],
+                "explanation": said(f"quiz.{module_id}.{question['id']}.explanation", question["explanation"]),
+            }
+            for question in questions
+        ]
+        for module_id, questions in QUIZZES.items()
+    }
+    return {
+        "lang": lang,
+        "languages": [{"code": code, "name": name} for code, name in i18n.LANGUAGES.items()],
+        "tracks": [
+            {
+                "id": track_id,
+                "name": said(f"track.{track_id}.name", name),
+                "blurb": said(f"track.{track_id}.blurb", blurb),
+                **({"returnsTo": SIDE_TRACKS[track_id]} if track_id in SIDE_TRACKS else {}),
+            }
+            for track_id, name, blurb in TRACKS
+        ],
+        "guides": guides,
+        "modules": modules,
+        "parts": parts,
+        "quizzes": quizzes,
+        "pages": pages or [],
+    }
+
+
+def content_file(lang: str) -> str:
+    return i18n.sibling("course-content.js", lang)
+
+
+def local_pages(root: Path, lang: str) -> list[str]:
+    """The bundled pages that exist in one language, as reader paths."""
+    return sorted(
+        path.relative_to(root).as_posix()
+        for folder in ASSET_ROOTS
+        for path in (root / folder).rglob(f"*.{lang}.html")
+    )
+
+
+def localize_bundled(root: Path) -> int:
+    """Point the links of bundled translated pages at what the reader holds.
+
+    `i18n.py build` wrote them for the repository layout. Here ../index.html is
+    the reader's shell, and a lesson link now ends in index.html#/<module>.
+    """
+    def exists(page: str, lang: str) -> bool:
+        return (root / i18n.sibling(page, lang)).is_file()
+
+    changed = 0
+    for lang in i18n.LANGS:
+        for page in local_pages(root, lang):
+            text = (root / page).read_text()
+            updated = i18n.localize_links(text, page, lang, exists)
+            if updated != text:
+                (root / page).write_text(updated)
+                changed += 1
+    return changed
 
 
 # What the service worker saves on install. A phone has little room, so the
@@ -387,10 +567,17 @@ def source_of(asset: str) -> str | None:
     return None
 
 
-def referenced_assets(root: Path, payload: dict) -> set[str]:
+def made_from(source: str) -> tuple[str, str]:
+    """The tracked files a build output may come from: the English page, and
+    for a quiz bank (quizzes/04.fr.json) the English quiz page."""
+    english = i18n.english_name(source)
+    return english, re.sub(r"^(quizzes/\w+)\.json$", r"\1.html", english)
+
+
+def referenced_assets(root: Path, payloads: list[dict]) -> set[str]:
     """Files a lesson shows or a bundled page loads, which stay in at any size."""
     found: set[str] = set()
-    for page in payload["guides"] + payload["modules"]:
+    for page in [page for payload in payloads for page in payload["guides"] + payload["modules"]]:
         base = "/".join(page["path"].split("/")[:-1])
         for source in MARKDOWN_IMAGE.findall(page["markdown"]):
             if not re.match(r"^(https?:|data:|/)", source):
@@ -438,7 +625,9 @@ def offline_reason(asset: str, root: Path, tracked: set[str] | None,
                 return "untracked"
         else:
             source = source_of(subject)
-            if source is not None and source not in tracked:
+            # A translated page or a quiz bank is build output, so git does not
+            # track it: it is listed when the English page it was made from is.
+            if source is not None and not tracked & {source, *made_from(source)}:
                 return "untracked"
     size = (root / asset).stat().st_size
     if asset in referenced:
@@ -463,13 +652,18 @@ def offline_group(asset: str, lesson_files: set[str]) -> str:
     return "rest"
 
 
-def offline_manifest(root: Path, payload: dict, views: set[Path]) -> dict:
+def offline_manifest(root: Path, payloads: list[dict], views: set[Path]) -> dict:
     """The priority-ordered list of what the service worker saves on install.
 
     Every URL is relative to the reader root; the service worker resolves them
     against its own script URL, so one build serves from a domain root or a
     subpath.
+
+    A translated file (i18n.lang_of) goes in its language's group, tagged
+    `lang`. The service worker warms only the groups with no `lang`; the reader
+    fetches a language's group when it runs in that language.
     """
+    payload = payloads[0]
     tracked = tracked_files()
     tracked_dirs = {
         "/".join(path.split("/")[:end])
@@ -482,22 +676,26 @@ def offline_manifest(root: Path, payload: dict, views: set[Path]) -> dict:
         for path in (root / "content").rglob("index.html")
         if path.relative_to(root).as_posix() not in view_paths
     }
-    referenced = referenced_assets(root, payload)
+    referenced = referenced_assets(root, payloads)
 
     lessons: dict[str, list[str]] = {}
     lesson_files: set[str] = set()
-    for module in payload["modules"]:
-        readme = f"content/{module['path']}"
-        base = "/".join(module["path"].split("/")[:-1])
-        figures = sorted({
+    for page in payload["modules"] + payload["parts"]:
+        readme = f"content/{page['path']}"
+        base = "/".join(page["path"].split("/")[:-1])
+        figures = {
             f"content/{normalize(f'{base}/{source}')}"
-            for source in MARKDOWN_IMAGE.findall(module["markdown"])
+            for source in MARKDOWN_IMAGE.findall(page["markdown"])
             if not re.match(r"^(https?:|data:|/)", source)
-        })
-        lessons[module["id"]] = figures
+        }
+        # A second part's figures count with its module's: they are one lesson.
+        module = page.get("module", page["id"])
+        lessons[module] = sorted(figures.union(lessons.get(module, ())))
         lesson_files.update([readme, f"{readme}.html", *figures])
 
     groups: dict[str, list[str]] = {group: [] for group in OFFLINE_GROUPS}
+    local: dict[str, list[str]] = {lang: [] for lang in i18n.LANGS}
+    local_bytes = dict.fromkeys(i18n.LANGS, 0)
     skipped: dict[str, int] = {}
     skipped_bytes = 0
     total_bytes = 0
@@ -511,6 +709,11 @@ def offline_manifest(root: Path, payload: dict, views: set[Path]) -> dict:
         if reason:
             skipped[reason] = skipped.get(reason, 0) + 1
             skipped_bytes += path.stat().st_size
+            continue
+        lang = i18n.lang_of(asset)
+        if lang:
+            local[lang].append(asset)
+            local_bytes[lang] += path.stat().st_size
             continue
         total_bytes += path.stat().st_size
         groups[offline_group(asset, lesson_files)].append(asset)
@@ -526,10 +729,14 @@ def offline_manifest(root: Path, payload: dict, views: set[Path]) -> dict:
     for group in ASSET_ROOTS:
         groups[group].sort(key=lambda asset: (not asset.endswith(".html"), asset))
     groups["lessons"].sort(key=lambda asset: (not asset.endswith("README.md.html"), asset))
+    # A language's shell first, then its pages, then the rest.
+    for urls in local.values():
+        urls.sort(key=lambda asset: ("/" in asset, not asset.endswith(".html"), asset))
     return {
         "version": 2,
         "bytes": total_bytes,
-        "groups": [{"id": group, "urls": groups[group]} for group in OFFLINE_GROUPS],
+        "groups": [{"id": group, "urls": groups[group]} for group in OFFLINE_GROUPS]
+        + [{"id": lang, "lang": lang, "bytes": local_bytes[lang], "urls": local[lang]} for lang in i18n.LANGS],
         "lessons": lessons,
         "skipped": dict(sorted(skipped.items())),
         "skippedBytes": skipped_bytes,
@@ -762,25 +969,36 @@ def stamp(root: Path, build: str, date: str) -> None:
     The worker answers GET_VERSION with the id, and the page compares it with
     its own <meta name="build"> to tell a new version from its own.
     """
-    index = root / "index.html"
     worker = root / "sw.js"
-    page = index.read_text()
     script = worker.read_text()
-    if DATE_PLACEHOLDER not in page or BUILD_PLACEHOLDER not in page:
-        raise SystemExit("site/index.html lost its build meta placeholders")
     if BUILD_PLACEHOLDER not in script:
         raise SystemExit("site/sw.js lost its build placeholder")
-    index.write_text(page.replace(DATE_PLACEHOLDER, date).replace(BUILD_PLACEHOLDER, build))
     worker.write_text(script.replace(BUILD_PLACEHOLDER, build))
+    # Every language's shell carries the same id: there is one worker.
+    for lang in i18n.LANGUAGES:
+        index = root / i18n.sibling("index.html", lang)
+        page = index.read_text()
+        if DATE_PLACEHOLDER not in page or BUILD_PLACEHOLDER not in page:
+            raise SystemExit(f"{index.name} lost its build meta placeholders (site/index.html)")
+        index.write_text(page.replace(DATE_PLACEHOLDER, date).replace(BUILD_PLACEHOLDER, build))
 
 
 def main() -> None:
+    # The translated pages are bundled below, and the English hubs link to
+    # them, so they are built first. It takes a fraction of a second.
+    i18n.build()
     shutil.rmtree(READER, ignore_errors=True)
     READER.mkdir(parents=True)
     for filename in ("index.html", "styles.css", "app.js", "sw.js", "manifest.webmanifest"):
         shutil.copy2(SITE / filename, READER / filename)
     for filename in ICONS:
         shutil.copy2(ROOT / filename, READER / filename)
+    # One shell per language, from the same two sources through their catalogs
+    # (i18n/pages/site/). Written even when nothing is translated yet.
+    for lang in i18n.LANGS:
+        shell, app = i18n.render_shell(lang)
+        (READER / i18n.sibling("index.html", lang)).write_text(shell, encoding="utf-8")
+        (READER / i18n.sibling("app.js", lang)).write_text(app, encoding="utf-8")
 
     copy_filtered(ROOT / "modules", READER / "content" / "modules")
     copy_filtered(ROOT / "docs", READER / "content" / "docs")
@@ -807,7 +1025,10 @@ def main() -> None:
     pin_reader_layout(READER / "moves")
     pin_reader_layout(READER / "palace")
     routed = route_module_links(READER / "explorables") + route_module_links(READER / "quizzes")
-    for filename in ("README.md", "SETUP.md", "OFFLINE.md", "RESOURCES.md", "CLOUD.md"):
+    # The folders above came with their translated siblings (`i18n.py build`
+    # writes them beside the sources); their links now follow the reader.
+    localize_bundled(READER)
+    for filename in ("README.md", "SETUP.md", "OFFLINE.md", "PROJECT.md", "RESOURCES.md", "CLOUD.md"):
         shutil.copy2(ROOT / filename, READER / "content" / filename)
     if (ROOT / "public" / "og.png").exists():
         shutil.copy2(ROOT / "public" / "og.png", READER / "og.png")
@@ -818,10 +1039,14 @@ def main() -> None:
     views = write_source_views(READER / "content")
     indexes = write_directory_indexes(READER / "content", views)
 
-    data = page_payload()
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    (READER / "course-content.js").write_text(f"window.ML_COURSE={payload};\n")
-    manifest = offline_manifest(READER, data, views)
+    payloads = [
+        page_payload(lang, [] if lang == "en" else local_pages(READER, lang))
+        for lang in i18n.LANGUAGES
+    ]
+    for data in payloads:
+        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        (READER / content_file(data["lang"])).write_text(f"window.ML_COURSE={payload};\n")
+    manifest = offline_manifest(READER, payloads, views)
     (READER / "offline-assets.json").write_text(
         json.dumps(manifest, indent=1) + "\n"
     )
@@ -832,6 +1057,11 @@ def main() -> None:
     counts = ", ".join(
         f"{group['id']} {len(group['urls'])}" for group in manifest["groups"]
     )
+    translated = "; ".join(
+        f"{data['lang']}: {sum(1 for page in data['guides'] + data['modules'] if not page.get('untranslated'))} "
+        f"lessons, {len(data['pages'])} pages"
+        for data in payloads[1:]
+    )
 
     print(
         f"Built reader/ (build {build}) with {entries} offline assets "
@@ -839,7 +1069,8 @@ def main() -> None:
         f"{sum(manifest['skipped'].values())} files online-only "
         f"({manifest['skippedBytes'] / 1e6:.1f} MB: {manifest['skipped']}); "
         f"{routed} module links routed in bundled pages, "
-        f"{len(views)} source views and {indexes} folder indexes."
+        f"{len(views)} source views and {indexes} folder indexes. "
+        f"Translated: {translated}."
     )
 
 if __name__ == "__main__":

@@ -2,11 +2,18 @@
 
 (a) and (b) run on the CPU in a second. (c) needs the cached pairs
 (src/data.py fetches them, no model) and is skipped without them.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -14,7 +21,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402  (MPS guard before torch)
 import numpy as np  # noqa: E402
@@ -22,10 +32,17 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_bt, or exercise_a_bt when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------------ (a) bt
 def test_bt_grad_matches_script_and_finite_difference():
     import bt_synthetic as bt
-    import solution_a_bt as sol
+
+    sol = load("a_bt")
 
     rng = np.random.default_rng(0)
     s = rng.normal(size=12)
@@ -38,7 +55,8 @@ def test_bt_grad_matches_script_and_finite_difference():
 
 def test_bt_fit_recovers_ranking():
     import bt_synthetic as bt
-    import solution_a_bt as sol
+
+    sol = load("a_bt")
 
     w, l = bt.simulate(bt.true_scores(), 1000, seed=0)
     s = sol.fit(w, l, bt.N_ITEMS)
@@ -47,8 +65,8 @@ def test_bt_fit_recovers_ranking():
 
 
 # ------------------------------------------------------------- (b) dpo loss
-def test_reply_logp_matches_cross_entropy():
-    import solution_b_dpo_loss as sol
+def test_dpo_reply_logp_matches_cross_entropy():
+    sol = load("b_dpo_loss")
 
     torch.manual_seed(0)
     logits, ids = torch.randn(20, 50), torch.randint(0, 50, (20,))
@@ -57,7 +75,7 @@ def test_reply_logp_matches_cross_entropy():
 
 
 def test_dpo_loss_matches_stored_batch_and_trl():
-    import solution_b_dpo_loss as sol
+    sol = load("b_dpo_loss")
 
     r = common.read_results("dpo_by_hand")
     t = lambda k: torch.tensor([p[k] for p in r["per_pair"]], dtype=torch.float64)  # noqa: E731
@@ -78,7 +96,8 @@ def test_length_reward():
     if not _cached():
         pytest.skip("pairs not cached; run src/data.py first")
     import data
-    import solution_c_length_reward as sol
+
+    sol = load("c_length_reward")
 
     sp = data.splits(data.load_pairs()[0])
     d = sol.length_feature(sp["reward_train"])

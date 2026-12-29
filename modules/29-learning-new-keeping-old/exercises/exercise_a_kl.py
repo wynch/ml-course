@@ -6,6 +6,7 @@ larger, KL(start || tuned) or KL(tuned || start)? Then run the start model
 against itself, and against a copy trained 50 steps on the new text.
 
     uv run python ../exercises/exercise_a_kl.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k forward_kl -v
 """
 
 from __future__ import annotations
@@ -26,13 +27,13 @@ def forward_kl(logp_ref: torch.Tensor, logp: torch.Tensor) -> float:
     """
     # TODO(you): turn logp_ref into probabilities, weight (logp_ref - logp) by them,
     # sum over the last axis, then average over every other axis.
-    ...
+    raise NotImplementedError("exercise_a_kl.py: forward_kl is not written yet")
 
 
 def forgetting(old_loss_now: float, old_loss_start: float) -> float:
     """How much the loss on the old text rose since the start, in nats per character."""
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_a_kl.py: forgetting is not written yet")
 
 
 def main() -> None:

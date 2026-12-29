@@ -9,7 +9,9 @@ Predict before you run: with the toy logits in main(), which two positions
 does the confidence rule reveal? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_unmask.py
-    uv run pytest tests/test_solutions.py -k unmask -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k unmask -v
+
+The test imports this file.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ def reveal_counts(n_masked: int, steps: int) -> list[int]:
     """Split n_masked reveals over `steps` steps: equal shares, one more on each of the first
     n_masked % steps steps. reveal_counts(10, 4) == [3, 3, 2, 2]."""
     # TODO(you): divmod, then one extra reveal on each of the first `rem` steps.
-    ...
+    raise NotImplementedError("exercise_b_unmask.py: reveal_counts is not written yet")
 
 
 def step(logits: torch.Tensor, x: torch.Tensor, mask_id: int, k: int, rule: str) -> torch.Tensor:
@@ -40,7 +42,7 @@ def step(logits: torch.Tensor, x: torch.Tensor, mask_id: int, k: int, rule: str)
     # TODO(you): a score per position: the softmax probability of the guess ('confidence'), or minus the
     # position index ('l2r', so the leftmost scores highest); -inf where the position is not masked;
     # keep the top k per line (topk, then scatter True into a bool tensor); guess where kept, x elsewhere.
-    ...
+    raise NotImplementedError("exercise_b_unmask.py: step is not written yet")
 
 
 def main() -> None:

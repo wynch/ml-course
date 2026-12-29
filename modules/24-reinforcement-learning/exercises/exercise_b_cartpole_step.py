@@ -16,7 +16,7 @@ of the four numbers change, and which way does the pole start to turn? The
 test checks your step against exact fractions worked out by hand.
 
     uv run python ../exercises/exercise_b_cartpole_step.py
-    uv run pytest tests/test_solutions.py -k cartpole -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k cartpole -v
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def step(state, action):
     total = MASS_CART + MASS_POLE
     # TODO(you): temp, theta_dd and x_dd from the three equations above.
     # TODO(you): return np.array([x + TAU x_dot, x_dot + TAU x_dd, theta + TAU theta_dot, theta_dot + TAU theta_dd]).
-    ...
+    raise NotImplementedError("exercise_b_cartpole_step.py: step is not written yet")
 
 
 def main() -> None:

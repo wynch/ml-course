@@ -1,13 +1,24 @@
-"""The reference solutions and the world's rules, checked against src/. CPU only, a few seconds."""
+"""The reference solutions and the world's rules, checked against src/. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import numpy as np  # noqa: E402
@@ -18,9 +29,15 @@ import plan  # noqa: E402
 import tworoom as W  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_world, or exercise_a_world when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------- (a) the world
 def test_world_step_matches_src():
-    import solution_a_world as sol
+    sol = load("a_world")
 
     rng = np.random.default_rng(3)
     pos = W.sample_free(rng, 5000)
@@ -58,7 +75,7 @@ def test_expert_reaches_every_test_goal():
 
 # ---------------------------------------------------------- (b) SIGReg
 def test_sigreg_matches_src():
-    import solution_b_sigreg as sol
+    sol = load("b_sigreg")
 
     torch.manual_seed(0)
     A = torch.randn(16, 256)
@@ -68,8 +85,8 @@ def test_sigreg_matches_src():
         assert torch.allclose(sol.sigreg(z, A), L.sigreg(z, A), rtol=1e-5)
 
 
-def test_lewm_loss_matches_src():
-    import solution_b_sigreg as sol
+def test_sigreg_lewm_loss_matches_src():
+    sol = load("b_sigreg")
 
     torch.manual_seed(1)
     A = torch.randn(32, 64)
@@ -90,7 +107,7 @@ def test_sigreg_prefers_a_standard_gaussian():
 
 # ------------------------------------------------------------- (c) CEM
 def test_cem_matches_src():
-    import solution_c_cem as sol
+    sol = load("c_cem")
 
     world = plan.TrueWorld()
     for i, t in enumerate(plan.tasks()["same"][:5]):

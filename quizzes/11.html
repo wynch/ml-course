@@ -167,6 +167,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -213,7 +214,7 @@ const QUESTIONS = [
           "<code>hooks.py</code> zeroes it and measures the next-character loss right after a space " +
           "(3.046 nats intact). What does the loss become?",
     options: [
-      "3.068 nats: almost no change; the model does not depend on this one neuron.",
+      "3.068 nats: the model barely depends on this one neuron.",
       "4.17 nats: the model can no longer tell where a word starts.",
       "1.443 nats: the same as on every other character.",
       "Undefined: zeroing a neuron makes the logits NaN."
@@ -249,15 +250,12 @@ const QUESTIONS = [
     text: "Why does the probe need the random-weight control at all?",
     options: [
       "To check that SmolLM2's weights loaded correctly from the cache.",
-      "To rule out that the probe's score comes from the probe itself fitting a big random projection of the words, rather than from what training put in the residual stream.",
+      "To separate what SmolLM2's training added from what the probe adds.",
       "To measure how much the probe overfits its 2,000 training sentences.",
       "To set the learning rate of the logistic regression."
     ],
     answer: 1,
-    explain: "A probe is a learner too. With 960 features it can find some pattern in almost anything. If the " +
-             "same probe scored well on a random network, a high score on the trained one would tell us about " +
-             "the probe. Here random weights give at most 58.0%, so the trained model's 87.4% plateau is the " +
-             "model's doing. Held-out sentences, not this control, guard against overfitting.",
+    explain: "A probe is a learner too. With 960 features it can find some pattern in almost anything, even in a big random projection of the words. If the same probe scored well on a random network, a high score on the trained one would tell us about the probe. Here random weights give at most 58.0%, so the trained model's 87.4% plateau is the model's doing: training put it in the residual stream. Held-out sentences, not this control, guard against overfitting.",
     source: "modules/11-inside-a-language-model/README.md §2 “Two controls” · python/src/probe.py"
   },
   /* ── 5 ───────────────────────────────────────────────── real numbers ── */
@@ -333,11 +331,11 @@ const QUESTIONS = [
     options: [
       "The size of <code>silu(gate)</code>: large means positive pole, small means negative.",
       "The sign of <code>down_proj</code>'s weights for that neuron.",
-      "The sign of <code>up_proj(x)</code>: positive gives the + pole, negative the − pole.",
+      "The sign of <code>up_proj(x)</code> in each context.",
       "The layer: early layers fire positive, late layers negative."
     ],
     answer: 2,
-    explain: "With <code>silu(gate)</code> positive, the product takes the sign of <code>up</code>. The " +
+    explain: "With <code>silu(gate)</code> positive, the product takes the sign of <code>up</code>: positive gives the + pole, negative the − pole. The " +
              "Goodfire essay's “double negative” (both factors negative, product positive) never shows up " +
              "among these 60 contexts. Goodfire's later paper finds double negatives are about a third of all " +
              "activations in Qwen3.6-35B-A3B, but rare among the most causal ones. " +
@@ -354,16 +352,16 @@ const QUESTIONS = [
           "    act = lm.model.layers[5].mlp.down_proj.input.save()",
     file: "modules/11-inside-a-language-model/README.md (nnsight notes)",
     options: [
-      "nnsight raises <code>OutOfOrderError</code>: the MLP runs inside the block, before its output exists.",
+      "nnsight raises <code>OutOfOrderError</code>: by then, the MLP has already run.",
       "It works: nnsight records every site and hands them back in any order.",
       "<code>act</code> comes back from layer 6, the next site in run order.",
       "<code>h5</code> is <code>None</code>, because only the last saved value survives."
     ],
     answer: 0,
-    explain: "nnsight runs your code alongside the forward pass. Once the block's output exists, its MLP has " +
+    explain: "nnsight runs your code alongside the forward pass. The MLP runs inside the block: once the block's output exists, its MLP has " +
              "already run, so asking for the MLP input next raises <code>OutOfOrderError</code>. Swap the two " +
              "lines and both values come back.",
-    source: "modules/11-inside-a-language-model/README.md, Setup, “Four things about nnsight 0.8”"
+    source: "modules/11-inside-a-language-model/README.md, Lab notes, “Four things about nnsight 0.8”"
   }
 ];
 
@@ -399,7 +397,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -703,5 +701,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

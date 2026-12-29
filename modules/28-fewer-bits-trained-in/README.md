@@ -18,7 +18,7 @@ written by the script that measured it. Before any run we wrote down what we
 expected; [What we expected, and what happened](#what-we-expected-and-what-happened)
 scores each guess.
 
-This is the fourth module of track 8, **Using models well**. Read it after
+This is the fifth module of track 8, **Using models well**. Read it after
 [module 23](../23-compression/README.md). Next,
 [module 24](../24-reinforcement-learning/README.md) starts track 9 with
 reinforcement learning.
@@ -43,21 +43,11 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/28-fewer-bits-trained-in/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's char-GPT code and trained weights | 2.5 MB | committed: `../04-attention-transformer/` |
-| wikitext-103, first 20,000,000 characters | about 12 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`; reused if an earlier module cached a longer slice of the same file (on this Mac one holds 21.5 million characters) |
-| SmolLM2-360M-Instruct (tokenizer only) | a few MB | Hugging Face cache; module 05 already fetched it |
-| `mlx-community/SmolLM2-360M-Instruct` (bf16, MLX layout) | 724 MB | Hugging Face cache; module 23 already fetched it |
-| wikitext-103, first 2 row groups | 0.37 MB | `~/.cache/huggingface/mlcourse/`; modules 11, 12 and 23 already fetched it |
+Section 1 trains 89 small models, about an hour and a half of training on a
+16 GB Mac, in chunks of at most 4.5 minutes that pause and resume; each
+other script takes a minute or two. You can read the lesson without running
+anything. What to install, run times and memory are at the top of
+[Run it](#run-it); seeds are in the [lab notes](#lab-notes).
 
 Section 1 reads wikitext the way module 19 does. A token there is one
 character; the vocabulary is every character seen at least 10 times in the
@@ -65,34 +55,6 @@ training part (316), plus one id for the rarer ones: 317. The last 200,000
 characters are held out and cut in two halves of 100,000: the **tune** half
 picks shapes and rates, the **report** half scores the winners. No choice
 looks at the report half.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. MLX has no
-such cap, so the MLX scripts only measure. Section 1 trains 89 models;
-`src/matched.py` trains for at most 4.5 minutes per call, then pauses the
-current run (model, optimiser and step saved outside the repo) and exits; the
-next call resumes it. A test checks, on the CPU, that a paused and resumed
-run ends with the same weights as an unbroken one.
-
-| Script | Minutes | Peak RSS | Peak GPU |
-|---|---|---|---|
-| `src/matched.py`, 61 runs in 17 chunks | 65.8 in all, longest chunk 4.22 | 0.69 GB | 2.21 GB (MPS driver) |
-| `src/followup.py`, 28 more runs in 8 chunks | 25.5 in all, longest chunk 4.10 | 0.63 GB | 2.21 GB (MPS driver) |
-| `src/export.py` | 1.07, plus about 1 to train its base model once (cached) | 0.63 GB | 1.07 GB (MPS driver) |
-| `src/kv_hand.py` | 1.37 | 1.17 GB | 2.03 GB (MLX's own peak) |
-| `src/kv_mlx.py` | 1.38 | 1.23 GB | 2.14 GB (MLX's own peak) |
-
-From the `guard` and `chunks` fields of each results file.
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
-while other jobs shared the machine.
-
-**Seeds.** `train.py` calls `seed_all(seed)` (Python, NumPy, torch) before
-building each model; its batches come from `torch.Generator().manual_seed(1000 + seed)`,
-so two arms with the same seed read the same characters in the same order.
-Section 3's rotation draws its signs from NumPy with seed 0. Generation is greedy.
 
 ## 1 · Ternary, trained in, against floats rounded after
 
@@ -187,7 +149,8 @@ whichever of the two winners scores lower on the tune half.
 | | 16-bit | unchanged | 224 × 1, 3e-3 | 1.672 ± 0.006 | |
 
 (The 2-bit winner at 1.5 MB moved to 1e-3, which beat 3e-3 on the tune half
-by 0.002 on seed 0 and then scored 0.004 worse on the report half.)
+by 0.002 on seed 0 and then scored 0.004 worse on the report half. The changes here, and the costs
+below, are computed before the losses are rounded.)
 
 What rounding cost each float model, the same model before and after (report
 half, mean of three seeds):
@@ -355,14 +318,14 @@ attribute down this integer path, so our hand cache names its field
 
 | Cache | By hand | mlx-lm | Bytes at 1,024 / 4,096 / 8,192 tokens |
 |---|---|---|---|
-| bf16 | 16.083 | 16.083 | 40.0 / 160.0 / 320.0 MB |
-| 8-bit | 16.099 | 16.099 | 21.3 / 85.0 / 170.0 MB |
-| 4-bit | 17.136 | 17.143 | 11.3 / 45.0 / 90.0 MB |
+| bf16 | 16.083 | 16.083 | 40.0 / 160.0 / 320.0 MiB |
+| 8-bit | 16.099 | 16.099 | 21.3 / 85.0 / 170.0 MiB |
+| 4-bit | 17.136 | 17.143 | 11.3 / 45.0 / 90.0 MiB |
 | 3-bit | 24.500 | 24.431 | |
-| 2-bit | 562.46 | 574.67 | 6.3 / 25.0 / 50.0 MB |
+| 2-bit | 562.46 | 574.67 | 6.3 / 25.0 / 50.0 MiB |
 
-Bytes are each cache's `nbytes` after a prompt of that length (MB = 2²⁰
-bytes). A 4-bit cache holds 4 bits plus a bf16 scale and bias per 64 values:
+Bytes are each cache's `nbytes` after a prompt of that length (1 MiB = 2²⁰
+bytes; the figure writes "MB"). A 4-bit cache holds 4 bits plus a bf16 scale and bias per 64 values:
 4.5 / 16 = 0.28 of the bf16 bytes, exactly what `nbytes` reports.
 
 The two columns agree to 0.04% at 4 bits and 0.3% at 3; at 2 bits they
@@ -371,7 +334,7 @@ has already blown up.
 
 Speed, after a 4,096-token prompt, 64 greedy tokens, median of three: bf16
 cache 72.1 tokens per second, 8-bit 67.4, 4-bit 68.9. At 4,096 tokens the
-cache (160 MB) is small next to the weights, so a smaller cache saves little
+cache (160 MiB) is small next to the weights, so a smaller cache saves little
 reading; the gain is memory, which lets longer contexts or more requests fit.
 One of the 4-bit runs read 124.4 against 67.5 and 68.9 for the others; the
 machine was shared, so read the speeds as rough.
@@ -404,6 +367,45 @@ Ten met, six missed. We did not expect the pre-registered protocol to be the
 weak point, nor the rotation to hurt per-channel keys at 2 bits.
 
 ## Run it
+
+```bash
+cd modules/28-fewer-bits-trained-in/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's char-GPT code and trained weights | 2.5 MB | committed: `../04-attention-transformer/` |
+| wikitext-103, first 20,000,000 characters | about 12 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`; reused if an earlier module cached a longer slice of the same file (on this Mac one holds 21.5 million characters) |
+| SmolLM2-360M-Instruct (tokenizer only) | a few MB | Hugging Face cache; module 05 already fetched it |
+| `mlx-community/SmolLM2-360M-Instruct` (bf16, MLX layout) | 724 MB | Hugging Face cache; module 23 already fetched it |
+| wikitext-103, first 2 row groups | 0.37 MB | `~/.cache/huggingface/mlcourse/`; modules 11, 12 and 23 already fetched it |
+
+**The laptop guard.** Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap. MLX has no
+such cap, so the MLX scripts only measure. Section 1 trains 89 models;
+`src/matched.py` trains for at most 4.5 minutes per call, then pauses the
+current run (model, optimiser and step saved outside the repo) and exits; the
+next call resumes it. A test checks, on the CPU, that a paused and resumed
+run ends with the same weights as an unbroken one.
+
+| Script | Minutes | Peak RSS | Peak GPU |
+|---|---|---|---|
+| `src/matched.py`, 61 runs in 17 chunks | 65.8 in all, longest chunk 4.22 | 0.69 GB | 2.21 GB (MPS driver) |
+| `src/followup.py`, 28 more runs in 8 chunks | 25.5 in all, longest chunk 4.10 | 0.63 GB | 2.21 GB (MPS driver) |
+| `src/export.py` | 1.07, plus about 1 to train its base model once (cached) | 0.63 GB | 1.07 GB (MPS driver) |
+| `src/kv_hand.py` | 1.37 | 1.17 GB | 2.03 GB (MLX's own peak) |
+| `src/kv_mlx.py` | 1.38 | 1.23 GB | 2.14 GB (MLX's own peak) |
+
+From the `guard` and `chunks` fields of each results file.
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
+while other jobs shared the machine.
 
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure. `matched.py` and `followup.py` run in chunks
@@ -449,6 +451,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and each runs on the CPU in seconds.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_bitlinear.py`**: write absmean ternary codes and the
   straight-through trick; check the gradient; round module 04's trained
   char-GPT to ternary after training and see what it costs. The test checks
@@ -466,7 +472,7 @@ you run, and each runs on the CPU in seconds.
 uv run pytest
 ```
 
-Twenty-one tests, under 10 seconds. They check the solutions against the
+Twenty-one tests, under 10 seconds. They check our solutions against the
 scripts, the hand KV rule against `mx.quantize` bit for bit, that a paused and
 resumed run matches an unbroken one, the committed results against the
 laptop budget and the protocol, and the explorable against the results.
@@ -494,6 +500,37 @@ laptop budget and the protocol, and the explorable against the results.
 - round a KV cache per token and per channel, and say what a rotation does;
 - check a library's quantised cache against your own rule.
 
+## Next
+
+**The answer to this module's question.** At 1.5 MB the ternary model,
+trained in, beat the best rounded float (4-bit) by 0.031 nats; at 0.5 MB
+the two tied; and on these small models rounding to 4 bits after training was
+nearly free. The KV cache breaks between 3 and 2 bits, in every setting.
+
+**Track 8 in one look.** *How do you get more from a trained model, and how
+do you make it cheaper to run?* Module 22 found that more tokens at test time
+bought accuracy, from 61.5% for one greedy chain to 69.5% for a vote of
+eight, with returns that fall as n grows. Module 34 found that
+tuned instructions gained 10.3 to 14.1 points on test on average, and
+scored 8.4 to 10.1 points higher on train than on held-out. Module 21 found
+that the reader caps the system: with the right paragraph every time,
+SmolLM2 gets 37% exact match. Module 23 found that int8 halves the bytes
+for 0.04 of perplexity, while 4-bit per row more than doubles it. This
+module's answer is above.
+
+So, to get more from a trained model: spend tokens on each question, tune
+the words in front of it, or hand it the passage it lacks. Each has a
+ceiling: the vote can only pick an answer some sample gave, the tuned prompt
+overstates itself on the questions it was tuned on, and the reader caps what
+retrieval can add. To make it cheaper: round the weights to 8 bits almost
+for free, or to 4 bits in groups for a cost you can measure; trained in,
+ternary weights matched or beat a rounded float of the same file size; and
+round the KV cache no lower than 3 bits.
+
+[Module 24](../24-reinforcement-learning/README.md) opens track 9, which
+asks how a learner improves with no labels: from reward, from a model of its
+world, or from a program that checks its work.
+
 ## Links
 
 - Ma et al., [The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits](https://arxiv.org/abs/2402.17764) (2024) · [BitNet b1.58 2B4T Technical Report](https://arxiv.org/abs/2504.12285) (2025)
@@ -506,3 +543,12 @@ laptop budget and the protocol, and the explorable against the results.
 - Liu et al., [KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750) (2024)
 - Ashkboos et al., [QuaRot](https://arxiv.org/abs/2404.00456) (2024) · Zandieh et al., [TurboQuant](https://arxiv.org/abs/2504.19874) (2025) · Zhang et al., [SPECTRA](https://arxiv.org/abs/2608.07915) (2026)
 - [MLX](https://github.com/ml-explore/mlx) · [mlx-lm](https://github.com/ml-explore/mlx-lm) · [SmolLM2-360M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct)
+
+## Lab notes
+
+### Seeds
+
+`train.py` calls `seed_all(seed)` (Python, NumPy, torch) before
+building each model; its batches come from `torch.Generator().manual_seed(1000 + seed)`,
+so two arms with the same seed read the same characters in the same order.
+Section 3's rotation draws its signs from NumPy with seed 0. Generation is greedy.

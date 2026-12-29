@@ -10,7 +10,8 @@ Then interpret: does the model attend to the object you care about, or to
 background / texture? Try a cluttered scene and a clean studio shot and compare.
 
 Most of the heavy lifting already lives in ``src/attention.py`` — you only need
-to wire the pieces together where marked.
+to wire the pieces together where marked. No test covers this one: it is right
+when it prints a label that fits your photo and writes the overlay beside it.
 """
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ def main(image_path: str, out_path: str | None = None):
     # TODO(you): compute the rollout heatmap and the predicted label.
     #   heat = ...
     #   pred = ...
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_your_photo.py: the three steps are not written yet")
 
     base = img.resize((224, 224))
     fig, axes = plt.subplots(1, 2, figsize=(6, 3.2))

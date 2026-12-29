@@ -7,7 +7,7 @@ Predict before you run: a GRU's update gate z sits near 1 for one channel.
 What happens to that channel's h from one step to the next?
 
     uv run python ../exercises/exercise_a_gru_cell.py
-    uv run pytest tests/test_solutions.py -k gru -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k gru -v
 """
 
 from __future__ import annotations

@@ -348,7 +348,7 @@ player("#bplay","#bat",drawBlock);
   const T=BL.table["128"], rows=[["ar_cache","AR, cache"],["ar_nocache","AR, no cache"],["bd4_cache","blocks of 4, cache"],
     ["bd4_nocache","blocks of 4, no cache"],["bd16_cache","blocks of 16, cache"],["bd16_nocache","blocks of 16, no cache"],["mdm","whole line (mdm)"]];
   let h="<tr><th>sampler</th><th class='num'>network calls</th><th class='num'>positions run</th><th class='num'>seconds for 64</th><th class='num'>word score</th></tr>";
-  rows.forEach(([k,n])=>{const r=T[k]; h+=`<tr><td>${n}</td><td class="num">${r.calls}</td><td class="num">${r.positions.toLocaleString("en")}</td><td class="num">${r.seconds_for_64.toFixed(2)}</td><td class="num">${r.word_score.toFixed(3)}</td></tr>`;});
+  rows.forEach(([k,n])=>{const r=T[k]; h+=`<tr><td>${n}</td><td class="num">${r.calls}</td><td class="num">${r.positions.toLocaleString("en")}</td><td class="num">${(Math.round(r.seconds_for_64*100)/100).toFixed(2)}</td><td class="num">${r.word_score.toFixed(3)}</td></tr>`;});
   $("#btable").innerHTML=h;
 })();
 

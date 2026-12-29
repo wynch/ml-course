@@ -15,7 +15,7 @@ See the module overview one level up: [`../README.md`](../README.md).
 - `src/analyse.py`: reads every run, writes `../results/forget.json`, `plasticity.json` and `library.json`, scores each written expectation
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/`
-- `tests/`: data, LoRA, measures and solutions against `src/`; the results against the budget, each other and the explorable
+- `tests/`: data, LoRA, measures and solutions against `src/`; the results against the budget, each other and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

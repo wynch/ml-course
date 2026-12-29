@@ -122,8 +122,9 @@ while (it.next()) |entry| {
 }
 ```
 
-**Commentary — order independence.** Both hash maps iterate in an *unspecified*
-order, so we must never let "first seen" decide ties. Python's `min` with the
+**Commentary — order independence.** Zig's hash map iterates in an
+*unspecified* order; Python's dict keeps the order of insertion. So we must
+never let "first seen" decide ties. Python's `min` with the
 `(-count, a, b)` key and Zig's explicit `better` comparison encode the same
 total order, so the winner is identical regardless of iteration order. Note we
 unpack `a` and `b` back out of the `u64` key here — the packing is lossless, so

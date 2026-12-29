@@ -65,10 +65,16 @@ this module pries that call back open, but with a *real* model inside.
 
 ## What you'll see
 
+**Guess first.** SmolLM2's parameters sit in its embedding table, its
+attention layers and its MLPs. Rank the three, largest first, and write down
+the share of the first.
+
 **Where 361.8M parameters live.** Load the model, walk its modules, and total
 the tensors by role. Two-thirds of SmolLM2 is **MLP**; attention is only ~22%;
 the embedding table (shared with the output head) is ~13%
 (`results/anatomy.json`).
+In each layer the MLP has three matrices of 960 × 2,560, while the largest of
+attention's four is 960 × 960.
 
 The layout is the same as your module-04 block: norm, attention, add, norm,
 MLP, add. The parts are newer: RMSNorm for LayerNorm, a gated SwiGLU MLP for
@@ -107,6 +113,10 @@ llama.cpp's default sampler uses it, and transformers takes `min_p=`
 ([Nguyen et al., 2407.01082](https://arxiv.org/abs/2407.01082)).
 
 ![top-k vs top-p](figures/topk_topp.png)
+
+**Guess first.** SmolLM2 has 32 layers. Read each one as if it were the last,
+on `"The Eiffel Tower is located in the city of"`. At which layer does
+`␣Paris` first come out on top? Write a number down.
 
 **The logit lens: watch an answer appear.** Take each layer's hidden state,
 push it through the *final* norm and output head, and see what token it would
@@ -253,8 +263,8 @@ test suite never leaves a server running.
 
 Every script picks **MPS** (the Apple GPU) automatically via `get_device()`.
 But exercise (c) measures a surprise: for this 360M model doing **single-token
-greedy decode**, plain **CPU is faster than MPS** on this machine (29–32 against
-16–21 tokens/sec, prompt pass included; `results/tokens_per_sec.json`).
+greedy decode**, plain **CPU is faster than MPS** on this machine (29.4–32.5 against
+15.7–20.7 tokens/sec, prompt pass included; `results/tokens_per_sec.json`).
 Autoregressive decoding runs one tiny matmul per step, and the per-step
 kernel-launch overhead on MPS (the fixed cost the CPU pays to hand each small
 job to the GPU) outweighs its throughput advantage at batch size 1. MPS wins on big, *parallel* work (long prompts, large batches,
@@ -306,6 +316,12 @@ minutes the first time.
 - run the logit lens and interpret a decision layer;
 - read a chat template at the token level and explain why the wrapper matters;
 - reason about MPS vs CPU for a given workload instead of assuming the GPU wins.
+
+## Next
+
+[Lab 05½](../05a-data-evaluation/README.md): module 06 will fine-tune this
+model. Before you change it, learn to tell whether a change made it better —
+splits, metrics, thresholds and leakage, built by hand.
 
 ## Links
 

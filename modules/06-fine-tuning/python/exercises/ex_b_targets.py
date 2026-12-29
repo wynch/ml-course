@@ -9,6 +9,9 @@ Which one trains lower? Which one is cheaper? Is the gap worth it here?
 
 Runtime on the M5: ~6-10 min for 120 steps each.
 
+No test covers this one. It is right when both losses fall and the run on all
+linear layers prints the larger count of trainable parameters.
+
 Fill in the TODOs, then:  uv run python exercises/ex_b_targets.py
 """
 

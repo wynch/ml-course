@@ -50,7 +50,7 @@ def test_greedy_is_deterministic_and_nonempty(model_tok):
     assert len(a.strip()) > 0
 
 
-def test_sampling_respects_seed(model_tok):
+def test_greedy_sampling_respects_seed(model_tok):
     sol = load("a_greedy")
 
     model, tok = model_tok

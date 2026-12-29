@@ -12,7 +12,7 @@ shuffled prompts? And the main net, which has only seen prompts that hold a rule
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_shuffled.py
-    uv run pytest tests/test_solutions.py -k shuffled -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k shuffled -v
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import icl
 def shuffle_y(ys: np.ndarray) -> np.ndarray:
     """Prompt b gets the y values of prompt b+1 (the last gets the first's)."""
     # TODO(you): one line (np.roll along the prompt axis).
-    ...
+    raise NotImplementedError("exercise_b_shuffled.py: shuffle_y is not written yet")
 
 
 def load(name: str) -> icl.ICLNet:
@@ -45,7 +45,7 @@ def score(net: icl.ICLNet, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
     """MSE/d at each n = 0..20."""
     pred = icl.net_predict(net, xs, ys, torch.device("cpu"))
     # TODO(you): mean over prompts of (pred - ys)^2, divided by d.
-    ...
+    raise NotImplementedError("exercise_b_shuffled.py: score is not written yet")
 
 
 def main() -> None:

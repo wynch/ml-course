@@ -8,9 +8,10 @@ character. HOW you draw from it controls the character of the output:
   - top-k keeps only the k most-likely tokens and renormalises, so the long tail
     of nonsense can never be sampled.
 
-Implement `filter_logits` (temperature + optional top-k). The harness then loads
-the trained model and samples the same prompt under several settings, writing a
-comparison figure so you can see the effect.
+Implement `filter_logits` (temperature + optional top-k). The harness first
+checks it on four logits ("filter_logits: PASS"), then loads the trained model
+and samples the same prompt under several settings, writing a comparison figure
+so you can see the effect.
 
 Run (from python/):  uv run python ../exercises/ex_c_topk_sampling.py   (needs a trained model)
 """
@@ -57,6 +58,23 @@ def filter_logits(
 
 
 # --------------------------------------------------------------------------
+def check_filter() -> bool:
+    """Four logits, two settings, probabilities worked out by hand."""
+    logits = torch.tensor([2.0, 1.0, 0.0, -1.0])
+    cases = [(0.5, 2, [0.8808, 0.1192, 0.0, 0.0]),          # softmax of [4, 2]
+             (1.0, None, [0.6439, 0.2369, 0.0871, 0.0321])]
+    for temperature, top_k, want in cases:
+        got = filter_logits(logits.clone(), temperature, top_k)
+        if not isinstance(got, torch.Tensor):
+            raise NotImplementedError("ex_c_topk_sampling.py: filter_logits is not written yet")
+        if not torch.allclose(got, torch.tensor(want), atol=1e-4):
+            print(f"filter_logits: FAIL at temperature {temperature}, top_k {top_k}: "
+                  f"{[round(p, 4) for p in got.tolist()]}, expected {want}")
+            return False
+    print("filter_logits: PASS")
+    return True
+
+
 @torch.no_grad()
 def generate(model, tok, prompt, n, temperature, top_k, device, seed=0):
     torch.manual_seed(seed)
@@ -73,6 +91,8 @@ def generate(model, tok, prompt, n, temperature, top_k, device, seed=0):
 def main() -> None:
     import matplotlib.pyplot as plt
 
+    if not check_filter():
+        return
     device = C.get_device()
     ckpt = torch.load(C.MODELS / "ckpt_final.pt", map_location=device)
     cfg = GPTConfig(**ckpt["config"])

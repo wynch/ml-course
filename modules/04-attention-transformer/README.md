@@ -16,6 +16,19 @@ it go from noise to spelling to Shakespeare-ish verse, look inside its attention
 heads, and export its weights in a documented binary format that **module 07**
 will load to reimplement this exact model's inference in Zig.
 
+**Track 2 · Transformers & LLMs** asks: *What is inside a language model, and
+how do you measure, adapt and run one?* This module builds one by hand;
+[module 05](../05-transformers-library/README.md) opens a real 360M-parameter
+model and finds the same blocks; [lab 05½](../05a-data-evaluation/README.md)
+builds the harness that says whether a change helped;
+[module 06](../06-fine-tuning/README.md) adapts a model with LoRA; and
+[module 07](../07-inference-internals/README.md) runs this module's model with
+no framework, KV cache and quantization in view.
+
+Why characters and not module 03's BPE: the vocabulary is just the 65 symbols
+of tiny-shakespeare, which keeps the model small and lets each cell of an
+attention map stand for one character you can read.
+
 Before any of that, you implement scaled dot-product attention in **plain numpy**
 so the core computation is legible before PyTorch hides it.
 
@@ -47,17 +60,24 @@ Every concept here produces a figure.
 
 **Scaled dot-product attention, and what the causal mask does**, on a 6-token toy
 sequence — raw `QKᵀ/√d` scores, the same after masking the future, and the
-softmax of each. Bottom-right is the only causally-valid one: every row is
-lower-triangular and sums to 1.
+softmax of each. Bottom-right is the only causally-valid one: the matrix
+is lower-triangular and each row sums to 1.
 
 ![Scaled dot-product attention and masking](figures/step1_sdpa_masking.png)
+
+**Guess first.** Before its first step, the model knows nothing about its 65
+characters. What loss should it start from? Work out the cross-entropy of an
+even guess over all 65, and write it down.
 
 **The training loss** falling on tiny-shakespeare (train and val cross-entropy):
 
 ![Train/val loss curve](figures/loss_curve.png)
 
+An even guess costs ln 65 ≈ 4.17 nats, and the untrained model starts just
+above it, at 4.22.
+
 **Watching it learn.** The same prompt `"ROMEO:"` sampled at 0 / 25 / 50 / 100 %
-of training — random bytes, then plausible spelling, then words, then
+of training — random characters, then plausible spelling, then words, then
 speaker-tagged Shakespeare-ish lines:
 
 ![Generation over training](figures/generation_over_training.png)
@@ -167,7 +187,7 @@ Everything runs from the `python/` uv project. First-time setup pulls the Torch
 MPS wheels:
 
 ```bash
-cd python && uv sync
+cd modules/04-attention-transformer/python && uv sync
 ```
 
 **Step 1 — attention in numpy.** No neural net yet; just the core computation and
@@ -259,6 +279,12 @@ answers in [`solutions/`](solutions/). Run from `python/`, e.g.
 - train that GPT on MPS and read its loss curve, samples, and attention heads;
 - steer generation with temperature and top-k;
 - serialize a trained transformer to a byte-exact, language-agnostic format.
+
+## Next
+
+[Module 05](../05-transformers-library/README.md): you know every line of a
+620k-parameter GPT. Module 05 loads a pretrained 360M-parameter model with the
+Hugging Face library and finds the same block layout inside, with newer parts.
 
 ## Further reading
 

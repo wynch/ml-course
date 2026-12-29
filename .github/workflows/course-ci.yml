@@ -9,6 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The quiz banks are read out of the quiz pages, which are JavaScript.
+      - name: Install Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+      - name: Build the translated pages and the quiz banks
+        run: python3 scripts/i18n.py build
       - name: Build the dependency-free reader
         run: python3 scripts/build_reader.py
       - name: Verify the offline reader
@@ -17,10 +24,20 @@ jobs:
         run: python3 palace/tools/build_page.py --check
       - name: Check the model house plan is valid and current
         run: python3 palace/tools/build_palace.py --check
-      - name: Install Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: "24"
+      - name: Check the translations
+        run: python3 scripts/i18n.py check
+      - name: Test the translation tool
+        run: python3 -m unittest scripts/test_i18n.py
+      - name: Test the lessons in two parts
+        run: python3 -m unittest scripts/test_reader.py
+      - name: Test the quiz banks
+        run: node scripts/test_banks.mjs
+      - name: Check that every exercise can test the learner's own work
+        run: python3 scripts/check_exercises.py
+      - name: Check that no quiz gives its answers away
+        run: python3 scripts/quiz_balance.py --check
+      - name: Test the quiz check
+        run: python3 -m unittest scripts/test_quiz_balance.py
       - name: Install Playwright and Chromium for the model house tests
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.64.1

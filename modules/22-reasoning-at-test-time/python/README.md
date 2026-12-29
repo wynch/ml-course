@@ -12,7 +12,7 @@ one level up: [`../README.md`](../README.md).
 - `src/device_check.py`: one short forward pass on the GPU and the CPU
 - `src/figures.py`: redraws every figure from `../results/analysis.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/`
-- `tests/`: the answer reader's 50 known replies; the solutions against `src/`; the results against the caches, the budget and the explorable
+- `tests/`: the answer reader's 50 known replies; the solutions against `src/`; the results against the caches, the budget and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

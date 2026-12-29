@@ -10,7 +10,7 @@ Predict before you run: the test quadratic has eigenvalues spread evenly from
 lines, then:
 
     uv run python ../exercises/exercise_c_sharpness.py
-    uv run pytest tests/test_solutions.py -k sharpness -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k sharpness -v
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def hvp(loss_fn, params, v):
     """H v for the Hessian H of loss_fn() with respect to params: differentiate (grad . v)."""
     # TODO(you): grads = torch.autograd.grad(loss_fn(), params, create_graph=True)
     # TODO(you): dot = sum of (g * u).sum() over pairs; return torch.autograd.grad(dot, params)
-    ...
+    raise NotImplementedError("exercise_c_sharpness.py: hvp is not written yet")
 
 
 def top_eigenvalue(loss_fn, params, iters=100, seed=0):
@@ -40,7 +40,7 @@ def top_eigenvalue(loss_fn, params, iters=100, seed=0):
     lam = 0.0
     for _ in range(iters):
         # TODO(you): hv = hvp(...); lam = v . hv; v = hv / |hv|
-        ...
+        raise NotImplementedError("exercise_c_sharpness.py: top_eigenvalue is not written yet")
     return lam
 
 

@@ -8,13 +8,13 @@
    "topic": "the scorer",
    "text": "The module's scorer reads the frozen model's next-token scores and picks the label whose first token scores highest. Why not sample a reply and parse it?",
    "options": [
-    "Sampling would be too slow on a laptop",
-    "So the same instruction always gets the same score: a change in score is then a change in the instruction, not luck",
-    "Because Qwen3 cannot write the label words",
-    "Because DSPy requires it"
+    "Because sampling a reply would take too long on a laptop",
+    "Because then a change in score is always a change in the instruction",
+    "Because Qwen3 with thinking off cannot write the label words",
+    "Because DSPy accepts scores only, and never a reply in words"
    ],
    "answer": 1,
-   "explain": "A search compares many candidates by their scores. If the score had sampling noise in it, the best-looking candidate would often just be the luckiest. Reading next-token scores is greedy and deterministic, so only the instruction moves the number."
+   "explain": "A search compares many candidates by their scores. If the score had sampling noise in it, the best-looking candidate would often just be the luckiest. Reading next-token scores is greedy and deterministic: the same instruction always gets the same score, so only the instruction moves the number."
   },
   {
    "id": "budget",
@@ -62,12 +62,12 @@
    "text": "The baseline scores 60.0% on train and 55.3% on held-out; the chosen instructions lose 8.4 to 10.1 points from train to held-out. What is the best reading?",
    "options": [
     "The held-out set is harder than train, so every instruction loses the same",
-    "The optimisers saw the held-out questions",
-    "The chosen instructions lose about 4 to 5 points more than the baseline's own gap: the cost of picking the best of many candidates on 60 questions",
-    "The gap shows the model's weights changed"
+    "The optimisers saw the held-out questions while they searched",
+    "About half of it is the cost of picking the best of many candidates",
+    "The search changed the model's weights, which then overfit train"
    ],
    "answer": 2,
-   "explain": "The baseline's 4.7-point gap is chance: 60 questions are few. Beyond it, the winners lose another 3.8 to 5.4 points. With a standard error near 5.6 points on 60 questions, the best of 30 to 40 candidates tends to have been lucky: the winner's curse."
+   "explain": "The baseline's 4.7-point gap is chance: 60 questions are few. Beyond it, the winners lose another 3.8 to 5.4 points (before rounding). With a standard error near 5.6 points on 60 questions, the best of 30 to 40 candidates tends to have been lucky: the winner's curse."
   },
   {
    "id": "test-mix",
@@ -75,19 +75,19 @@
    "topic": "held-out against test",
    "text": "TextGrad-style seed 2 scores 69.7% on held-out but 51.6% on TREC's test set. What explains most of the drop?",
    "options": [
-    "It saw the test questions",
+    "It saw the held-out questions, which inflated its 69.7%",
     "Test questions are longer than the context allows",
-    "Float32 scoring changed its answers",
-    "Test has a different label mix (28% description, 23% number), and this instruction gets 9% of descriptions and 34% of numbers right"
+    "Float32 scoring changed its answers on the longer questions",
+    "Test holds more of the labels that this instruction misses"
    ],
    "answer": 3,
-   "explain": "Train and held-out have 10 and 50 questions per label; test follows its own mix. An instruction that rarely says \"description\" and misses many numbers loses most where test has most. Its gain over the baseline on test is not significant (sign test, p = 0.36)."
+   "explain": "Train and held-out have 10 and 50 questions per label; test follows its own mix (28% description, 23% number). This instruction gets 9% of descriptions and 34% of numbers right. An instruction that rarely says \"description\" and misses many numbers loses most where test has most. Its gain over the baseline on test is not significant (sign test, p = 0.36)."
   },
   {
    "id": "copying",
    "kind": "multi",
    "topic": "what the search learned",
-   "text": "Which of these did the module find in the chosen instructions? Pick all that apply.",
+   "text": "Which of these did the module find in the chosen instructions?",
    "options": [
     "TextGrad-style winners quote 1 or 2 training questions each",
     "Some instructions quote held-out questions",
@@ -106,19 +106,19 @@
    "topic": "sign test",
    "text": "The hand-written instruction against the baseline on 500 test questions: it is right where the baseline is wrong on 77, and wrong where it is right on 42. Why does the sign test ignore the other 381?",
    "options": [
-    "Where both are right or both are wrong, the questions say nothing about which instruction is better",
-    "They were scored with a different model",
-    "They are held-out questions",
-    "The test only allows 119 questions"
+    "On those the two instructions agree, so neither gains",
+    "They were scored in another run, so they cannot be paired",
+    "They come from the held-out split, which the test must not see",
+    "The sign test only works on about a hundred questions or fewer"
    ],
    "answer": 0,
-   "explain": "Only disagreements carry information. If the two instructions were equally good, each disagreement would be a coin flip; a 77–42 split has p = 0.0017 under that coin."
+   "explain": "Only disagreements carry information: where both are right or both are wrong, a question says nothing about which instruction is better. If the two instructions were equally good, each disagreement would be a coin flip; a 77–42 split has p = 0.0017 under that coin."
   },
   {
    "id": "gradient",
    "kind": "multi",
    "topic": "the maths",
-   "text": "Which hold for the prompt search in this module, and not for gradient descent on weights? Pick all that apply.",
+   "text": "Which hold for the prompt search in this module, and not for gradient descent on weights?",
    "options": [
     "The parameter has no derivative: accuracy is a step function of a string",
     "There is a held-out set that measures overfitting",
@@ -138,13 +138,13 @@
    "topic": "the library way",
    "text": "Why does the module score DSPy's found instruction with its own scorer, besides reporting DSPy's own accuracy?",
    "options": [
-    "DSPy cannot compute accuracy",
-    "Our scorer is faster than DSPy",
-    "DSPy wraps the instruction in its own prompt format and parses generated text, so its number is not comparable with our runs; our fixed template and scorer are",
-    "DSPy's instruction is in another language"
+    "DSPy reports its accuracy on the 60 training questions only",
+    "DSPy scores the instruction with the 4B model, not the 1.7B",
+    "DSPy's number comes from its own prompt format and parsed replies",
+    "DSPy's instruction is too long to fit in our template"
    ],
    "answer": 2,
-   "explain": "Same instruction, different frame, different number. Putting DSPy's instruction into our fixed template and scorer is the only way to compare it with the twelve hand-built runs on the same footing."
+   "explain": "DSPy wraps the instruction in its own prompt format and parses the label out of generated text, so its number is not comparable with our runs. Same instruction, different frame, different number. Putting DSPy's instruction into our fixed template and scorer is the only way to compare it with the twelve hand-built runs on the same footing."
   }
  ]
 }

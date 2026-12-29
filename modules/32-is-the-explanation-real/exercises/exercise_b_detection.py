@@ -5,7 +5,7 @@ then predict from that explanation where the unit fires. Here a rule plays the
 LLM: the explanation is the 3 tokens most common among the unit's 50 strongest
 activations on the first half of the text. Write:
 
-1. explain(a_half, t_half): those 3 tokens (ties: the token seen first wins).
+1. explain(a_half, t_half): those 3 tokens (ties: either may win; the test skips them).
 2. detection(a, t): on the second half, "strongly active" means at least 20%
    of the unit's first-half maximum; predict it iff the current token is in
    the explanation; return balanced accuracy, (TPR + TNR) / 2. Return None if
@@ -20,6 +20,7 @@ strength. What are its detection score and token R2? Now a unit that fires
 on "the" only when the story is sad: which of the two numbers drops?
 
     uv run python ../exercises/exercise_b_detection.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k test_b -v
 """
 
 from __future__ import annotations
@@ -29,18 +30,18 @@ import numpy as np
 
 def explain(a_half: np.ndarray, t_half: np.ndarray, top: int = 50, n: int = 3) -> np.ndarray:
     # TODO(you)
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_detection.py: explain is not written yet")
 
 
 def detection(a: np.ndarray, t: np.ndarray):
     """(score, explanation) or (None, None)."""
     # TODO(you)
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_detection.py: detection is not written yet")
 
 
 def token_r2(a: np.ndarray, t: np.ndarray, vocab: int) -> float:
     # TODO(you)
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_detection.py: token_r2 is not written yet")
 
 
 if __name__ == "__main__":

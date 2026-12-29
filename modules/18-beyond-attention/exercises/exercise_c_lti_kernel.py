@@ -12,7 +12,7 @@ Predict before you run: with dt = 0.05 and A = -1, the slowest of a channel's
 decays, how much of an input is left in the state 100 steps later?
 
     uv run python ../exercises/exercise_c_lti_kernel.py
-    uv run pytest tests/test_solutions.py -k kernel -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k kernel -v
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@
    <out-dir>/sheet-thresholds.png and <out-dir>/sheet-lookout.png. The walk runs on the page's test clock
    (__palace.clock('manual')), so every shot is taken at the same moment of the walk on any machine. */
 const path=require('path'),fs=require('fs');
-const { chromium } = require(process.env.PLAYWRIGHT||'/Users/vincentbarthelemy/Perso/learnkit/node_modules/playwright');
+const { chromium } = require(process.env.PLAYWRIGHT||require('os').homedir()+'/Perso/learnkit/node_modules/playwright');
 const URL='file://'+path.resolve(__dirname,'..','index.html');
 const args=process.argv.slice(2);const out=path.resolve(args[0]&&!args[0].startsWith('--')?args[0]:'palace-sheets');
 const opt=k=>{const i=args.indexOf('--'+k);return i>=0?args[i+1]:null;};

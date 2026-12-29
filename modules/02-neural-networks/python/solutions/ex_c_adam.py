@@ -1,7 +1,7 @@
 """Solution (c) — Adam vs SGD.
 
-Uses the fully-implemented Adam from src/optim.py (the exercise asks you to
-write your own MyAdam; this is the reference update).
+``MyAdam.step`` filled in, held against the Adam in src/optim.py as in the
+exercise ("ADAM CHECK: PASS"), then raced against SGD with momentum.
 
 Run:
     uv run python solutions/ex_c_adam.py
@@ -29,6 +29,43 @@ from src.train import train, train_val_split
 FIG = Path(__file__).resolve().parents[2] / "figures"
 
 
+class MyAdam:
+    def __init__(self, get_fn, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8):
+        self._get = get_fn
+        self.lr, self.beta1, self.beta2, self.eps = lr, beta1, beta2, eps
+        self._m, self._v, self._t = {}, {}, 0
+
+    def step(self):
+        self._t += 1
+        for i, (p, g) in enumerate(self._get()):
+            m = self._m.get(i, np.zeros_like(p))
+            v = self._v.get(i, np.zeros_like(p))
+            m = self.beta1 * m + (1 - self.beta1) * g          # mean of the gradients
+            v = self.beta2 * v + (1 - self.beta2) * (g * g)    # mean of their squares
+            self._m[i], self._v[i] = m, v
+            m_hat = m / (1 - self.beta1 ** self._t)            # both started at zero
+            v_hat = v / (1 - self.beta2 ** self._t)
+            p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)  # in place: the model holds p
+
+
+def check_adam() -> bool:
+    """Five steps on a small matrix: your Adam and the module's must end at the same place."""
+    rng = np.random.default_rng(0)
+    start, grads = rng.normal(size=(4, 3)), rng.normal(size=(5, 4, 3))
+    ends = []
+    for optimizer in (MyAdam, Adam):
+        p, g = start.copy(), np.zeros((4, 3))
+        opt = optimizer(lambda: [(p, g)], lr=1e-2)
+        for grad in grads:
+            g[:] = grad
+            opt.step()
+        ends.append(p)
+    gap = np.abs(ends[0] - ends[1]).max()
+    ok = gap < 1e-10
+    print("ADAM CHECK:", "PASS" if ok else f"FAIL, up to {gap:.2g} away after five steps of 0.01")
+    return ok
+
+
 def run(opt_factory, x_tr, y_tr, x_val, y_val, seed=0):
     rng = np.random.default_rng(seed)
     model = MLP([784, 256, 10], rng)
@@ -39,6 +76,8 @@ def run(opt_factory, x_tr, y_tr, x_val, y_val, seed=0):
 
 
 def main():
+    if not check_adam():
+        return
     FIG.mkdir(parents=True, exist_ok=True)
     x_train, y_train, x_test, y_test = load_fashion_mnist(train_subsample=15000, seed=0)
     rng = np.random.default_rng(0)
@@ -46,7 +85,7 @@ def main():
 
     m_sgd, h_sgd = run(lambda g: SGD(g, lr=0.1, momentum=0.9),
                        x_tr, y_tr, x_val, y_val)
-    m_adam, h_adam = run(lambda g: Adam(g, lr=1e-3),
+    m_adam, h_adam = run(lambda g: MyAdam(g, lr=1e-3),
                          x_tr, y_tr, x_val, y_val)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3.4))

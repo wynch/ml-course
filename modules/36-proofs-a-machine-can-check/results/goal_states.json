@@ -1,0 +1,49 @@
+{
+ "file": "03_goal_states.lean",
+ "what": "the goal state after each tactic, as printed by trace_state; 'no goals' where the tactic closed its case; null where the cases follow one by one",
+ "lean": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+ "steps": [
+  {
+   "line": 7,
+   "tactic": null,
+   "statement": "theorem zero_add' (n : Nat) : 0 + n = n := by",
+   "state": "n : Nat\n⊢ 0 + n = n"
+  },
+  {
+   "line": 9,
+   "tactic": "induction n with",
+   "statement": null,
+   "state": null
+  },
+  {
+   "line": 10,
+   "tactic": "| zero =>",
+   "statement": null,
+   "state": "case zero\n⊢ 0 + 0 = 0"
+  },
+  {
+   "line": 12,
+   "tactic": "rfl",
+   "statement": null,
+   "state": "no goals"
+  },
+  {
+   "line": 13,
+   "tactic": "| succ k ih =>",
+   "statement": null,
+   "state": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + (k + 1) = k + 1"
+  },
+  {
+   "line": 15,
+   "tactic": "rw [← Nat.add_assoc]",
+   "statement": null,
+   "state": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + k + 1 = k + 1"
+  },
+  {
+   "line": 17,
+   "tactic": "rw [ih]",
+   "statement": null,
+   "state": "no goals"
+  }
+ ]
+}

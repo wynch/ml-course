@@ -1,10 +1,10 @@
 # Module 00a — The perceptron & least squares
 
-> Two ideas from the 1950s that never went away. One asks *which side of the
+> Two old ideas that never went away. One asks *which side of the
 > line?* and learns by admitting mistakes. The other asks *how far off?* and
 > learns by minimising a distance. Later modules minimise a distance, as least
-> squares does, with many threshold-like units stacked in layers, as the
-> perceptron is.
+> squares does, with many units like the perceptron's, stacked in
+> layers.
 
 This is the opening module of **Track 0 · Origins**. It is deliberately small:
 200 points, three weights, arithmetic you can do on paper. What makes it worth
@@ -39,7 +39,7 @@ By the end you can:
 
 ## What you'll see
 
-Every concept here produces a figure. This module ships six.
+Every concept here produces a figure. This module ships seven.
 
 **Logic without learning.** A McCulloch–Pitts unit fires when `w·x ≥ θ`. Choose
 `w` and `θ` by hand and you get a logic gate; the shaded half-plane is the set of
@@ -60,6 +60,10 @@ the red line is the maximum Novikoff's theorem allows. The run used **8.6%** of
 the bound.
 
 ![Cumulative mistakes against the Novikoff bound](figures/mistakes_vs_bound.png)
+
+**Guess first.** Halve the margin, the gap between the line and the nearest
+point, and Novikoff's bound grows fourfold. What do the mistakes actually made
+do: grow fourfold too, about double, or stay the same? Pick one.
 
 **How the bound behaves when you squeeze the margin.** Nine margin settings ×
 five seeds, retrained from scratch each time. The bound grows as `1/γ²` — the
@@ -153,7 +157,7 @@ explorable can check themselves against it.
 | Novikoff bound | **139.57** — the run used 8.60% of it | `(R/γ)²` |
 | least squares | intercept −0.639556, slope +1.714142 | `run_least_squares.json` |
 | normal eqs vs GD | agree to `1.8e−15` (400 steps, lr 0.05) | — |
-| orthogonality `max|Xᵀr|` | `1.5e−13` | machine zero |
+| orthogonality `max\|Xᵀr\|` | `1.5e−13` | machine zero |
 | GD stability edge | 0.343976 | `2/λ_max` |
 | XOR: best possible line | **75%** of 4 points | exhaustive search |
 | XOR: tiny MLP | 9 parameters, 4/4 correct, loss `2.5e−32` | `run_xor.json` |
@@ -271,7 +275,8 @@ Skeletons are in `exercises/` (look for `# TODO(you):`), verified answers in
    watch the normal equations produce coefficients of `+21.5` and `−19.9` that
    cancel. Implement **ridge**, `(XᵀX + λI)w = Xᵀy`, and watch them collapse to
    roughly `+0.83` each while the training MSE moves from `0.31956` to
-   `0.32029` — a change in the fourth decimal for a twentyfold drop in `‖w‖`.
+   `0.32029` — a change in the fourth decimal for a twentyfold drop in `‖w‖`
+   (29.3 to 1.41, intercept included).
 3. **`ex3_margin_bound.py`** — implement `radius` and the Frank–Wolfe
    `max_margin` yourself, then verify the bound holds across eight datasets and
    report what fraction of the guarantee each run used (it ranges from 0.8% to
@@ -295,14 +300,15 @@ Skeletons are in `exercises/` (look for `# TODO(you):`), verified answers in
 
 ## Where this shows up later
 
-The perceptron's threshold unit becomes the **neuron** of
-[module 02](../02-neural-networks/README.md) — the same `w·x + b`, with the hard
+The perceptron's threshold unit is the **neuron** of the
+[module 02](../02-neural-networks/README.md) network you trained: the same `w·x + b`, with the hard
 step swapped for something differentiable so gradients can flow. The XOR fix
 here, a hidden layer of two tanh units, is literally module 02's network with
-the width turned down. Least squares supplies the other half: the
-**differentiable loss** whose gradient [module 01](../01-autograd/README.md)
+the width turned down. Least squares supplies the other half: a
+**differentiable loss**, the kind whose gradient [module 01](../01-autograd/README.md)
 computes automatically, and whose descent path module 01's explorable lets you
-roll a ball down. On a quadratic the stability edge `2/λ_max` you measured here
+roll a ball down. Module 01 itself trains on the hinge loss,
+`max(0, 1 − y·score)`. On a quadratic the stability edge `2/λ_max` you measured here
 is a hard wall, and it is one reason learning rates need care, in module 02 and
 in every fine-tuning run in [module 06](../06-fine-tuning/README.md). Neural
 networks are not quadratics: their curvature changes as they train, and
@@ -315,12 +321,11 @@ made the whole guarantee work — comes back as the object being maximised in
 [module 00c](../00c-kernels-hopfield/README.md), where support-vector machines
 stop treating any separator as good enough.
 
-## What's next
+## Next
 
 Continue in Track 0 with [module 00b](../00b-bayes-knn-pca/README.md) —
-probability, neighbours, eigenvectors and clusters — or jump straight to the machinery
-that generalises what you just built: [module 01](../01-autograd/README.md),
-autograd from scratch.
+probability, neighbours, eigenvectors and clusters — or go back to the main line
+at [module 04](../04-attention-transformer/README.md).
 
 ## Sources
 

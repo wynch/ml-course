@@ -145,8 +145,8 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <main>
   <section class="intro">
     <p class="lede">Ten questions on module 16. Every number is the module's own measured output,
-      from <span class="mono">results/*.json</span>: one small CNN encoder trained five ways on CIFAR-10,
-      the same JEPA objective with five guards against collapse, and <span class="mono">DINOv2-small</span>.</p>
+      from <span class="mono">results/*.json</span>: one small CNN encoder, untrained and trained four ways on CIFAR-10,
+      the same JEPA objective with four guards against collapse and with none, and <span class="mono">DINOv2-small</span>.</p>
     <p>Answer in any order; answering locks a question and shows the explanation.
       Your answers stay in this browser. Three questions ask you to <b>predict</b> a result
       before you look it up; commit to an answer first.</p>
@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -219,15 +220,13 @@ const QUESTIONS = [
     id: "q3", kind: "single", tag: "conceptual", topic: "Why a random-encoder floor",
     text: "Why does the module compare every objective with the same encoder at its random initial weights?",
     options: [
-      "A random CNN is already a fair feature extractor (41.8% against 10% for chance), so only the gain above it " +
-        "is what the objective taught.",
+      "A random CNN already extracts fair features, so only the gain above it counts.",
       "Random weights are the worst any encoder can do, so the floor bounds the error.",
       "The probe needs a random encoder to standardise its inputs.",
       "It checks that the CIFAR-10 labels are balanced."
     ],
     answer: 0,
-    explain: "Convolutions with random weights still pool local edges and colours, and a linear probe reads 41.8% from " +
-             "them. A self-supervised encoder at 47.4% has learned about 5.5 points, not 37. The untrained encoder " +
+    explain: "Convolutions with random weights still pool local edges and colours, and a linear probe reads 41.8% from them, against 10% for chance. Only the gain above that is what the objective taught. A self-supervised encoder at 47.4% has learned about 5.5 points, not 37. The untrained encoder " +
              "is not the worst possible: several collapse variants probe below it.",
     source: "modules/16-self-supervised-and-jepa/results/pretrain_random.json → probes.class_acc · README.md §1"
   },
@@ -244,7 +243,7 @@ const QUESTIONS = [
     file: "modules/16-self-supervised-and-jepa/python/src/ssl_core.py",
     options: [
       "It removes the partner view, so the loss only pushes views apart.",
-      "It stops each view from picking itself, the trivial best match at cosine 1.",
+      "It stops each view from picking itself as its partner.",
       "It masks the hidden patches, as in masked reconstruction.",
       "It sets the temperature to infinity on the diagonal."
     ],
@@ -280,12 +279,12 @@ const QUESTIONS = [
           "5.6. How do you read that?",
     options: [
       "The no-stop-grad run learned the richer features.",
-      "The latents all point one way; the effective rank ignores size and measures the shape of the tiny spread left.",
+      "The latents all point one way; the rank only sees the shape of what is left.",
       "The effective rank is wrong: it should be 1 for a collapsed encoder.",
       "The normalised std is wrong: it cannot fall below 0.16."
     ],
     answer: 1,
-    explain: "The effective rank comes from normalised eigenvalues, so a cloud shrunk to a dot keeps its rank. The " +
+    explain: "The effective rank comes from normalised eigenvalues. It ignores size and measures shape, so a cloud shrunk to a dot keeps its rank. The " +
              "normalised std ignores size another way and does see this collapse. A line is the opposite case: std " +
              "fine, rank 1. Exercise (b) builds all three clouds.",
     source: "modules/16-self-supervised-and-jepa/results/collapse_no-stop-grad.json → final · exercises/exercise_b_meters.py"
@@ -356,11 +355,10 @@ const QUESTIONS = [
       "Self-supervised learning beats supervised learning on CIFAR-10.",
       "ViTs beat CNNs on small images.",
       "The CNN was undertrained by 14 points.",
-      "It is a reference: 75 times the parameters, 7 times the image side, 142M training images; no single cause can " +
-        "be read from it."
+      "It is a reference: size, data and image size all differ at once."
     ],
     answer: 3,
-    explain: "Everything differs at once: size, architecture, input size, data and training time. The number shows what " +
+    explain: "Everything differs at once: size (75 times the parameters), architecture, input size (7 times the image side), data (142M training images) and training time. No single cause can be read from it. The number shows what " +
              "the same probe reads from a self-supervised encoder trained at scale, nothing more.",
     source: "modules/16-self-supervised-and-jepa/results/dinov2.json → class_acc · README.md §4"
   }
@@ -376,7 +374,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -398,7 +396,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -702,5 +700,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

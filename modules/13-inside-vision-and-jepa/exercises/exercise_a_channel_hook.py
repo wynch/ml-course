@@ -10,7 +10,7 @@ Predict before you run: on 8 new drawn Vs and 8 new drawn Os, which set gets
 the higher median for 4e:55? Section 1 says what 200 of each gave.
 
     uv run python ../exercises/exercise_a_channel_hook.py
-    uv run pytest tests/test_solutions.py -k hook -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k hook -v
 """
 
 from __future__ import annotations
@@ -36,14 +36,15 @@ def channel_spatial_max(model, x: torch.Tensor, channel: int) -> torch.Tensor:
     def hook(module, inputs, output):
         # TODO(you): output is (N, 256, 14, 14). Append, for `channel`, the max
         # over the two spatial dimensions, shape (N,), to `seen`.
-        ...
+        raise NotImplementedError("exercise_a_channel_hook.py: channel_spatial_max is not written yet")
 
     # TODO(you): register `hook` as a forward hook on model.mixed4e_1x1_pre_relu_conv.
     handle = ...
+    raise NotImplementedError("exercise_a_channel_hook.py: channel_spatial_max is not written yet")  # delete this line once it is
     try:
         with torch.no_grad():
             # TODO(you): run the model on x, rescaled to InceptionV1's input range.
-            ...
+            raise NotImplementedError("exercise_a_channel_hook.py: channel_spatial_max is not written yet")
     finally:
         handle.remove()
     return seen[0]

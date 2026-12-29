@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -228,10 +229,10 @@ const QUESTIONS = [
       "lr · g, the same as SGD: momentum only changes the direction.",
       "0.9 · lr · g: momentum damps the step.",
       "It keeps growing without limit.",
-      "About 10 · lr · g, since v settles where v = 0.9 v + g."
+      "About 10 · lr · g: momentum adds up the steps."
     ],
     answer: 3,
-    explain: "v settles at g / (1 − 0.9) = 10 g. So at the same rate, momentum moves about 10 times further than SGD " +
+    explain: "v settles where v = 0.9 v + g, at g / (1 − 0.9) = 10 g. So at the same rate, momentum moves about 10 times further than SGD " +
              "along a steady slope. On the MLP the best rate was 0.3 for SGD and 0.03 for momentum, a factor of 10, " +
              "which fits this.",
     source: "modules/14-how-training-finds-a-solution/README.md §1, §2 · results/optim_mlp.json → best"
@@ -244,12 +245,12 @@ const QUESTIONS = [
     options: [
       "Adam is a worse optimiser than SGD for this net.",
       "The run must have diverged to NaN.",
-      "A learning rate means something different for each optimiser, so each needs its own sweep.",
+      "Each optimiser needs its own learning-rate sweep.",
       "Rate 0.3 is too high for any optimiser on this net."
     ],
     answer: 2,
     explain: "Adam's best cell, rate 3 × 10<sup>−3</sup> with warmup + cosine, gives 87.2%, the best of the grid. " +
-             "Adam's step stays near the rate per coordinate, whatever the gradient; SGD's is rate × gradient. No run " +
+             "Adam's step stays near the rate per coordinate, whatever the gradient; SGD's is rate × gradient. So the same number means something different for each. No run " +
              "returned NaN: Adam at 0.3 just bounces around.",
     source: "modules/14-how-training-finds-a-solution/results/optim_mlp.json → runs"
   },
@@ -282,13 +283,13 @@ const QUESTIONS = [
           "    return 0.5 * (1 + math.cos(math.pi * progress))",
     file: "modules/14-how-training-finds-a-solution/python/src/optim_mlp.py",
     options: [
-      "Nothing to the weights, for all three: the rate is 0. (Momentum's and Adam's running averages still take in that gradient, so later steps differ.)",
+      "Nothing: the rate is still 0.",
       "A full step at the base rate.",
       "A step at 1/157 of the base rate.",
       "A step at half the base rate, the cosine's midpoint."
     ],
     answer: 0,
-    explain: "0 / 157 = 0. transformers' <code>get_cosine_schedule_with_warmup</code> does the same: the test checks " +
+    explain: "0 / 157 = 0, so the weights stay put for all three optimisers. (Momentum's and Adam's running averages still take in that gradient, so later steps differ.) transformers' <code>get_cosine_schedule_with_warmup</code> does the same: the test checks " +
              "both at all 1,570 steps, and they agree exactly. The rate is 1/157 of the base at step 1 and the full " +
              "base at step 157.",
     source: "modules/14-how-training-finds-a-solution/results/hf_way.json → schedule_check · tests/test_solutions.py"
@@ -302,11 +303,11 @@ const QUESTIONS = [
     options: [
       "Batch 32, by a wide margin: flat minima generalise.",
       "Batch 32, by a little.",
-      "Batch 2,048: 86.2% against 84.8%.",
+      "Batch 2,048, by a little over one point.",
       "The same to within 0.1 point."
     ],
     answer: 2,
-    explain: "The sharper net did better here, against the usual flat-is-better picture. One pair of runs cannot " +
+    explain: "The sharper net did better here, with 86.2% to the other's 84.8%, against the usual flat-is-better picture. One pair of runs cannot " +
              "settle the general question; it shows that sharpness alone did not predict test accuracy in this case. " +
              "The batch-32 net also has weights twice as large (norm 49.7 against 25.9), which changes the Hessian too.",
     source: "modules/14-how-training-finds-a-solution/results/landscape.json → nets",
@@ -321,11 +322,11 @@ const QUESTIONS = [
       "So that the slice passes through the global minimum.",
       "To make the slice cheaper to compute.",
       "So that the Hessian eigenvalue and the slice measure the same thing.",
-      "Without it, a net with larger weights looks flatter for that reason alone, since the same step changes it less."
+      "So that a net with larger weights does not look flatter for that alone."
     ],
     answer: 3,
     explain: "A ReLU net computes the same function if one layer's weights are scaled up and the next one's scaled " +
-             "down, so raw distances in weight space mean little. Rescaling d to each row's size makes the step " +
+             "down, so raw distances in weight space mean little: the same step changes a net with larger weights less. Rescaling d to each row's size makes the step " +
              "relative. The top Hessian eigenvalue gets no such rescaling, which is why the module flags it.",
     source: "modules/14-how-training-finds-a-solution/README.md §3 · python/src/landscape.py (filter_normalised_direction)"
   },
@@ -337,7 +338,7 @@ const QUESTIONS = [
           "weights, 20,000 steps. What happens?",
     options: [
       "It crosses 95% later, around step 15,000.",
-      "It never crosses 95% within 20,000 steps: test accuracy ends at 4.5%.",
+      "It never crosses 95% in 20,000 steps: test accuracy ends at 4.5%.",
       "It crosses 95% sooner, since nothing holds the weights back.",
       "It never fits the training set."
     ],
@@ -371,7 +372,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -393,7 +394,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -697,5 +698,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

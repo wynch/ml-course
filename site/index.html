@@ -20,6 +20,21 @@
        GitHub Pages (/ml-course/reader/) and from the filesystem root locally. -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // A language chosen in the reader's switcher is stored. When the address
+    // is the English shell, go to that language's shell, with the same route,
+    // so an installed app opens in it. A file that already names a language
+    // never matches the test, so this cannot loop.
+    (function () {
+      try {
+        var lang = localStorage.getItem("ml-course-lang");
+        var file = location.pathname.split("/").pop();
+        if (/^(fr|es)$/.test(lang) && /^(index\.html)?$/.test(file)) {
+          location.replace("index." + lang + ".html" + location.search + location.hash);
+        }
+      } catch (error) { /* storage is blocked: stay in English */ }
+    })();
+  </script>
   <script defer src="course-content.js"></script>
   <script defer src="app.js"></script>
 </head>

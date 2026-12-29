@@ -1,10 +1,23 @@
 # Module 24: Reinforcement learning
 
-Every module so far learned from examples someone had labelled. Here the
-learner acts, and the world answers with a number, the reward. Nobody says
-which action was right; the learner must try things and keep what pays. This
-module builds four learners from scratch, each a step up from the last, all
-on the CPU with no RL library:
+Up to here, every learner fitted data gathered before training: labelled
+examples, raw text, images with no labels (module 16), or a judge's choices
+between two replies (module 17). Here the learner acts, and the world answers
+with a number, the reward. Nobody says which action was right; the learner
+must try things and keep what pays.
+
+**Track 9 · Acting and planning** asks: *How does a learner improve with no
+labels: from reward, from a model of its world, or from a program that checks
+its work?* This module learns from reward alone; module 25 gives the agent a
+model of its world and plans in it, and finds the model can drop the agent;
+module 26 trains a language model against a program that checks its answer;
+module 35 keeps the checker and drops the weight updates; module 36 sets a
+language model against a proof kernel, alone and in a swarm; module 31 learns
+a world model from pixels and asks what fixes module 25's failure. Two threads
+alternate: world models (25, then 31) and checkers (26, then 35, then 36).
+
+This module builds four learners from scratch, each a step up from the last,
+all on the CPU with no RL library:
 
 1. **Bandits**: one choice, repeated: ε-greedy, UCB1 and Thompson sampling, regret over 10,000 pulls, 20 seeds.
 2. **Tabular Q-learning**: a 10 × 10 grid with walls, moves to the goal over 300 episodes, 20 seeds.
@@ -376,6 +389,8 @@ baseline built from samples. RLOO (Ahmadian et al.,
 [arXiv:2402.14740](https://arxiv.org/abs/2402.14740), 2024) leaves each
 reply out of its own mean, which keeps the baseline from depending on the
 action it scores; in their tests it beat PPO.
+[Module 26](../26-rl-with-a-checker/README.md) builds GRPO and RLOO by hand,
+on a char-GPT that adds numbers.
 Module 17 trains from preferences; module 22 asks what this kind of training
 adds to reasoning.
 
@@ -424,6 +439,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_bandit_rules.py`**: write UCB1 and Thompson sampling for
   20 bandits at once, and race them over 2,000 pulls. The test checks both
   against `src/bandits.py`, choice for choice.
@@ -441,7 +460,7 @@ uv run pytest
 ```
 
 Thirty-one tests, in about 3 seconds, with no training. They check
-CartPole against the hand-worked step and the Euler–Lagrange equations, the
+CartPole against the hand-worked step and the Euler–Lagrange equations, our
 solutions against the scripts, the committed results against the laptop
 budget and known answers (random regret, the Lai–Robbins constant, BFS, each
 replayed state following from the one before), and the explorable against
@@ -456,6 +475,12 @@ the results.
 - write REINFORCE, and say why one bad episode can undo it;
 - write PPO's clipped objective, and say for which samples the clip removes the gradient;
 - read a result over three seeds as a range.
+
+## Next
+
+[Module 25](../25-world-models-and-planning/README.md). Every learner here
+learned by trial in the world itself; module 25 gives the agent a model of
+its world, so it can try moves in its head and plan.
 
 ## Links
 

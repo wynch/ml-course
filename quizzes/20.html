@@ -137,7 +137,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <body>
 <header class="topbar">
   <h1>Quiz · In-context learning</h1>
-  <span class="pill">Module 20 · Why they work</span>
+  <span class="pill">Module 20 · Scale and context</span>
   <span class="spacer"></span>
   <a class="back" href="index.html">← All quizzes</a>
 </header>
@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -190,9 +191,9 @@ const QUESTIONS = [
     text: "<b>Predict</b> before you open the figure. x has 5 dimensions and each prompt holds only 3 pairs, so no " +
           "rule can pin w down. Which ranking of MSE/d (lowest first) did the module measure on 1,000 held-out prompts?",
     options: [
-      "Least squares, then the net close behind, then one gradient step, then 3 nearest neighbours.",
-      "The net first: it has seen millions of prompts, so it beats least squares below n = d.",
-      "3 nearest neighbours first, since it makes no assumption about the rule.",
+      "Least squares, then the net, then one gradient step, then 3 nearest neighbours.",
+      "The net, then least squares, then 3 nearest neighbours, then one gradient step.",
+      "3 nearest neighbours, then the net, then least squares, then one gradient step.",
       "All four score about 1: with fewer pairs than dimensions nothing can be learned."
     ],
     answer: 0,
@@ -222,13 +223,13 @@ const QUESTIONS = [
           "mean MSE/d between 0.8 and 1.2. What would a score of 0.3 have meant?",
     options: [
       "The control net is a better learner than the main net.",
-      "A bug: nothing in such a prompt predicts its y, so the net must be seeing the y it has to guess, for example through a broken causal mask.",
+      "A bug: the net must be seeing the y it has to guess.",
       "Shuffled prompts are easier, because the y values are spread more evenly.",
-      "Nothing: 0.3 is inside the noise of 1,000 prompts."
+      "Nothing: 0.3 is inside the noise of a test on 1,000 prompts."
     ],
     answer: 1,
     explain: "With y taken from another prompt, the y values are independent of the x the net sees, so the best guess " +
-             "is 0, which scores 1. Only a leak can do better. That is why the control can fail only through a bug. " +
+             "is 0, which scores 1. Only a leak, for example through a broken causal mask, can do better. That is why the control can fail only through a bug. " +
              "It scored 0.997.",
     source: "modules/20-in-context-learning/README.md §2 · results/icl.json → bars.control"
   },
@@ -240,11 +241,11 @@ const QUESTIONS = [
     options: [
       "About 0.03, since it has learned least squares.",
       "About 1: it notices there is no rule and guesses 0.",
-      "About 1.8, worse than guessing 0: it fits a rule to pairs that hold none.",
+      "About 1.8: it fits a rule to pairs that hold none.",
       "Exactly 0.5: half the pairs still match by chance."
     ],
     answer: 2,
-    explain: "1.83. The net has only ever seen prompts that hold a rule, so it fits one to whatever pairs it gets and " +
+    explain: "1.83, worse than guessing 0, which scores 1. The net has only ever seen prompts that hold a rule, so it fits one to whatever pairs it gets and " +
              "guesses with confidence. The control net, trained on shuffled prompts, learned to guess 0 instead.",
     source: "modules/20-in-context-learning/results/icl.json → mse_over_d.main_net_on_shuffled",
     tryIt: { href: "../explorables/20-in-context-learning.html", label: "try it — panel 1, “shuffle the y values”" }
@@ -271,14 +272,14 @@ const QUESTIONS = [
     id: "q6", kind: "single", tag: "conceptual", topic: "Why a fresh task per prompt",
     text: "Every training prompt draws a new w. Why does that matter for calling what the net does in-context learning?",
     options: [
-      "It makes training faster.",
-      "It keeps the loss below 1.",
-      "It lets the net use a larger learning rate.",
-      "No w repeats, so the net cannot store tasks in its weights; to guess y it must read the rule from the pairs in its prompt."
+      "With more tasks seen, the net can store more of them in its weights.",
+      "It keeps the loss below 1, so the net always has something to learn.",
+      "It lets the net use a larger learning rate, as no batch comes back.",
+      "No w repeats, so the net must read each rule from its prompt."
     ],
     answer: 3,
     explain: "With a fixed pool of tasks a net can memorise them and only work out which one it is facing. Raventós et " +
-             "al. (2023) show this happens when the pool is small. A fresh w each time leaves the prompt as the only " +
+             "al. (2023) show this happens when the pool is small. With a fresh w each time the weights cannot hold the tasks, and the pairs in the prompt are the only " +
              "source.",
     source: "modules/20-in-context-learning/README.md §1 and “To go further”"
   },
@@ -295,13 +296,13 @@ const QUESTIONS = [
           "pred = self.read_out(self.norm(h[:, 0::2])).squeeze(-1)",
     file: "modules/20-in-context-learning/python/src/icl.py",
     options: [
-      "y at position n, from all 21 pairs.",
-      "y₍ₙ₊₁₎ (counting from 1), from the n pairs before it and its own x, since the mask hides every later token.",
-      "The mean of all y values in the prompt.",
-      "x at the next position."
+      "The y of pair n, from all 21 pairs of the prompt.",
+      "y₍ₙ₊₁₎, from the n pairs before it and its own x.",
+      "The mean of all 21 y values, from the whole prompt.",
+      "The x of the next pair, from the n pairs before it."
     ],
     answer: 1,
-    explain: "The read-out sits on the x tokens. Under the causal mask, x token n sees tokens 0…2n: the n earlier " +
+    explain: "The read-out sits on the x tokens, so <code>pred[:, n]</code> is the guess for y₍ₙ₊₁₎, counting pairs from 1. Under the causal mask, which hides every later token, x token n sees tokens 0…2n: the n earlier " +
              "pairs and itself, not its own y. The permutation test checks this: changing that y by 100 leaves the " +
              "guess unchanged.",
     source: "modules/20-in-context-learning/python/src/icl.py · python/tests/test_permutation.py"
@@ -313,15 +314,13 @@ const QUESTIONS = [
           "least squares' w and one gradient step's w. At n = 10: cos(net, least squares) 0.891, cos(net, one step) " +
           "0.800, cos(one step, least squares) 0.834. What does the module conclude?",
     options: [
-      "By this measure the net acts more like a rough least squares than like one gradient step; one net and one seed make it a demo, not a measurement.",
+      "The net acts more like a rough least squares than like one gradient step.",
       "The net implements one step of gradient descent, as von Oswald et al. proved.",
-      "The net implements exact least squares.",
-      "The cosines show the net learned nothing."
+      "The net implements exact least squares: 0.891 is the highest of the three.",
+      "The net learned nothing: a trained one would reach a cosine of 1."
     ],
     answer: 0,
-    explain: "The net's weights lie closer to least squares' than one step's own weights do (0.891 against 0.834), and " +
-             "further from one step's. Von Oswald et al.'s exact result is for linear attention; this net uses softmax " +
-             "and an MLP, so it does not apply as stated.",
+    explain: "By this measure, the net's weights lie closer to least squares' than one step's own weights do (0.891 against 0.834), and further from one step's. Von Oswald et al.'s exact result is for linear attention; this net uses softmax and an MLP, so it does not apply as stated. One net and one seed make this a demo, not a measurement.",
     source: "modules/20-in-context-learning/results/gd_demo.json → implied · README §3",
     tryIt: { href: "../explorables/20-in-context-learning.html", label: "try it — panel 3" }
   },
@@ -344,15 +343,13 @@ const QUESTIONS = [
           "over no examples. Which reading does the module give?",
     options: [
       "The model reads the rule from the example labels, as the net of section 1 does.",
-      "The labels do not matter at all.",
-      "The examples mostly show the format and the label words; the model already knows sentiment, so wrong labels cost less than they would if it learned the rule from them. One model, one format, one draw.",
+      "The labels do not matter at all: only the number of examples does.",
+      "The examples mostly show the format and the label words; the model already knows sentiment.",
       "Coin-flip labels are better than no examples, so random labels should be used."
     ],
     answer: 2,
     explain: "Wrong labels hurt (82 sentences only the true-label prompt gets right, 41 the other way), but about half the " +
-             "gain over no examples survives them. Min et al. (2022) found that random labels barely hurt on 12 larger " +
-             "models; here they cost more, and part of what survives may be the end of the 0-shot lean to “negative”. The " +
-             "net of section 1, given pairs with no rule, cannot do better than guessing 0.",
+             "gain over no examples survives them: they cost less than they would if the model learned the rule from them. Min et al. (2022) found that random labels barely hurt on 12 larger models; here they cost more, and part of what survives may be the end of the 0-shot lean to “negative”. The net of section 1, given pairs with no rule, cannot do better than guessing 0. One model, one format, one draw.",
     source: "modules/20-in-context-learning/results/fewshot.json → conditions, paired · README §4"
   }
 ];
@@ -389,7 +386,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -693,5 +690,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

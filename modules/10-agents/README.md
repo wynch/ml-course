@@ -1,6 +1,7 @@
 # Module 10 — Agents: models that act
 
-You have built a language model, fine-tuned it, and watched it generate text.
+You have built a language model, fine-tuned it, watched it generate text, and
+written text by denoising.
 But a model that only *emits tokens* is a brain in a jar. An **agent** gives it
 hands: a loop that lets the model *decide to use a tool*, *see the result*, and
 *decide again* — until the task is done. That loop is the whole idea, and in this
@@ -100,11 +101,19 @@ writes Python that calls them; watch a multi-hop task resolve in far fewer steps
 
 ![smolagents CodeAgent trace](figures/smolagents_trace.png)
 
+**Guess first.** We run the hand-rolled agent ten times on each of five tasks:
+compute `2 ** 10`; compute `(5 + 7) * 3`; look up the speed of light; look up
+the capital of Japan; look up the seconds in an hour, then double them. Which
+one does it never miss, and which does it miss most? Write both down.
+
 **Agents are stochastic — so measure them.** Run the agent 10× per task at a
 non-zero temperature and the truth comes out: some tasks are rock-solid, others
 fail more often than not for a 1.7B model.
 
 ![success rate per task](figures/eval_success.png)
+
+The two-step task passed all ten runs, and the plain lookup of the speed of
+light failed nine; section 3 says why.
 
 **Cost is variable too.** The same task can finish in 2 steps or thrash until it
 hits the step limit. The distribution, not the best case, is what you ship
@@ -198,8 +207,8 @@ the loop in full — the model keeps re-issuing a key the KB already rejected.
 
 Part of this loop is our tool's fault. The first version of `kb_lookup` turned
 `Earth's` into `earths`, so `Earth's radius km` missed `earth radius km`, and its
-suggestion listed two keys in one comma-joined string, `earth radius km, moon
-distance km`, which the model then sent back whole, four times. Tool output is
+suggestion listed two keys in one comma-joined string,
+`earth radius km, moon distance km`, which the model then sent back as `Earth's radius km, moon distance km`, four times. Tool output is
 part of the prompt; design it for the model that reads it. `tools.py` now drops
 a possessive `'s` and quotes each suggestion apart. The first version stays as
 `kb_lookup_naive`, and `handrolled.py` runs the failure task with it, so the
@@ -261,15 +270,20 @@ perfect cautionary tale:
 | `calc_power` | `2 ** 10` | 90% |
 | `kb_capital` | capital of Japan | 80% |
 | `calc_expr` | `(5 + 7) * 3` | **20%** |
-| `kb_light` | report the speed of light | **10%** |
+| `kb_light` | look up the speed of light | **10%** |
 
-Two tasks that look trivial — a parenthesised product and "just report this
-number" — do worse than a coin flip, because at temperature the small model
+Two tasks that look trivial — a parenthesised product and one
+lookup — do worse than a coin flip, because at temperature the small model
 rewrites the expression or compulsively does arithmetic on the looked-up value.
 The teaching point is blunt: **report the bar, not the anecdote.** You only learn
 `kb_light` is a 10%-task by running it ten times. (This run predates the
 `kb_lookup` fix above; none of its five tasks needs a possessive, but a missed
 key now gets quoted suggestions.)
+
+Ten runs per task is a small sample, the problem
+[lab 05½](../05a-data-evaluation/README.md#aggregate-metrics-hide-slices) met
+with forty low-light examples: put a bootstrap interval on each bar before you
+rank two tasks that sit close together.
 
 Regenerate every figure any time:
 
@@ -334,7 +348,8 @@ run here**:
   `InferenceClientModel` targets them. **This module never uses it** — it spends
   credits — but for real work a hosted 8B–70B model is a different league. Opt in
   yourself; do not wire keys into course code.
-- **Your own fine-tuned model.** In **module 06** you fine-tuned SmolLM3. That
+- **Your own fine-tuned model.** In **module 06** you fine-tuned SmolLM2-360M
+  (SmolLM3-3B if you ran its optional cloud job). That
   checkpoint can be the agent's brain — point `TransformersModel` at your local
   adapter/merged model. The Agents Course **bonus unit 1** is exactly this:
   *fine-tuning an LLM for function-calling*, which is how you make a small model a
@@ -384,6 +399,11 @@ Skeletons in [`exercises/`](exercises), verified solutions in
   "multiply *that* by 10" and resolve it against the first answer. Solution:
   [`solution_c_memory.py`](solutions/solution_c_memory.py).
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions. For
+B, the test sees only that a rule is there: run the exercise to see whether it works.
+
 Run the offline test suite (no model needed — it mocks the LLM, so it is fast):
 
 ```bash
@@ -404,16 +424,9 @@ uv run pytest -q
 - [ ] point a bigger/MLX/hosted model at the same agent, and know which HF course
       unit takes each idea further.
 
----
+## To go further with agents
 
-## Where to go next
-
-You started with a scalar autograd engine and ended with a model that *acts*.
-Track 3 has one more module: [module 33](../33-text-by-denoising/README.md)
-takes module 09's denoising to text. After it, track 4, **Looking inside**,
-starts with [module 11](../11-inside-a-language-model/README.md), which opens a
-trained model while it runs, with hooks, probes, activation patching and
-neurons read on both signs. To go further with agents:
+Part one ends here, but agents do not. To go further:
 
 - **[Agents Course](https://huggingface.co/learn/agents-course)** and
   **[MCP Course](https://huggingface.co/learn/mcp-course)** — finish the units,
@@ -427,4 +440,23 @@ neurons read on both signs. To go further with agents:
   tool-calling (bonus unit 1), wrap it in this loop, expose its tools over MCP,
   and *measure* it. That is a real agent, built end to end, by you.
 
-Thanks for building this far. Now go make something that acts; after module 33, open one up in module 11.
+---
+
+## Next
+
+**Track 3 in one look.** *Does the same machinery work beyond left-to-right
+text: on pixels, on noise, on actions?* 08: yes on pixels — a ViT runs module
+04's block on image patches and, fine-tuned, reaches 95.3% on the beans test
+set. 09: yes on noise — one noise-prediction objective trains an MLP on a 2-D
+spiral and a UNet on FashionMNIST. 33: text by unmasking works, but at equal
+compute it writes non-words, and its data-repeat win holds at equal epochs,
+not against a twin stopped at its best. 10: yes on actions, with care — a loop
+of about 70 lines lets a small model use tools, and ten runs per task show how
+often it fails.
+
+You started with a scalar autograd engine and now have models that read, see,
+draw and act. That is the end of part one, the building half.
+[Module 11](../11-inside-a-language-model/README.md) opens part two, which asks
+six questions of what you built, one track each. Track 4, **Looking inside**,
+opens a trained model while it runs, with hooks, probes, activation patching
+and neurons read on both signs.

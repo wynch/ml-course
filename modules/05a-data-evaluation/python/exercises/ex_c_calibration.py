@@ -1,4 +1,10 @@
-"""Exercise C — expected calibration error."""
+"""Exercise C — expected calibration error.
+
+Run it, from python/:  uv run python -m exercises.ex_c_calibration
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k calibration -v
+"""
 
 import numpy as np
 
@@ -6,7 +12,7 @@ import numpy as np
 def ece(y_true, probability, n_bins=5):
     """Return example-weighted |confidence - frequency| across bins."""
     # TODO(you): bin probabilities, skip empty bins, weight by bin population.
-    raise NotImplementedError("implement ECE")
+    raise NotImplementedError("ex_c_calibration.py: ece is not written yet")
 
 
 if __name__ == "__main__":

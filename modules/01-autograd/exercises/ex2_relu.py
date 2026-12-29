@@ -2,7 +2,10 @@
 
 The engine + tiny MLP below work with `tanh`. Your job:
   1. Implement `Value.relu` (forward AND backward) where marked TODO(you).
-  2. Flip NONLIN to "relu" and confirm the network still learns make_moons.
+  2. Flip NONLIN to "relu" and confirm the network still learns make_moons
+     (our run ends at 99%).
+
+A check of your `relu`, forward and backward, runs before the training.
 
 Run:  cd python && uv run ../exercises/ex2_relu.py
 """
@@ -117,7 +120,23 @@ class MLP:
         return [p for layer in self.layers for (w, b, _) in layer for p in w + [b]]
 
 
+def check_relu():
+    """At a positive and a negative input: the value, then the gradient of relu(a)*3 + relu(a)."""
+    for x, value, slope in ((0.7, 0.7, 1.0), (-0.7, 0.0, 0.0)):
+        a = Value(x)
+        first, second = a.relu(), a.relu()
+        (first * 3.0 + second).backward()
+        if first.data != value or a.grad != 4.0 * slope:
+            print(f"relu check: FAIL at {x}: value {first.data}, expected {value}; "
+                  f"gradient {a.grad}, expected {4.0 * slope}")
+            return False
+    print("relu check: PASS")
+    return True
+
+
 def main():
+    if not check_relu():
+        return
     random.seed(1337)
     np.random.seed(1337)
     X, y = make_moons(n_samples=100, noise=0.1, random_state=1337)

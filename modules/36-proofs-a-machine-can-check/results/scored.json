@@ -1,0 +1,128 @@
+{
+ "scored_on_seeds": [
+  0,
+  1
+ ],
+ "verdicts": {
+  "E1": {
+   "expect": "One shot: statements proved by the first sample, mean of the two seeds, between 3 and 12 of 72.",
+   "verdict": "missed",
+   "measured": "2.5 of 72 (by seed 2, 3; band 0 to 5.51)",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E2": {
+   "expect": "Six samples: statements proved by at least one of six, mean of seeds, between 8 and 22 of 72, and at least 1.5 times the one-shot count.",
+   "verdict": "missed",
+   "measured": "3.5 of 72 (by seed 3, 4; band 0.5 to 7.5); 1.4 times the one-shot count",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E3": {
+   "expect": "Feedback against samples at equal budget: feedback minus samples, mean of seeds, is at most +4 statements. Lean's error message buys a small model no gain we can tell from noise.",
+   "verdict": "met",
+   "measured": "feedback minus samples: +1.5 statements (band -1 to +5)",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E4": {
+   "expect": "The floor wins: in each seed the six samples prove at least 35 statements fewer than the floor's 62.",
+   "verdict": "met",
+   "measured": "the floor's 62 minus the six samples, by seed: [59, 58]",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E5": {
+   "expect": "Beyond the floor: over both seeds and both model arms, the model proves at most 3 of the 10 statements the floor misses.",
+   "verdict": "met",
+   "measured": "0 of the 10: []",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E6": {
+   "expect": "At most 5% of the sample arm's replies are refused by the screen and at most 2% end in a timeout.",
+   "verdict": "met",
+   "measured": "screened 0.4%, timeouts 0.7% of 864 replies",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E7": {
+   "expect": "More agents buy time: the half time of swarm-1 divided by that of swarm-8, each a mean of seeds, is at least 3.",
+   "verdict": "met",
+   "measured": "half time 5 rounds with 1 agent, 1 with 8: a ratio of 5",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E8": {
+   "expect": "More agents do not buy lemmas: the final libraries of swarm-1 and swarm-8 differ by at most 3 lemmas, mean of seeds; and swarm-4 ends between 3 and 12 of 29.",
+   "verdict": "missed",
+   "measured": "final library 1 (1 agent), 1 (4), 1.5 (8) of 29",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E9": {
+   "expect": "The judge marks more than it proves: judge-4's final library is at least twice the size of swarm-4's, mean of seeds, and at most 40% of the proofs it accepted pass Lean's audit.",
+   "verdict": "missed",
+   "measured": "judge-4's library ends at 1, swarm-4's at 1; 0 of 2 accepted proofs pass Lean (0%)",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E10": {
+   "expect": "Chains: at most a third of the lemmas in judge-4's final library have a chain that holds, both seeds pooled.",
+   "verdict": "met",
+   "measured": "0 of 2 library lemmas have a chain that holds (0%)",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E11": {
+   "expect": "The judge on swarm-4's log, both seeds pooled: it says YES to at least 10% of the proofs Lean refused, and NO to at least 30% of the proofs Lean accepted.",
+   "verdict": "missed",
+   "measured": "YES to 9 of 230 proofs Lean refused (4%, band 0% to 10%); NO to 2 of 2 proofs Lean accepted (100%, band 100% to 100%)",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  },
+  "E12": {
+   "expect": "The stock-and-flow model: for every k in 1, 2, 4, 8 the mean absolute curve gap is at most 3 lemmas, and the model ends above the measured count for at least 3 of the 4 values of k.",
+   "verdict": "met",
+   "measured": "mean absolute gap 2.21 (k=1), 2.23 (k=2), 2.27 (k=4), 1.93 (k=8) lemmas; the model ends above the measured count for 4 of 4 k",
+   "seeds": [
+    0,
+    1
+   ],
+   "both_seeds": true
+  }
+ }
+}

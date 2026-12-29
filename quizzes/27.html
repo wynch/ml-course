@@ -137,7 +137,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <body>
 <header class="topbar">
   <h1>Quiz · Memory as a matrix</h1>
-  <span class="pill">Module 27 · Other recipes</span>
+  <span class="pill">Module 27 · Signal and memory</span>
   <span class="spacer"></span>
   <a class="back" href="index.html">← All quizzes</a>
 </header>
@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -192,14 +193,14 @@ const QUESTIONS = [
           "other random pairs, then k₁ again with a new value v_new. All are random unit vectors, β = 1. " +
           "What does the delta rule return when you read k₁?",
     options: [
-      "A blend of v_old and v_new, about equally.",
-      "v_new: the read has cosine 1.00 with it, and about 0 with v_old.",
-      "v_old: the first write wins.",
+      "A blend of v_old and v_new, about half of each.",
+      "v_new, with almost no trace of v_old.",
+      "v_old: the first write under a key wins.",
       "Nothing near either value: the eight other pairs drown it."
     ],
     answer: 1,
     explain: "Before writing, the delta rule subtracts what the state already returns for k₁, which is v_old, so the " +
-             "write replaces it. Linear attention only adds, and its read is a blend: cosine 0.66 with v_new and " +
+             "write replaces it: the read has cosine 1.00 with v_new, and about 0 with v_old. Linear attention only adds, and its read is a blend: cosine 0.66 with v_new and " +
              "0.66 with v_old.",
     source: "modules/27-memory-as-a-matrix/results/capacity.json → overwrite · solutions/solution_a_delta_step.py",
     tryIt: { href: "../explorables/27-memory-as-a-matrix.html", label: "try it — panel 1, write pair #4 under each rule" }
@@ -212,14 +213,14 @@ const QUESTIONS = [
           "    return S + b * torch.outer(v - S @ k, k)",
     file: "modules/27-memory-as-a-matrix/solutions/solution_a_delta_step.py",
     options: [
-      "The cross-entropy of the next token.",
-      "‖S‖², the size of the state.",
+      "−log p(v), the cross-entropy of the next token.",
+      "½ ‖S‖², the size of the state, as in weight decay.",
       "½ ‖S k − v‖², how far the state's answer for k is from v.",
-      "−v · S k, the score of the right value."
+      "−v · S k, how well the state's answer for k lines up with v."
     ],
     answer: 2,
     explain: "The gradient of ½ ‖S k − v‖² in S is (S k − v) kᵀ. A step of size b gives S − b (S k − v) kᵀ = " +
-             "S + b (v − S k) kᵀ. capacity.py checks it against autograd on 100 random cases: identical.",
+             "S + b (v − S k) kᵀ. capacity.py checks it against autograd on 100 random cases: identical. On −v · S k, the same step gives S + b v kᵀ: linear attention, which only adds.",
     source: "modules/27-memory-as-a-matrix/results/capacity.json → delta_vs_sgd_max_abs_diff · README §1"
   },
   /* ── 3 ────────────────────────────────────────────────────── predict ── */
@@ -229,12 +230,12 @@ const QUESTIONS = [
           "Which rule reads more pairs back right (closer to its own value than to any other)?",
     options: [
       "The delta rule, by a wide margin: it never lets pairs blend.",
-      "Linear attention: 0.83 against 0.47 for the delta rule.",
+      "Linear attention, by a wide margin: random keys barely overlap.",
       "They tie within a point.",
       "Neither reads more than one pair in ten."
     ],
     answer: 1,
-    explain: "Random keys in 32 dimensions are nearly at right angles, so a plain sum blends them only a little. " +
+    explain: "Linear attention reads 0.83 right, the delta rule 0.47. Random keys in 32 dimensions are nearly at right angles, so a plain sum blends them only a little. " +
              "The delta rule's erase step also removes part of every older pair whose key leans on the new one. " +
              "The module had expected the delta rule to win; it did not.",
     source: "modules/27-memory-as-a-matrix/results/capacity.json → curves · figures/capacity.png"
@@ -245,10 +246,10 @@ const QUESTIONS = [
     text: "The state holds 64 random pairs written in order. Which pairs do linear attention, the delta rule " +
           "and decay keep?",
     options: [
-      "All three keep the oldest pairs best.",
-      "All three keep every pair equally.",
-      "Linear attention keeps the newest; the delta rule keeps every pair equally.",
-      "Linear attention keeps every pair about equally; the delta rule and decay keep the newest and lose the oldest."
+      "All three keep the newest pairs best, since each write shrinks the earlier ones.",
+      "All three keep every pair about equally, and differ only in how many.",
+      "Linear attention keeps the newest; the other two keep every pair about equally.",
+      "Linear attention keeps every pair about equally; the other two keep the newest."
     ],
     answer: 3,
     explain: "Linear attention: 0.83 of the oldest 16 and 0.82 of the newest 16 read back right. Delta rule: " +
@@ -275,14 +276,13 @@ const QUESTIONS = [
     text: "Linear attention's chunked form is plain matrix products. Why does the delta rule's also need a " +
           "triangular solve?",
     options: [
-      "Each write subtracts what the state returns for its key, which depends on every earlier write in the chunk; " +
-        "the scaled errors u_t solve a lower-triangular system.",
-      "Because its keys have unit length.",
-      "Because softmax has no closed form.",
-      "Because the decay must be inverted to undo it."
+      "Each write depends on what the chunk's earlier writes left in the state.",
+      "Its keys have unit length, so every product must be divided by their norms.",
+      "Its softmax has no closed form, so the weights are solved one row after another.",
+      "Its decay shrinks the older pairs, and the solve scales them back up before each read."
     ],
     answer: 0,
-    explain: "u_t = β_t (v_t − S_{t−1} k_t), and S_{t−1} holds every earlier u_i. Written for the whole chunk: " +
+    explain: "Each write subtracts what the state returns for its key. Its scaled error is u_t = β_t (v_t − S_{t−1} k_t), and S_{t−1} holds every earlier u_i. Written for the whole chunk: " +
              "(I + A) U = diag(β) V with A strictly lower-triangular. Exercise (b) solves it by forward substitution.",
     source: "modules/27-memory-as-a-matrix/README.md §2 · solutions/solution_b_chunk.py"
   },
@@ -309,15 +309,14 @@ const QUESTIONS = [
     text: "Section 3 trained two-layer models on MQAR with 48 pairs. Linear attention scores 0.429 with heads of 8, " +
           "0.862 with heads of 16, 0.985 with heads of 32; the delta rule 0.363, 0.884, 0.982. What do the runs say?",
     options: [
-      "The size of the state decides: every rule climbs with the head size, and within one size these two rules sit " +
-        "inside the gap between their two seeds.",
-      "The delta rule wins at every size, as the papers report at billions of parameters.",
+      "The size of the state decides far more than the choice between these two rules.",
+      "The delta rule wins at every size, as the papers report for large models.",
       "Linear attention wins at every size by more than the seed spread.",
       "Head size makes no difference once the model has two layers."
     ],
     answer: 0,
     explain: "At 48 pairs the four rules span about 0.2 to 0.4 at heads of 8, 0.86 to 0.88 at 16, 0.98 to 0.99 at 32. " +
-             "MQAR writes each key once, so the delta rule's strength, overwriting a key, never comes up. Every memory-layer run was " +
+             "At heads of 8 and 16 these two rules differ by less than their own two seeds do; at 32, by less than 0.005. MQAR writes each key once, so the delta rule's strength, overwriting a key, never comes up. Every memory-layer run was " +
              "still improving at the end, so longer training could change the small-state numbers.",
     source: "modules/27-memory-as-a-matrix/results/mqar.json → grid.*.mean, grid.*.spread · figures/mqar.png",
     tryIt: { href: "../explorables/27-memory-as-a-matrix.html", label: "try it — panel 3, switch the head size" }
@@ -341,14 +340,12 @@ const QUESTIONS = [
     text: "Both Qwen models found every pass code, at 512, 4,096 and 16,384 tokens. What does that show?",
     options: [
       "That a fixed state recalls as well as attention, at any length.",
-      "That the delta rule needs no attention layers.",
-      "Little about capacity: one fact near the start is far less than MQAR asks, and Qwen3.5 still has six " +
-        "attention layers that can look it up.",
-      "That 4-bit weights do not change recall."
+      "That a Gated DeltaNet can do without attention layers.",
+      "That one fact is easy to find; it says little about how many a state holds.",
+      "That the hybrid has the better memory of the two, at all three lengths."
     ],
     answer: 2,
-    explain: "One needle tests one fact. Section 3's question, how many pairs a state holds, needs many pairs at " +
-             "once, and Qwen3.5's attention layers keep every token anyway. What section 5 does show: the hybrid's " +
+    explain: "One needle near the start tests one fact, far less than MQAR asks. Section 3's question, how many pairs a state holds, needs many pairs at once, and Qwen3.5's six attention layers keep every token anyway. What section 5 does show: the hybrid's " +
              "cache grows nine times more slowly, and its decoding speed held between 56.4 and 65.6 " +
              "tokens per second while Qwen3-0.6B fell from 62.7 to 20.6.",
     source: "modules/27-memory-as-a-matrix/results/library.json → models.*.contexts · README §5"
@@ -365,7 +362,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -387,7 +384,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -691,5 +688,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

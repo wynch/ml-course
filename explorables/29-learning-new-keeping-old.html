@@ -122,7 +122,7 @@
   <p class="sub">Each dot is one run at one step; the large dot is where it stands at the step you choose, and
     the thin line is its path so far. Vertical axis: forgetting, the rise of the Shakespeare loss since step 0.
     Click an arm to hide or show it. The chips give the Spearman rank correlation between forgetting and the
-    chosen axis over the 18 runs at that step: 1 means the axis puts the runs in exactly the order of their
+    chosen axis over the runs shown (18 when no arm is hidden) at that step: 1 means the axis puts the runs in exactly the order of their
     forgetting.</p>
   <div class="card">
     <div class="controls">
@@ -342,7 +342,7 @@ function drawLib(){
   $("#mem").innerHTML="<tr><th>Part</th><th>Size</th></tr>"+rows.map(r=>'<tr><td>'+r[0]+'</td><td class="num"><div class="barcell"><span class="b" style="width:'+
     Math.max(1,120*r[1]/mx)+'px;background:var(--accent)"></span>'+MB(r[1])+"</div></td></tr>").join("")+
     '<tr class="ref"><td>Sum</td><td class="num">'+MB(tot)+"</td></tr>";
-  $("#mem-note").textContent="One step on "+M.batch+" GSM8K chats of "+M.tokens+" tokens. Full fine-tuning in float32 with Adam would need 16 bytes per weight for weights, gradients and state: "+
+  $("#mem-note").textContent="One step on "+M.batch+" GSM8K chats of "+M.tokens+" tokens; here MB is 2²⁰ bytes and GB 2³⁰. Full fine-tuning in float32 with Adam would need 16 bytes per weight for weights, gradients and state: "+
     (16*M.params/2**30).toFixed(2)+" GB before any activation; only the LoRA weights train here.";
 }
 document.querySelectorAll(".seg button[data-c]").forEach(b=>b.addEventListener("click",()=>{

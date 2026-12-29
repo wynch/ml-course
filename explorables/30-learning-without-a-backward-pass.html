@@ -89,6 +89,7 @@
   table.st th{font-family:var(--display);font-size:12px;color:var(--muted);font-weight:600}
   table.st td.num,table.st th.num{font-family:var(--mono);white-space:nowrap;text-align:right}
   .tablewrap{overflow-x:auto}
+  #fmtab th.num{white-space:normal}
 
   .slider{display:grid;grid-template-columns:10em minmax(0,1fr) 5em;gap:8px;align-items:center;font-size:12.5px}
   .slider span.v{font-family:var(--mono);font-size:12px;color:var(--ink)}
@@ -430,7 +431,7 @@ function drawFM(){ const T=D.train, rules=Object.keys(T.rules);
     rules.map(r=>{const e=T.rules[r];return `<tr><td>${RULE[r].name}</td><td class="num">${fmt(100*e.final_mean)}%</td><td class="num">${fmt(100*e.final_spread)}</td><td class="num">${fmt(e.seconds_per_epoch_mean,2)}</td><td class="num">${fmt(e.time_vs_backprop,2)}</td></tr>`;}).join("")+
     `<tr><td>MeZO at half the rate, ${T.followup.epochs} epochs (follow-up)</td><td class="num">${fmt(100*T.followup.final_mean)}%</td><td></td><td></td><td></td></tr>`;
   const L=D.library;
-  document.getElementById("libtab").innerHTML=`<tr><th>SmolLM2-360M-Instruct on SST-2 (${L.n_val} validation sentences)</th><th class="num">steps</th><th class="num">accuracy</th><th class="num">s / step</th><th class="num">Metal driver peak</th></tr>`+
+  document.getElementById("libtab").innerHTML=`<tr><th>SmolLM2-360M-Instruct on SST-2 (${L.n_val} validation sentences)</th><th class="num">steps</th><th class="num">accuracy</th><th class="num">s / step</th><th class="num">Metal driver peak (GB = 2³⁰ bytes)</th></tr>`+
     `<tr><td>untrained</td><td class="num">0</td><td class="num">${fmt(100*L.base_val_acc)}%</td><td></td><td class="num">${fmt(L.base_memory.mps_driver_peak_gb,2)} GB</td></tr>`+
     ["lora","mezo"].map(a=>`<tr><td>${a==="lora"?"LoRA (rank 8), backprop":"MeZO, every weight"}</td><td class="num">${L[a].steps.toLocaleString("en-US")}</td><td class="num">${fmt(100*L[a].final_val_acc)}%</td><td class="num">${fmt(L[a].seconds_per_step,2)}</td><td class="num">${fmt(L[a].mps_driver_peak_gb,2)} GB</td></tr>`).join("");
 }

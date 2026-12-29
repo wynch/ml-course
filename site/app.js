@@ -2,19 +2,28 @@
   "use strict";
 
   const DATA = window.ML_COURSE;
-  const pages = [...DATA.guides, ...DATA.modules];
-  const TRACKS = [
-    { name: "Origins", blurb: "An optional prologue: the classic math still running inside every model here." },
-    { name: "Foundations", blurb: "Gradients, networks, and the tokenizer that feeds them." },
-    { name: "Transformers & LLMs", blurb: "Build the block, evaluate it, adapt it, and run it fast." },
-    { name: "Breadth", blurb: "Carry the same ideas into pixels, denoising, and action, then write text by denoising." },
-    { name: "Looking inside", blurb: "Open a trained model while it runs: hooks, probes, patching, neurons, sparse dictionaries, vision and JEPA encoders, and the controls that test them." },
-    { name: "How learning works", blurb: "Watch training find a solution, measure the shape it leaves, learn without labels, keep the old while learning the new, and learn without a backward pass." },
-    { name: "Other recipes", blurb: "Train from preferences instead of labels, carry a state instead of attention, and write to it with the delta rule." },
-    { name: "Why they work", blurb: "Fit the curves that plan big models, and watch a model learn from its prompt." },
-    { name: "Using models well", blurb: "Spend tokens on reasoning, tune the prompt like a weight, fetch the right passage, make a model smaller, and train one with fewer bits." },
-    { name: "Acting and planning", blurb: "Learn from reward, plan inside a model of the world, train a language model against a checker, evolve programs with a language model and a checker, and learn a world model from pixels." },
-  ];
+  // A long lesson may go on in a second part, a page of its own. It belongs to
+  // its module, which keeps the one quiz, explorable and completion.
+  const PARTS = DATA.parts || [];
+  const partOf = (page) => PARTS.find((part) => part.module === page.id);
+  const pages = [...DATA.guides, ...DATA.modules, ...PARTS];
+  // The payload says which language it is in, which languages the reader exists
+  // in, the tracks (by stable id) and the bundled pages that exist in this
+  // language. build_reader.py writes one payload per language.
+  const LANG = DATA.lang || "en";
+  const LANGUAGES = DATA.languages || [];
+  // A course-content.js cached before the tracks moved into the payload has no
+  // list and names each module's track by its display name: read them from there.
+  const TRACKS = DATA.tracks || [...new Set(DATA.modules.map((page) => page.track))].map((name) => ({ id: name, name, blurb: "" }));
+  const LOCAL_PAGES = new Set(DATA.pages || []);
+  const LANG_KEY = "ml-course-lang";
+  // Opening a language's shell is a choice of language, like a click on the
+  // switcher: it is stored, so a link back from an English page (an explorable
+  // not translated yet links to index.html) returns to this language.
+  if (LANG !== "en") {
+    try { localStorage.setItem(LANG_KEY, LANG); } catch { /* storage is blocked: the address still says the language */ }
+  }
+  const CONTENT_FILE = LANG === "en" ? "course-content.js" : `course-content.${LANG}.js`;
   const ASSET_ROOTS = ["explorables", "quizzes", "research", "moves", "palace", "games"];
   // Pages serves source files as application/octet-stream, so a direct link
   // downloads them. build_reader.py writes a readable <name>.html beside every
@@ -59,8 +68,37 @@
     return normalizePath(`${base}/${clean}`);
   }
 
+  // A bundled page's sibling in this language when the build made one, else the
+  // page itself. A folder stands for its index.html.
+  function localPage(path) {
+    if (LANG === "en") return path;
+    const file = /\.html$/.test(path) ? path : /\.[a-z0-9]+$/i.test(path) ? "" : `${path.replace(/\/$/, "")}/index.html`;
+    const local = file.replace(/\.html$/, `.${LANG}.html`);
+    return LOCAL_PAGES.has(local) ? local : path;
+  }
+
+  function shellFile(code) {
+    return code === "en" ? "index.html" : `index.${code}.html`;
+  }
+
+  // A side track (Origins) names the module it leads back to: it is optional.
+  const returnsTo = (trackId) => (TRACKS.find((track) => track.id === trackId) || {}).returnsTo;
+  const optional = (trackId) => (returnsTo(trackId) ? " · optional" : "");
+
+  function trackName(id) {
+    return (TRACKS.find((track) => track.id === id) || { name: id }).name;
+  }
+
   function pageForPath(path) {
     return pages.find((page) => page.path === path || page.path === `${path.replace(/\/$/, "")}/README.md`);
+  }
+
+  function emphasis(text) {
+    return text
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+      .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<em>$1</em>")
+      .replace(/~~([^~]+)~~/g, "<del>$1</del>");
   }
 
   function inline(value, page) {
@@ -74,9 +112,12 @@
 
     text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (_, alt, src) => {
       const source = /^(https?:|data:|\/)/.test(src) ? src : `${BASE}content/${resolveLocalPath(page.path, src)}`;
-      return hold(`<img src="${escapeHtml(source)}" alt="${escapeHtml(alt)}" loading="lazy">`);
+      return hold(`<img src="${source}" alt="${alt}" loading="lazy">`); // both are escaped already
     });
-    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawHref) => {
+    // Before the links: a link's text may hold code.
+    text = text.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${code}</code>`));
+    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, words, rawHref) => {
+      const label = emphasis(words);
       const href = rawHref.replace(/^&lt;|&gt;$/g, "");
       if (/^(https?:|mailto:)/.test(href)) {
         return hold(`<a href="${href}" target="_blank" rel="noreferrer">${label}</a>`);
@@ -93,29 +134,39 @@
       // A bare "explorables/" link points at the gallery, not at content/.
       const bundled = ASSET_ROOTS.some((root) => resolved === root || resolved.startsWith(`${root}/`));
       const view = VIEWABLE.test(resolved) ? ".html" : "";
-      const target = bundled ? `${BASE}${resolved}` : `${BASE}content/${resolved}${view}`;
+      const target = bundled ? `${BASE}${localPage(resolved)}` : `${BASE}content/${resolved}${view}`;
       return hold(`<a href="${escapeHtml(target)}">${label}</a>`);
     });
     text = text.replace(/&lt;(https?:\/\/[^&\s]+)&gt;/g, (_, href) =>
       hold(`<a href="${href}" target="_blank" rel="noreferrer">${href}</a>`));
-    text = text.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${code}</code>`));
-    text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
-    text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<em>$1</em>");
-    text = text.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-    tokens.forEach((token, index) => {
-      text = text.replaceAll(`\u0000${index}\u0000`, token);
-    });
+    text = emphasis(text);
+    // From the last held to the first: a link holds the code inside its text.
+    for (let index = tokens.length - 1; index >= 0; index -= 1) {
+      text = text.replaceAll(`\u0000${index}\u0000`, () => tokens[index]);
+    }
     return text;
   }
 
+  // The line under a table's header: "|---|---:|", never a bullet, "- weights".
+  const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
   function isBlockStart(line, next = "") {
     return /^(```|#{1,6}\s|>\s?|[-*_]{3,}\s*$|[-*+]\s+|\d+\.\s+)/.test(line)
-      || (/^\|?.+\|.+/.test(line) && /^\|?\s*:?-+/.test(next));
+      || (/^\|?.+\|.+/.test(line) && TABLE_RULE.test(next));
   }
 
+  const LIST_ITEM = /^(\s*)([-*+]|\d+\.)\s+(.+)$/;
+
+  // Whether a line ends the text above it. One that opens on a number, "120. The",
+  // is the text going on: only "1." starts a list there.
+  function endsText(line, next) {
+    return isBlockStart(line, next) && !/^(?!1\.)\d+\.\s/.test(line);
+  }
+
+  // A cell holds a pipe written "\|"; the others part the cells.
   function splitCells(line) {
-    return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+    const held = line.trim().replaceAll("\\|", "\u0000").replace(/^\||\|$/g, "");
+    return held.split("|").map((cell) => cell.trim().replaceAll("\u0000", "|"));
   }
 
   function renderMarkdown(markdown, page) {
@@ -165,7 +216,7 @@
         continue;
       }
 
-      if (/^\|?.+\|.+/.test(line) && index + 1 < lines.length && /^\|?\s*:?-+/.test(lines[index + 1])) {
+      if (/^\|?.+\|.+/.test(line) && TABLE_RULE.test(lines[index + 1] || "")) {
         const headers = splitCells(line);
         index += 2;
         const rows = [];
@@ -174,25 +225,47 @@
         continue;
       }
 
-      const list = line.match(/^(\s*)([-*+]|\d+\.)\s+(.+)$/);
+      const list = line.match(LIST_ITEM);
       if (list) {
-        const ordered = /\d+\./.test(list[2]);
+        const ordered = /\d/.test(list[2]);
         const tag = ordered ? "ol" : "ul";
+        const start = parseInt(list[2], 10);
         const items = [];
         while (index < lines.length) {
-          const item = lines[index].match(/^(\s*)([-*+]|\d+\.)\s+(.+)$/);
-          if (!item || /\d+\./.test(item[2]) !== ordered) break;
+          const item = lines[index].match(LIST_ITEM);
+          if (!item || /\d/.test(item[2]) !== ordered) break;
           let content = item[3];
+          index += 1;
+          // An item may wrap: the lines up to a blank one, a new block or the
+          // next number are its own.
+          while (index < lines.length && lines[index].trim() && !endsText(lines[index].trim(), (lines[index + 1] || "").trim())) {
+            if (ordered && /^\d+\.\s/.test(lines[index])) break;
+            content += ` ${lines[index].trim()}`;
+            index += 1;
+          }
+          // So is what comes next with a deeper indent: code, a table, a list.
+          const inside = [];
+          const indent = (text) => text.search(/\S/);
+          for (let at = index; at < lines.length && (!lines[at].trim() || indent(lines[at]) > item[1].length); at += 1) {
+            if (!lines[at].trim()) continue;
+            inside.push(...lines.slice(index, at + 1));
+            index = at + 1;
+          }
+          const margin = Math.min(...inside.filter((text) => text.trim()).map(indent));
+          const more = inside.length ? `\n${renderMarkdown(inside.map((text) => text.slice(margin)).join("\n"), page)}` : "";
           const task = content.match(/^\[([ xX])\]\s+(.+)$/);
           if (task) {
             const checked = task[1].trim() ? " checked" : "";
-            items.push(`<li class="task-item"><input type="checkbox" disabled${checked}> ${inline(task[2], page)}</li>`);
+            items.push(`<li class="task-item"><input type="checkbox" disabled${checked}> ${inline(task[2], page)}${more}</li>`);
           } else {
-            items.push(`<li>${inline(content, page)}</li>`);
+            items.push(`<li>${inline(content, page)}${more}</li>`);
           }
-          index += 1;
+          // A blank line between two items does not end the list.
+          let next = index;
+          while (next < lines.length && !lines[next].trim()) next += 1;
+          if (LIST_ITEM.test(lines[next] || "")) index = next;
         }
-        out.push(`<${tag}>${items.join("")}</${tag}>`);
+        out.push(`<${tag}${ordered && start !== 1 ? ` start="${start}"` : ""}>${items.join("")}</${tag}>`);
         continue;
       }
 
@@ -206,7 +279,7 @@
       while (
         index < lines.length &&
         lines[index].trim() &&
-        !isBlockStart(lines[index], lines[index + 1] || "")
+        !endsText(lines[index], lines[index + 1] || "")
       ) paragraph.push(lines[index++].trim());
       out.push(`<p>${inline(paragraph.join(" "), page)}</p>`);
     }
@@ -252,24 +325,39 @@
     return match ? match[0] : id.slice(0, 2);
   }
 
+  function partButton(module, active) {
+    const part = partOf(module);
+    return !part ? "" : `
+            <button type="button" class="part ${active === part.id ? "active" : ""} accent-${part.accent}" data-route="${part.id}" ${active === part.id ? 'aria-current="page"' : ""}>
+              <span class="nav-index"></span><span>${escapeHtml(part.shortTitle)}</span>
+            </button>`;
+  }
+
   function sidebar(active) {
-    const tracks = TRACKS.map((track) => track.name);
     return `<aside class="sidebar">
       <button class="brand" type="button" data-route="home">
         <span class="brand-shape" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>Build ML<br><small>from scratch</small></span>
       </button>
-      <nav aria-label="Course modules">${tracks.map((track) => `
-        <section class="nav-track"><h2>${track}</h2>
-          ${DATA.modules.filter((page) => page.track === track).map((page) => `
+      <nav aria-label="Course modules">${TRACKS.map((track) => `
+        <section class="nav-track"><h2>${escapeHtml(track.name)}${optional(track.id)}</h2>
+          ${DATA.modules.filter((page) => page.track === track.id).map((page) => `
             <button type="button" class="${active === page.id ? "active" : ""} accent-${page.accent}" data-route="${page.id}" ${active === page.id ? 'aria-current="page"' : ""}>
               <span class="nav-index">${moduleNumber(page.id, true)}</span>
               <span>${escapeHtml(page.shortTitle)}</span>
               <span class="completion-dot ${progress.completed.includes(page.id) ? "done" : ""}">${progress.completed.includes(page.id) ? "✓" : ""}</span>
-            </button>`).join("")}
+            </button>${partButton(page, active)}`).join("")}
         </section>`).join("")}</nav>
       <div class="sidebar-foot"><button data-route="offline">Offline packs</button><button data-route="resources">Resources</button></div>
     </aside>`;
+  }
+
+  // One link per language, to the same route in that language's shell. A click
+  // stores the choice; index.html reads it, so an installed app opens in it.
+  function languageSwitch() {
+    if (LANGUAGES.length < 2) return "";
+    return `<nav class="lang-switch" aria-label="Language">${LANGUAGES.map(({ code, name }) =>
+      `<a href="${BASE}${shellFile(code)}${escapeHtml(location.hash)}" data-lang="${code}" lang="${code}" hreflang="${code}" title="${escapeHtml(name)}"${code === LANG ? ' aria-current="page"' : ""}>${code.toUpperCase()}</a>`).join("")}</nav>`;
   }
 
   function topbar() {
@@ -284,6 +372,7 @@
       </div>
       <div class="offline-status ${navigator.onLine ? "" : "is-offline"}"><i></i><span>${navigator.onLine ? (ready ? "Offline ready" : "Reader mode") : "Working offline"}</span></div>
       ${installPrompt ? '<button class="install-button" type="button">Install</button>' : ""}
+      ${languageSwitch()}
       <details class="progress-menu"><summary aria-label="Progress options">${progress.completed.length}/${DATA.modules.length}</summary>
         <div><strong>Local progress</strong><p>Move progress between devices without an account.</p>
           <button type="button" id="export-progress">Export JSON</button>
@@ -297,11 +386,15 @@
   function home() {
     const completed = progress.completed.length;
     const completion = Math.round(completed / DATA.modules.length * 100);
+    // To the nearest hour, a half down: the README's rule (scripts/test_reader.py).
+    const hours = (modules) => Math.ceil(modules.reduce((sum, page) => sum + page.minutes, 0) / 60 - 0.5);
+    const partOne = DATA.modules.filter((page) => ["foundations", "transformers", "breadth"].includes(page.track));
     return `<main class="home-page">
       <section class="home-hero">
         <div class="eyebrow">A graphical, build-it-twice machine-learning course</div>
         <h1>First, make it work.<br><em>Then see why.</em></h1>
-        <p>From one scalar gradient to a local tool-using agent. Build the machinery in Python and Zig, then meet the production ecosystem—with every important shape, trade-off, and failure mode made visible.</p>
+        <p>From one scalar gradient to a local tool-using agent. Build the machinery in Python and Zig, then meet the production ecosystem—with every important shape, trade-off, and failure mode made visible. Then question what you built, one small laptop experiment at a time.</p>
+        <p class="home-needs">Before you start: you need some Python, derivatives and matrix products, and an Apple-silicon Mac for the labs; any browser will do for the lessons, the explorables and the quizzes. Allow about ${hours(DATA.modules)} hours, or ${hours(partOne)} for part one alone, which is a whole course; no learner has tested these estimates yet.</p>
         <div class="hero-actions">
           <button class="primary-button" data-route="${progress.lastVisited || "01-autograd"}">${completed ? "Continue learning" : "Start with autograd"} <span>→</span></button>
           <button class="secondary-button" data-route="course">Read the course guide</button>
@@ -309,22 +402,48 @@
         <div class="course-facts"><span><b>${DATA.modules.length}</b> hands-on labs</span><span><b>${DATA.modules.length}</b> browser explorables</span><span><b>2</b> implementation languages</span><span><b>0</b> runtime network calls</span></div>
       </section>
       <section class="progress-strip"><div><span>Your path</span><strong>${completed ? `${completed} of ${DATA.modules.length} labs complete` : "Ready when you are"}</strong></div><div class="progress-track"><i style="width:${completion}%"></i></div><b>${completion}%</b></section>
-      ${TRACKS.map(({ name, blurb }, trackIndex) => `<section class="module-track track-${trackIndex}">
-        <div class="track-heading"><span>0${trackIndex}</span><div><h2>${name}</h2><p>${blurb}</p></div></div>
-        <div class="module-grid">${DATA.modules.filter((page) => page.track === name).map((page) => {
+      ${TRACKS.map(({ id, name, blurb }, trackIndex) => `<section class="module-track track-${trackIndex}">
+        <div class="track-heading"><span>0${trackIndex}</span><div><h2>${escapeHtml(name)}</h2><p>${escapeHtml(blurb)}</p></div></div>
+        <div class="module-grid">${DATA.modules.filter((page) => page.track === id).map((page) => {
           const done = progress.completed.includes(page.id);
           return `<button class="module-card accent-${page.accent}" data-route="${page.id}">
-            <span class="module-number">${moduleNumber(page.id)}</span>
+            <span class="module-number">${moduleNumber(page.id)}${optional(id)}</span>
             <span class="module-card-title">${escapeHtml(page.shortTitle)}</span>
             <span class="module-meta">${formatMinutes(page.minutes)} · lab + explorable</span>
             <span class="card-status ${done ? "done" : ""}">${done ? "Completed ✓" : "Open lab →"}</span>
           </button>`;
         }).join("")}</div></section>`).join("")}
       <section class="offline-promise"><div class="offline-glyph" aria-hidden="true">↯</div><div><span class="eyebrow">Designed for the train, plane, and bad Wi-Fi</span><h2>The reading layer fits in your pocket.</h2><p>Every lesson, figure, source file, and interactive explainer is packaged locally. Optional core and full lab packs add the runtimes, datasets, and model weights you choose.</p></div><button class="secondary-button" data-route="offline">Set up offline use</button></section>
-      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">?</div><div><span class="eyebrow">Research companion · works offline too</span><h2>Ask why, then follow it into current research.</h2><p>Hidden Patch is eighteen chapters on JEPA, collapse, generalization, interpretability, world models, edge AI and artificial life, each with live labs and a quiz. The Why Atlas and the JEPA field map sit beside it.</p></div><a class="secondary-button" href="${BASE}research/index.html">Open the research pages</a></section>
-      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">∴</div><div><span class="eyebrow">One Hundred Moves · works offline too</span><h2>The whole field in one scroll.</h2><p>One field of 420 points reshapes itself a hundred times, from a line that learns to a planner that imagines. Built for a phone.</p></div><a class="secondary-button" href="${BASE}moves/index.html">Start scrolling</a></section>
-      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">⌂</div><div><span class="eyebrow">The model house · works offline too</span><h2>Walk through the course as a house.</h2><p>A memory palace of the course: one room per module, one object per key idea. Each floor says what happens to the weights, from the garden to the tower.</p></div><a class="secondary-button" href="${BASE}palace/index.html">Enter the house</a></section>
+      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">?</div><div><span class="eyebrow">Research companion · works offline too</span><h2>Ask why, then follow it into current research.</h2><p>Hidden Patch is eighteen chapters on JEPA, collapse, generalization, interpretability, world models, edge AI and artificial life, each with live labs and a quiz. The Why Atlas and the JEPA field map sit beside it.</p></div><a class="secondary-button" href="${BASE}${localPage("research/index.html")}">Open the research pages</a></section>
+      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">∴</div><div><span class="eyebrow">One Hundred Moves · works offline too</span><h2>The whole field in one scroll.</h2><p>One field of 420 points reshapes itself a hundred times, from a line that learns to a planner that imagines. Built for a phone.</p></div><a class="secondary-button" href="${BASE}${localPage("moves/index.html")}">Start scrolling</a></section>
+      <section class="offline-promise research-promise"><div class="offline-glyph" aria-hidden="true">⌂</div><div><span class="eyebrow">The model house · works offline too</span><h2>Walk through the course as a house.</h2><p>A memory palace of the course: one room per module, one object per key idea. Each floor says what happens to the weights, from the garden to the tower.</p></div><a class="secondary-button" href="${BASE}${localPage("palace/index.html")}">Enter the house</a></section>
     </main>`;
+  }
+
+  // Offers the missed quiz questions that are due today (learnkit's review
+  // boxes, quizzes/review.html), and says nothing when there is none.
+  async function showDue() {
+    const actions = document.querySelector(".hero-actions");
+    if (!actions) return;
+    try {
+      const { leitnerStore, dueCards } = await import(`${BASE}learnkit/lk-leitner.js`);
+      const { todayKey } = await import(`${BASE}learnkit/lk-util.js`);
+      const due = dueCards(leitnerStore({ app: "ml-course" }).get(), todayKey()).length;
+      if (!due) return;
+      const label = due === 1 ? "1 question due today" : `${due} questions due today`;
+      actions.insertAdjacentHTML("beforeend", `<a class="secondary-button" href="${BASE}${localPage("quizzes/review.html")}">${label}</a>`);
+    } catch { /* offline, and learnkit is not saved yet */ }
+  }
+
+  // A long lesson opens on a folded list of its sections. A new render (an
+  // answer in the quiz below) keeps it as the reader left it.
+  let openContents = null;
+  function contents(page, body) {
+    const sections = [...body.matchAll(/<h2 id="([^"]*)">(.*?)<\/h2>/g)];
+    if (sections.length < 4) return "";
+    return `<details class="contents" data-contents="${page.id}"${openContents === page.id ? " open" : ""}><summary>Contents</summary>
+        <nav aria-label="Contents"><ol${page.untranslated ? ' lang="en"' : ""}>${sections.map(([, id, title]) =>
+          `<li><a href="#${id}" data-section="${id}">${title.replace(/<[^>]+>/g, "")}</a></li>`).join("")}</ol></nav></details>`;
   }
 
   function quiz(page) {
@@ -338,7 +457,7 @@
         const selected = answers[question.id];
         const answered = selected !== undefined;
         return `<fieldset><legend><span>${questionIndex + 1}</span>${escapeHtml(question.prompt)}</legend>
-          <div class="choice-grid">${question.choices.map((choice, choiceIndex) => `<button type="button" data-question="${question.id}" data-choice="${choiceIndex}" class="${selected === choiceIndex ? "selected" : ""} ${answered && choiceIndex === question.correct ? "correct" : ""}"><span>${String.fromCharCode(65 + choiceIndex)}</span>${escapeHtml(choice)}</button>`).join("")}</div>
+          <div class="choice-grid">${question.choices.map((choice, choiceIndex) => `<button type="button" data-question="${question.id}" data-module="${page.id}" data-choice="${choiceIndex}" class="${selected === choiceIndex ? "selected" : ""} ${answered && choiceIndex === question.correct ? "correct" : ""}"><span>${String.fromCharCode(65 + choiceIndex)}</span>${escapeHtml(choice)}</button>`).join("")}</div>
           ${answered ? `<p class="${selected === question.correct ? "answer-correct" : "answer-wrong"}"><strong>${selected === question.correct ? "Exactly." : "Not quite."}</strong> ${escapeHtml(question.explanation)}</p>` : ""}
         </fieldset>`;
       }).join("")}
@@ -346,16 +465,32 @@
   }
 
   function lesson(page) {
-    const index = DATA.modules.findIndex((candidate) => candidate.id === page.id);
-    const previous = index > 0 ? DATA.modules[index - 1] : null;
-    const next = index >= 0 && index < DATA.modules.length - 1 ? DATA.modules[index + 1] : null;
-    const done = progress.completed.includes(page.id);
+    // A side track (Origins) has its own run of Previous and Next buttons and
+    // hands back to the main line at the lesson its track names in returnsTo.
+    // After the main line's last lesson comes the learner's own experiment.
+    const path = DATA.modules.filter((candidate) => (returnsTo(page.track) ? candidate.track === page.track : !returnsTo(candidate.track)))
+      .flatMap((module) => [module, partOf(module)].filter(Boolean));
+    const index = path.findIndex((candidate) => candidate.id === page.id);
+    const previous = index > 0 ? path[index - 1] : null;
+    const next = index >= 0 && index < path.length - 1
+      ? path[index + 1]
+      : DATA.modules.find((candidate) => candidate.id === returnsTo(page.track)) || DATA.guides.find((guide) => guide.id === "project") || null;
+    // The first part ends on a plain "continue"; the second carries the
+    // module's quiz and its completion.
+    const second = partOf(page);
+    const module = page.kind === "part" ? DATA.modules.find((candidate) => candidate.id === page.module) : page;
+    const minutes = page.minutes - (second ? second.minutes : 0);
+    const which = second ? " · part 1 of 2" : page.kind === "part" ? " · part 2 of 2" : "";
+    const done = progress.completed.includes(module.id);
+    const body = renderMarkdown(page.markdown, page);
     return `<main class="lesson-page">
-      <header class="lesson-mast accent-${page.accent || "teal"}"><div><span class="eyebrow">${page.kind === "module" ? `${page.track} · ${formatMinutes(page.minutes)}` : "Course guide"}</span><h1>${escapeHtml(page.title)}</h1></div>${page.explorable ? `<a class="explorable-button" href="${BASE}${page.explorable}">Open interactive explainer <span>↗</span></a>` : ""}</header>
+      <header class="lesson-mast accent-${page.accent || "teal"}"><div><span class="eyebrow">${page.kind === "guide" ? "Course guide" : `${escapeHtml(page.kind === "part" ? module.title : trackName(page.track))}${which} · ${formatMinutes(minutes)}`}</span><h1>${escapeHtml(page.title)}</h1></div>${page.explorable ? `<a class="explorable-button" href="${BASE}${localPage(page.explorable)}">Open interactive explainer <span>↗</span></a>` : ""}</header>
       ${page.id === "offline" ? offlinePanel() : ""}
-      <article class="markdown-body">${renderMarkdown(page.markdown, page)}</article>
-      ${page.kind === "module" ? `${quiz(page)}
-        <section class="lesson-finish"><div><span class="eyebrow">Progress stays on this device</span><h2>${done ? "Lab marked complete." : "Finished this lab?"}</h2></div><button class="complete-button ${done ? "completed" : ""}" data-complete="${page.id}">${done ? "✓ Completed" : "Mark complete"}</button></section>
+      ${page.untranslated ? '<p class="untranslated-note" role="note">This lesson is not translated yet; here is the English original.</p>' : ""}
+      ${contents(page, body)}
+      <article class="markdown-body"${page.untranslated ? ' lang="en"' : ""}>${body}</article>
+      ${page.kind !== "guide" ? `${second ? `<section class="lesson-finish"><div><span class="eyebrow">End of part 1</span><h2>${escapeHtml(second.title)}</h2></div><button class="complete-button" data-route="${second.id}">Continue with part 2</button></section>` : `${quiz(module)}
+        <section class="lesson-finish"><div><span class="eyebrow">Progress stays on this device</span><h2>${done ? "Lab marked complete." : "Finished this lab?"}</h2></div><button class="complete-button ${done ? "completed" : ""}" data-complete="${module.id}">${done ? "✓ Completed" : "Mark complete"}</button></section>`}
         <nav class="lesson-pagination">${previous ? `<button data-route="${previous.id}"><span>← Previous</span><strong>${escapeHtml(previous.shortTitle)}</strong></button>` : "<span></span>"}${next ? `<button data-route="${next.id}"><span>Next →</span><strong>${escapeHtml(next.shortTitle)}</strong></button>` : ""}</nav>` : ""}
     </main>`;
   }
@@ -404,14 +539,18 @@
     const cache = await readerCache();
     const saved = new Set(cache ? (await cache.keys()).map((request) => request.url) : []);
     const has = (path) => saved.has(absolute(path));
-    const urls = (id) => (manifest.groups.find((group) => group.id === id) || { urls: [] }).urls;
-    const pagesOf = (id) => urls(id).filter((path) => path.endsWith(".html") && !path.endsWith("/index.html"));
+    // Groups tagged with a language hold that language's files; the reader
+    // counts and saves its own language's group on top of the shared ones.
+    const groups = manifest.groups.filter((group) => !group.lang || group.lang === LANG);
+    const urls = (id) => (groups.find((group) => group.id === id) || { urls: [] }).urls;
+    const pagesOf = (id) => urls(id).filter((path) => path.endsWith(".html") && !/\/(index|review)\.html$/.test(path));
     const tally = (paths) => ({ saved: paths.filter(has).length, total: paths.length });
     const lessonIds = Object.keys(manifest.lessons || {});
-    const textSaved = has("course-content.js");
-    const all = manifest.groups.flatMap((group) => group.urls);
+    const textSaved = has(CONTENT_FILE);
+    const all = groups.flatMap((group) => group.urls);
     return {
       manifest,
+      bytes: (manifest.bytes || 0) + groups.reduce((sum, group) => sum + (group.lang ? group.bytes || 0 : 0), 0),
       cache: Boolean(cache),
       rows: [
         ["interactive explainers", tally(pagesOf("explorables"))],
@@ -446,7 +585,7 @@
       // An older flat list has no groups, so its empty rows are left out.
       list.innerHTML = counts.rows.filter(([, { total }]) => total).map(([label, { saved, total }]) =>
         `<li><b>${saved} of ${total}</b> ${label}</li>`).join("");
-      const megabytes = counts.manifest.bytes ? `, about ${Math.round(counts.manifest.bytes / 1e6)} MB in all` : "";
+      const megabytes = counts.bytes ? `, about ${Math.round(counts.bytes / 1e6)} MB in all` : "";
       list.insertAdjacentHTML("beforeend", `<li>${counts.files.saved} of ${counts.files.total} files${megabytes}.</li>`);
       if (share) share.textContent = `${Math.floor(counts.files.saved / Math.max(1, counts.files.total) * 100)}%`;
       if (button && !saving) {
@@ -466,34 +605,66 @@
     if (note) note.textContent = text;
   }
 
+  // Fetches files into the cache a few at a time, in the order given. Stops
+  // when the device is full: what is saved stays saved.
+  async function saveFiles(cache, paths, onBatch) {
+    let done = 0;
+    let failed = 0;
+    let full = false;
+    for (let start = 0; start < paths.length && !full; start += SAVE_BATCH) {
+      await Promise.all(paths.slice(start, start + SAVE_BATCH).map(async (path) => {
+        try {
+          const response = await fetch(absolute(path), { cache: "reload" });
+          if (!response.ok) throw new Error(String(response.status));
+          await cache.put(absolute(path), response);
+          done += 1;
+        } catch (error) {
+          if (error && error.name === "QuotaExceededError") full = true;
+          else failed += 1;
+        }
+      }));
+      if (onBatch) onBatch(done);
+    }
+    return { done, failed, full };
+  }
+
+  // The service worker warms the files every language shares. In French or
+  // Spanish the reader fetches its own language's files here, in the
+  // background, once the worker is active and the device is online.
+  let savingLanguage = false;
+  async function saveLanguageFiles() {
+    if (LANG === "en" || savingLanguage || !canUpdate || !navigator.onLine) return;
+    savingLanguage = true;
+    try {
+      await navigator.serviceWorker.ready;
+      const manifest = await offlineManifest();
+      const cache = await readerCache();
+      if (!cache) return;
+      const saved = new Set((await cache.keys()).map((request) => request.url));
+      const missing = manifest.groups.filter((group) => group.lang === LANG)
+        .flatMap((group) => group.urls).filter((path) => !saved.has(absolute(path)));
+      if (missing.length) {
+        await saveFiles(cache, missing);
+        showOfflineCounts();
+      }
+    } catch { /* offline, or no cache yet: the next start tries again */ } finally {
+      savingLanguage = false;
+    }
+  }
+
   async function saveForOffline() {
     if (saving) return;
     if (!navigator.onLine) { noteOffline("You are offline. Connect to the internet, then press the button again."); return; }
     saving = true;
     const button = document.querySelector("[data-offline-save]");
     if (button) { button.disabled = true; button.textContent = "Saving…"; }
-    let done = 0;
-    let failed = 0;
-    let full = false;
     try {
       const cache = await readerCache();
       if (!cache) throw new Error("no cache");
       // missing is already in the list's priority order.
       const { missing } = await offlineCounts();
-      for (let start = 0; start < missing.length && !full; start += SAVE_BATCH) {
-        await Promise.all(missing.slice(start, start + SAVE_BATCH).map(async (path) => {
-          try {
-            const response = await fetch(absolute(path), { cache: "reload" });
-            if (!response.ok) throw new Error(String(response.status));
-            await cache.put(absolute(path), response);
-            done += 1;
-          } catch (error) {
-            if (error && error.name === "QuotaExceededError") full = true;
-            else failed += 1;
-          }
-        }));
-        noteOffline(`Saving… ${done} of ${missing.length} files.`);
-      }
+      const { done, failed, full } = await saveFiles(cache, missing,
+        (count) => noteOffline(`Saving… ${count} of ${missing.length} files.`));
       noteOffline(full
         ? `This device ran out of space after ${done} more files. What is saved stays saved; free some space and press the button again for the rest.`
         : failed
@@ -931,20 +1102,41 @@
     bindRoutes(target);
   }
 
+  // Figures load as they come into view and push the text down: a scroll that
+  // passes them would stop short. Load those above the section first.
+  async function showSection(id) {
+    // GitHub's ids keep both dashes of "Part 1 — Learn"; slugify makes them one.
+    const heading = document.getElementById(id) || document.getElementById(id.replace(/-+/g, "-"));
+    if (!heading) return;
+    const above = [...document.querySelectorAll(".markdown-body img")]
+      .filter((image) => heading.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_PRECEDING);
+    for (const image of above) image.loading = "eager";
+    const loaded = above.filter((image) => !image.complete)
+      .map((image) => new Promise((done) => { image.onload = image.onerror = done; }));
+    if (loaded.length) await Promise.race([Promise.all(loaded), sleep(1000)]);
+    heading.scrollIntoView({ behavior: "smooth" });
+    // The keyboard goes on from the section, not from the link.
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+
   function bindRoutes(root = document) {
     root.querySelectorAll("[data-route]").forEach((button) => {
       button.addEventListener("click", (event) => {
         event.preventDefault();
         const id = button.dataset.route;
         choose(id);
+        // A link keeps its English anchor; a translated lesson says which of
+        // its headings that is.
         const anchor = button.dataset.anchor;
-        if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 40);
+        const heading = ((pages.find((page) => page.id === id) || {}).anchors || {})[anchor] || anchor;
+        if (anchor) setTimeout(() => showSection(heading), 40);
       });
     });
     root.querySelectorAll("[data-section]").forEach((link) => {
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        document.getElementById(link.dataset.section)?.scrollIntoView({ behavior: "smooth" });
+        showSection(link.dataset.section);
       });
     });
   }
@@ -958,9 +1150,12 @@
     const results = document.querySelector(".search-results");
     input?.addEventListener("input", () => search(input.value, results));
 
+    document.querySelector("[data-contents]")?.addEventListener("toggle", ({ target }) => {
+      openContents = target.open ? target.dataset.contents : null;
+    });
     document.querySelectorAll("[data-question]").forEach((button) => {
       button.addEventListener("click", () => {
-        const current = route();
+        const current = button.dataset.module;
         progress.answers[current] ||= {};
         progress.answers[current][button.dataset.question] = Number(button.dataset.choice);
         saveProgress();
@@ -997,10 +1192,17 @@
         alert("That file is not a valid ML course progress export.");
       }
     });
+    document.querySelectorAll(".lang-switch a").forEach((link) => {
+      link.addEventListener("click", () => {
+        try { localStorage.setItem(LANG_KEY, link.dataset.lang); } catch { /* storage is blocked: the link still works */ }
+        link.href = `${BASE}${shellFile(link.dataset.lang)}${location.hash}`;
+      });
+    });
     document.querySelector("[data-offline-save]")?.addEventListener("click", saveForOffline);
     document.querySelector("[data-update-check]")?.addEventListener("click", checkClicked);
     document.querySelector("[data-update-force]")?.addEventListener("click", forceClicked);
     showOfflineCounts();
+    showDue();
     document.querySelector(".install-button")?.addEventListener("click", async () => {
       await installPrompt?.prompt();
       installPrompt = null;
@@ -1023,6 +1225,8 @@
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSidebar(); });
 
   window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); });
+  // Back from the review list, the browser may show the page as it was left.
+  window.addEventListener("pageshow", (event) => { if (event.persisted) render(); });
   window.addEventListener("online", render);
   window.addEventListener("offline", render);
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -1034,6 +1238,8 @@
   if (canUpdate) {
     mountUpdates();
     mountPullToRefresh();
+    saveLanguageFiles();
+    window.addEventListener("online", saveLanguageFiles);
   }
   render();
 })();

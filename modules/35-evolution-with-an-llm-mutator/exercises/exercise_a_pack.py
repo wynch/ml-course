@@ -3,7 +3,9 @@
 Predict first: on the evolve set (4 instances of 1,000 Weibull items, bins of
 100), how many points over the L1 bound is best fit? And first fit?
 
-Run the test: uv run pytest tests/test_solutions.py -k pack
+Check your file, from python/:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k pack -v
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import numpy as np
 
 def l1_bound(sizes: np.ndarray, capacity: int) -> int:
     # TODO(you): the fewest bins any packing could use, from the total size alone.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_a_pack.py: l1_bound is not written yet")
 
 
 def pack(sizes: np.ndarray, capacity: int, priority) -> int:
@@ -26,7 +28,7 @@ def pack(sizes: np.ndarray, capacity: int, priority) -> int:
     with the highest score. If no open bin has room, open a new one.
     """
     # TODO(you): keep an array of remaining room, one entry per open bin.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_a_pack.py: pack is not written yet")
 
 
 def excess(sizes: np.ndarray, capacity: int, bins: int) -> float:

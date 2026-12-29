@@ -1,0 +1,240 @@
+{
+ "lean": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+ "files": {
+  "01_functions.lean": {
+   "file": "01_functions.lean",
+   "exit": 0,
+   "seconds": 2.44,
+   "messages": [
+    {
+     "line": 8,
+     "severity": "information",
+     "text": "42",
+     "source": "#eval double 21"
+    },
+    {
+     "line": 22,
+     "severity": "information",
+     "text": "6",
+     "source": "#eval small.sum"
+    },
+    {
+     "line": 25,
+     "severity": "information",
+     "text": "Tree.sum : Tree → Nat",
+     "source": "#check Tree.sum"
+    },
+    {
+     "line": 26,
+     "severity": "information",
+     "text": "double 21 = 42 : Prop",
+     "source": "#check double 21 = 42"
+    }
+   ]
+  },
+  "02_proofs.lean": {
+   "file": "02_proofs.lean",
+   "exit": 0,
+   "seconds": 1.509,
+   "messages": [
+    {
+     "line": 37,
+     "severity": "information",
+     "text": "and_swap (A B : Prop) : A ∧ B → B ∧ A",
+     "source": "#check and_swap"
+    },
+    {
+     "line": 39,
+     "severity": "information",
+     "text": "theorem chain' : ∀ (A B C : Prop), (A → B) → (B → C) → A → C :=\nfun A B C f g a => g (f a)",
+     "source": "#print chain'"
+    }
+   ]
+  },
+  "03_goal_states.lean": {
+   "file": "03_goal_states.lean",
+   "exit": 0,
+   "seconds": 0.853,
+   "messages": [
+    {
+     "line": 8,
+     "severity": "information",
+     "text": "n : Nat\n⊢ 0 + n = n",
+     "source": "trace_state"
+    },
+    {
+     "line": 11,
+     "severity": "information",
+     "text": "case zero\n⊢ 0 + 0 = 0",
+     "source": "trace_state"
+    },
+    {
+     "line": 14,
+     "severity": "information",
+     "text": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + (k + 1) = k + 1",
+     "source": "trace_state"
+    },
+    {
+     "line": 16,
+     "severity": "information",
+     "text": "case succ\nk : Nat\nih : 0 + k = k\n⊢ 0 + k + 1 = k + 1",
+     "source": "trace_state"
+    }
+   ]
+  },
+  "04_tactics.lean": {
+   "file": "04_tactics.lean",
+   "exit": 0,
+   "seconds": 0.82,
+   "messages": []
+  },
+  "05_limits.lean": {
+   "file": "05_limits.lean",
+   "exit": 1,
+   "seconds": 0.558,
+   "messages": [
+    {
+     "line": 7,
+     "severity": "error",
+     "text": "Tactic `rfl` failed: The left-hand side\n  0 + n\nis not definitionally equal to the right-hand side\n  n\n\nn : Nat\n⊢ 0 + n = n",
+     "source": "example (n : Nat) : 0 + n = n := by rfl"
+    },
+    {
+     "line": 10,
+     "severity": "error",
+     "text": "Type mismatch\n  h\nhas type\n  p ∧ q\nbut is expected to have type\n  q ∧ p",
+     "source": "example (p q : Prop) (h : p ∧ q) : q ∧ p := by exact h"
+    },
+    {
+     "line": 13,
+     "severity": "error",
+     "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  a\nin the target expression\n  b + 0 = b\n\na b : Nat\nh : a = b\n⊢ b + 0 = b",
+     "source": "example (a b : Nat) (h : a = b) : b + 0 = b := by rw [h]"
+    },
+    {
+     "line": 16,
+     "severity": "error",
+     "text": "`simp` made no progress",
+     "source": "example (f : Nat → Nat) (a b : Nat) : f a = f b := by simp"
+    },
+    {
+     "line": 19,
+     "severity": "error",
+     "text": "omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  d ≥ 0\n  c ≥ 0\n  c - d ≥ 1\nwhere\n c := ↑b * ↑a\n d := ↑a * ↑b",
+     "source": "example (a b : Nat) : a * b = b * a := by omega"
+    },
+    {
+     "line": 22,
+     "severity": "error",
+     "text": "Expected type must not contain free variables\n  n + 0 = n\n\nHint: Use the `+revert` option to automatically clean up and revert free variables",
+     "source": "example (n : Nat) : n + 0 = n := by decide"
+    },
+    {
+     "line": 29,
+     "severity": "error",
+     "text": "`grind` failed\ncase grind.2\nn : Nat\nh : ¬2 * sumTo n = n * (n + 1)\nh_1 : ¬n = 0\n⊢ False\n[grind] Goal diagnostics\n  [facts] Asserted facts\n    [prop] ¬2 * sumTo n = n * (n + 1)\n    [prop] sumTo 0 = 0\n    [prop] ¬n = 0\n  [eqc] False propositions\n    [prop] 2 * sumTo n = n * (n + 1)\n    [prop] n = 0\n  [eqc] Equivalence classes\n    [eqc] {0, sumTo 0}\n  [cases] Case analyses\n    [cases] [2/2]: n = 0\n      [cases] source: Model-based theory combination at argument #0 of\n            sumTo 0\n          and\n            sumTo n\n  [ematch] E-matching patterns\n    [thm] sumTo.eq_2: [sumTo (#0 + 1)]\n    [thm] Nat.pow_pos: [@HPow.hPow `[Nat] `[Nat] `[Nat] `[instHPow] #2 #1]\n    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[Nat] `[Nat] `[Nat] `[instHPow] #2 #1]\n  [cutsat] Assignment satisfying linear constraints\n    [assign] n := 1\n    [assign] sumTo n := 0\n    [assign] 「↑n ^ 2」 := 0\n    [assign] sumTo 0 := 0\n  [ring] Ring `Lean.Grind.Ring.OfSemiring.Q Nat`\n    [diseqs] Disequalities\n      [_] ¬-1 * ↑n ^ 2 + 2 * ↑(sumTo n) + -1 * ↑n = 0\n      [_] ¬↑n = 0\n[grind] Diagnostics\n  [ematch] E-matching Diagnostics\n    [thm] Theorem Instance Count\n      [thm] sumTo.eq_1 ↦ 1",
+     "source": "example (n : Nat) : 2 * sumTo n = n * (n + 1) := by grind [sumTo]"
+    }
+   ]
+  },
+  "06_trust.lean": {
+   "file": "06_trust.lean",
+   "exit": 0,
+   "seconds": 0.442,
+   "messages": [
+    {
+     "line": 12,
+     "severity": "information",
+     "text": "'and_swap' does not depend on any axioms",
+     "source": "#print axioms and_swap"
+    },
+    {
+     "line": 13,
+     "severity": "information",
+     "text": "'excluded_middle' depends on axioms: [propext, Classical.choice, Quot.sound]",
+     "source": "#print axioms excluded_middle"
+    },
+    {
+     "line": 16,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem fermat (a b c n : Nat) (ha : 0 < a) (hb : 0 < b) (hn : 2 < n) :"
+    },
+    {
+     "line": 20,
+     "severity": "information",
+     "text": "'fermat' depends on axioms: [sorryAx]",
+     "source": "#print axioms fermat"
+    },
+    {
+     "line": 28,
+     "severity": "information",
+     "text": "'one_eq_two' depends on axioms: [anything]",
+     "source": "#print axioms one_eq_two"
+    },
+    {
+     "line": 32,
+     "severity": "information",
+     "text": "0",
+     "source": "#eval (2 : Nat) - 5"
+    },
+    {
+     "line": 38,
+     "severity": "information",
+     "text": "'never_in_debt' does not depend on any axioms",
+     "source": "#print axioms never_in_debt"
+    }
+   ]
+  },
+  "exercise_b_proofs.lean": {
+   "file": "exercise_b_proofs.lean",
+   "exit": 0,
+   "seconds": 0.46,
+   "messages": [
+    {
+     "line": 16,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem b1 (p q : Prop) (hp : p) : q → p := by"
+    },
+    {
+     "line": 20,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem b2 (p q r : Prop) : p ∧ (q ∧ r) → (r ∧ p) := by"
+    },
+    {
+     "line": 24,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem b3 (p q r : Prop) (hpr : p → r) (hqr : q → r) : p ∨ q → r := by"
+    },
+    {
+     "line": 28,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem b4 : ∃ n : Nat, n * n = 49 := by"
+    },
+    {
+     "line": 36,
+     "severity": "warning",
+     "text": "declaration uses `sorry`",
+     "source": "theorem b5 (n : Nat) : 2 * sumTo n = n * (n + 1) := by"
+    }
+   ]
+  },
+  "solution_b_proofs.lean": {
+   "file": "solution_b_proofs.lean",
+   "exit": 0,
+   "seconds": 0.79,
+   "messages": [
+    {
+     "line": 36,
+     "severity": "information",
+     "text": "'b5' depends on axioms: [propext, Classical.choice, Quot.sound]",
+     "source": "#print axioms b5"
+    }
+   ]
+  }
+ }
+}

@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -191,10 +192,10 @@ const QUESTIONS = [
           "The module scores six sets of 200 images by the channel's largest value on the map. Which set has " +
           "the highest median?",
     options: [
-      "The drawn Vs: the channel was named for them.",
-      "Cats.",
-      "Garbage trucks: their grilles and cabs are full of V-like corners.",
-      "The drawn Os, since a ring holds every angle."
+      "The drawn Vs.",
+      "The cat photos.",
+      "The garbage trucks.",
+      "The drawn Os."
     ],
     answer: 1,
     explain: "Cats, by far: median 798.2, against 247.2 for garbage trucks, 194.6 for CIFAR cars, 153.1 for " +
@@ -224,12 +225,11 @@ const QUESTIONS = [
     options: [
       "Because neighbouring channels share weights, so they must agree.",
       "Because a single channel cannot be read without its neighbours' activations.",
-      "Because many channels might rank Vs above cats for reasons unrelated to Vs; a rank has a known chance level (1 in 21 for first).",
+      "Because many channels might rank Vs above cats for unrelated reasons.",
       "Because the median is unstable with 200 images, and ranking fixes it."
     ],
     answer: 2,
-    explain: "A comparison inside one unit says nothing about whether that unit is special. Ranking it among " +
-             "21 gives a chance level: a channel picked at random comes first one time in 21 (about 0.05). Here " +
+    explain: "A comparison inside one unit says nothing about whether that unit is special. A rank among 21 has a known chance level: a channel picked at random comes first one time in 21 (about 0.05). Here " +
              "the test is fair but weak: all 21 channels respond to photos far more than to flat drawings.",
     source: "modules/13-inside-vision-and-jepa/README.md §1, “One unit needs neighbours”"
   },
@@ -242,10 +242,10 @@ const QUESTIONS = [
       "The random network has learned a weak cat detector.",
       "The gap formula is wrong: it should give 0 for any random network.",
       "Nothing: −1.06 is within noise for 200 images.",
-      "Photos and flat drawings differ in plain image statistics, and even a network that learned nothing separates them a little."
+      "Even an untrained network separates photos from drawings a little."
     ],
     answer: 3,
-    explain: "A random network cannot have learned anything about cats. The gap divides by the pooled standard deviation, so a " +
+    explain: "A random network cannot have learned anything about cats, but photos and flat drawings differ in plain image statistics. The gap divides by the pooled standard deviation, so a " +
              "tiny but consistent shift (photos slightly above drawings) still shows as about one standard deviation. Drawings " +
              "against photos is a confound the measurement cannot remove.",
     source: "modules/13-inside-vision-and-jepa/results/v_neuron.json → random.median, random.gap_55"
@@ -261,14 +261,14 @@ const QUESTIONS = [
           "a = seen[\"a\"][:, 45:66].amax(dim=(2, 3))",
     file: "modules/13-inside-vision-and-jepa/python/src/v_neuron.py",
     options: [
-      "To read the value before the ReLU, which can be negative; channels 0–255 of mixed4e are this 1x1 branch, so channel 55 is the same unit.",
+      "To read the value before the ReLU, which can be negative.",
       "Because the concat reorders channels, so channel 55 of mixed4e is a different unit.",
       "Because hooks cannot be registered on a concat layer.",
       "To make the forward pass faster: the hook stops it after the 1x1 branch."
     ],
     answer: 0,
     explain: "The expectation said drawn Os would be negative, and a ReLU output cannot be. The 1x1 branch " +
-             "comes first in the concat, so its channel 55 is mixed4e's channel 55. (The Os came out positive " +
+             "comes first in the concat, as channels 0–255, so its channel 55 is mixed4e's channel 55. (The Os came out positive " +
              "anyway: median 34.8.) The hook only reads; the forward pass runs to the end.",
     source: "modules/13-inside-vision-and-jepa/python/src/v_neuron.py (channel_max)"
   },
@@ -280,11 +280,11 @@ const QUESTIONS = [
     options: [
       "The render is the channel's true preferred stimulus, so 4e:55 is a cat-face detector.",
       "Real images are too small; at 128 px they would reach the render's value.",
-      "The render shows one image that raises the channel, found by gradient steps; it goes past anything real, and it is a picture, not a measurement.",
+      "The render is one image that raises the channel past anything real: a picture, not a measurement.",
       "The render failed: a correct render should match the best real image."
     ],
     answer: 2,
-    explain: "Optimising pixels for one channel finds inputs no photo contains, here about twice the best real " +
+    explain: "Optimising pixels for one channel, by gradient steps, finds inputs no photo contains, here about twice the best real " +
              "image (2.03×; 2.94× and 2.75× for 4e:54 and 4e:56). The 4e:55 render shows cat faces, which agrees " +
              "with section 1, but agreeing pictures are not a test.",
     source: "modules/13-inside-vision-and-jepa/results/feature_vis.json → renders · figures/feature_vis.png"
@@ -298,7 +298,7 @@ const QUESTIONS = [
     options: [
       "About 98%: CLIP's embeddings already hold the class.",
       "About 50%: halfway to the final layer.",
-      "10%, chance: the CLS token starts as the same vector for every image.",
+      "10%, chance: CLS starts as the same vector for every image.",
       "About 33%, the same as the random-weight network."
     ],
     answer: 2,
@@ -313,13 +313,13 @@ const QUESTIONS = [
     id: "q8", kind: "single", tag: "conceptual", topic: "Reading three CLIP neurons",
     text: "Neuron L11/N1570's top eight images, of 1,500, include four chain saws. What can you conclude?",
     options: [
-      "L11/N1570 is a chain-saw neuron.",
-      "Little: eight images from a ten-class set, read by eye, are a demo; they suggest a reading to test, not a result.",
+      "L11/N1570 is a chain-saw neuron: half of its top images show one.",
+      "Little: eight images read by eye suggest a reading to test.",
       "CLIP has one neuron per imagenette class in its last block.",
       "The neuron is dead, since its median is below zero."
     ],
     answer: 1,
-    explain: "Imagenette has ten classes, so any neuron's top images come from those ten. The other four of the " +
+    explain: "Imagenette has ten classes, so any neuron's top images come from those ten. Eight of them are a demo, not a result. The other four of the " +
              "eight are two gas pumps, a garbage truck and a man holding a fish. Its median over 1,500 images is " +
              "−0.036, which says it is quiet on most images, not dead.",
     source: "modules/13-inside-vision-and-jepa/results/clip.json → neurons[2] · README.md §3"
@@ -348,14 +348,14 @@ const QUESTIONS = [
     text: "Every path-length probe in section 4 scores below zero, even the probe on the raw window. Which reading " +
           "does the module give?",
     options: [
-      "The probes do worse than guessing the held-out mean; with 10,000 frames from only 97 arenas they likely fit the training arenas and do not carry over. Drawn from 875 arenas, every R² turned positive.",
+      "The probes likely fit the training arenas and do worse than guessing the mean on new ones.",
       "Negative R² means the probe predicts path length backwards, so its sign should be flipped.",
       "The labels are broken: more than half are capped at 30.",
       "The encoder forgets the goal; a deeper probe would recover it."
     ],
     answer: 0,
     explain: "R² below 0 means the probe's squared error is larger than that of always guessing the held-out mean. Only 5.65% of labels sit at the " +
-             "cap. Most of the label's variance lies between arenas, so the arena sample matters. The 875-arena " +
+             "cap. Most of the label's variance lies between arenas, so the arena sample matters, and these 10,000 frames came from only 97 arenas. Drawn from 875 arenas, every R² turned positive. The 875-arena " +
              "reading (trained 0.092, random 0.022 to 0.031) came after the fact and was not planned, so the module " +
              "reports it as a reading, not a result.",
     source: "modules/13-inside-vision-and-jepa/README.md §4, “What went wrong, read after the fact” · results/measured.json → jepa_many_arenas"
@@ -372,7 +372,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -394,7 +394,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -698,5 +698,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

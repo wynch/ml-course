@@ -15,7 +15,7 @@ Broncos"?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_squad_f1.py
-    uv run pytest tests/test_solutions.py -k squad -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k squad -v
 """
 
 from __future__ import annotations
@@ -28,18 +28,18 @@ from collections import Counter
 def normalize(s: str) -> str:
     s = s.lower()
     # TODO(you): drop punctuation, then the articles (re.sub with \b), then collapse whitespace.
-    ...
+    raise NotImplementedError("exercise_b_squad_f1.py: normalize is not written yet")
 
 
 def exact(pred: str, gold: str) -> float:
     # TODO(you): one line.
-    ...
+    raise NotImplementedError("exercise_b_squad_f1.py: exact is not written yet")
 
 
 def f1(pred: str, gold: str) -> float:
     p, g = normalize(pred).split(), normalize(gold).split()
     # TODO(you): shared count, precision, recall, harmonic mean (0.0 if nothing shared).
-    ...
+    raise NotImplementedError("exercise_b_squad_f1.py: f1 is not written yet")
 
 
 def main() -> None:

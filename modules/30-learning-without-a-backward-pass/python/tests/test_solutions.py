@@ -1,18 +1,36 @@
-"""The reference solutions, checked against src/ and autograd. CPU, a few seconds."""
+"""The reference solutions, checked against src/ and autograd. CPU, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import torch  # noqa: E402
 
 import rules as R  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_mezo, or exercise_a_mezo when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
 
 SMALL = (784, 64, 64, 64, 10)
 
@@ -24,7 +42,7 @@ def batch(n=32, seed=0):
 
 # ------------------------------------------------------------- (a) MeZO
 def test_mezo_projected_grad_matches_src():
-    import solution_a_mezo as sol
+    sol = load("a_mezo")
 
     x, y = batch()
     a, b = R.MeZO(SMALL, 0), R.MeZO(SMALL, 0)
@@ -36,7 +54,7 @@ def test_mezo_projected_grad_matches_src():
 
 
 def test_mezo_average_points_at_the_gradient():
-    import solution_a_mezo as sol
+    sol = load("a_mezo")
 
     torch.manual_seed(0)
     A, w = torch.randn(20, 20), torch.randn(20)
@@ -47,7 +65,7 @@ def test_mezo_average_points_at_the_gradient():
 
 # --------------------------------------------------------- (b) Mono-Forward
 def test_mono_forward_layer_matches_src():
-    import solution_b_mono_forward as sol
+    sol = load("b_mono_forward")
 
     torch.manual_seed(0)
     w, b, m = torch.randn(16, 20) * 0.3, torch.randn(16) * 0.1, torch.randn(10, 16) * 0.3
@@ -61,7 +79,7 @@ def test_mono_forward_layer_matches_src():
 
 # ------------------------------------------------------- (c) predictive coding
 def test_pc_node_grads_match_src():
-    import solution_c_pc as sol
+    sol = load("c_pc")
 
     x, y = batch()
     pc = R.PredictiveCoding(SMALL, 0)
@@ -74,7 +92,7 @@ def test_pc_node_grads_match_src():
 
 
 def test_pc_infer_matches_src():
-    import solution_c_pc as sol
+    sol = load("c_pc")
 
     x, y = batch()
     pc = R.PredictiveCoding(SMALL, 0, gamma=0.1)

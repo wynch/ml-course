@@ -1,23 +1,41 @@
-"""Verify the reference solutions for exercises (a), (b), (c)."""
+"""Check exercises (a), (b), (c).
 
+By default the tests check the reference solutions, so they pass on a fresh
+checkout. Set CHECK=exercises to check your files in exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
+
+import importlib
 import os
+import sys
+from pathlib import Path
 
 import pytest
 from bpe import BPETokenizer
 
-HERE = os.path.dirname(__file__)
-CORPUS = os.path.join(HERE, "..", "..", "corpus", "input.txt")
+MODULE = Path(__file__).resolve().parents[2]
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(MODULE / CHECK))
+
+
+def load(name: str):
+    """Import e.g. solution_a_merge, or exercise_a_merge when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 @pytest.fixture(scope="module")
 def tok():
-    data = open(CORPUS, "rb").read()[:100_000]
+    data = (MODULE / "corpus" / "input.txt").read_bytes()[:100_000]
     return BPETokenizer.train(data, 100)
 
 
 # ---- (a) merge --------------------------------------------------------------
-def test_merge_solution():
-    from solution_a_merge import merge_apply
+def test_merge():
+    merge_apply = load("a_merge").merge_apply
 
     assert merge_apply([1, 2, 1, 2, 3], (1, 2), 9) == [9, 9, 3]
     assert merge_apply([1, 1, 1], (1, 1), 9) == [9, 1]
@@ -27,26 +45,24 @@ def test_merge_solution():
 
 # ---- (b) special tokens -----------------------------------------------------
 def test_special_token_round_trip(tok):
-    from solution_b_specials import ENDOFTEXT, decode_with_specials, encode_with_specials
-
-    text = f"hello{ENDOFTEXT}world{ENDOFTEXT}again"
-    ids = encode_with_specials(tok, text)
-    special_id = tok.specials[ENDOFTEXT]
+    mod = load("b_specials")
+    text = f"hello{mod.ENDOFTEXT}world{mod.ENDOFTEXT}again"
+    ids = mod.encode_with_specials(tok, text)
+    special_id = tok.specials[mod.ENDOFTEXT]
     assert ids.count(special_id) == 2
-    assert decode_with_specials(tok, ids) == text
+    assert mod.decode_with_specials(tok, ids) == text
 
 
 def test_special_token_is_atomic(tok):
-    from solution_b_specials import ENDOFTEXT, encode_with_specials
-
+    mod = load("b_specials")
     # the special must be ONE id, not the bytes of "<|endoftext|>"
-    ids = encode_with_specials(tok, ENDOFTEXT)
-    assert ids == [tok.specials[ENDOFTEXT]]
+    ids = mod.encode_with_specials(tok, mod.ENDOFTEXT)
+    assert ids == [tok.specials[mod.ENDOFTEXT]]
 
 
 # ---- (c) fertility ----------------------------------------------------------
 def test_measure_fertility_basic():
-    from solution_c_fertility import measure_fertility
+    measure_fertility = load("c_fertility").measure_fertility
 
     class FakeTok:
         # 1 token per character -> fertility == avg chars per word
@@ -58,9 +74,13 @@ def test_measure_fertility_basic():
 
 
 def test_fertility_english_cheaper_than_spanish():
-    from solution_c_fertility import run
+    import solution_c_fertility as ours  # for its sentences, in both modes
+    from transformers import AutoTokenizer
 
-    res = run(save=False)
-    assert res["english"] > 0 and res["spanish"] > 0
+    measure_fertility = load("c_fertility").measure_fertility
+    tok = AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM3-3B")
+    english = measure_fertility(tok, ours.ENGLISH_SENTENCES)
+    spanish = measure_fertility(tok, ours.MY_SENTENCES)
     # SmolLM3 is English-heavy: Spanish should cost at least as much per word.
-    assert res["spanish"] >= res["english"]
+    assert 0 < english <= spanish
+    assert ours.run(save=False) == {"english": english, "spanish": spanish}

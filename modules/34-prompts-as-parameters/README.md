@@ -22,7 +22,7 @@ Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it, or from a run log in
 [`results/runs/`](results/runs/), one line per event. What we expected was
 written in [`results/expectations.json`](results/expectations.json) before the
-runs; section 5 scores each line.
+runs; the [lab notes](#lab-notes) score each line.
 
 This module belongs to track 8, **Using models well**. Read it after
 [module 22](../22-reasoning-at-test-time/README.md), which spent more tokens
@@ -51,20 +51,13 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/34-prompts-as-parameters/python
-```
+One optimiser run takes about 4 to 12 minutes, cut into chunks of under
+five minutes; the analysis reads the committed logs and needs no model.
+What to install, run times and memory are at the top of [Run it](#run-it);
+two problems we fixed before the final runs are in the
+[lab notes](#lab-notes).
 
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| `mlx-community/Qwen3-1.7B-4bit`, revision `3b1b1768` | 923 MB | Hugging Face cache; module 22 fetched it |
-| `mlx-community/Qwen3-4B-Instruct-2507-4bit`, revision `50d42775` | 2.1 GB | Hugging Face cache, on the first optimiser run |
-| `CogComp/trec`, its parquet files (revision `65752bf5`, `refs/convert/parquet`) | 0.4 MB | Hugging Face cache, on the first run |
-| The run logs | committed | `results/runs/` |
+## 1 · The task, the splits and the scorer
 
 **Two models, two jobs.** The task model, whose prompt we tune, is
 Qwen3-1.7B with 4-bit weights and thinking off (module 22's model). The
@@ -85,41 +78,6 @@ alone: a definition is a description, but a question that asks for a
 colour or an animal wants an entity. That gap is what an instruction can
 fill. The dataset card states no licence; we fetch it from the Hub and
 commit only the questions that the logs and the instructions quote.
-
-**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
-the scripts only measure: time, peak process RSS and MLX's peak Metal
-memory. A run stops after 3.5 minutes and resumes from its state file; one
-step can take a minute, so a chunk stays under five.
-
-| Script | Chunks | Minutes per chunk | Minutes per run | Peak RSS | Peak Metal |
-|---|---|---|---|---|---|
-| `src/baseline.py` | 1 | 1.70 | | 1.29 GB | 2.41 GB |
-| `src/optimise.py ape`, 3 runs | 3 | 3.68 to 3.89 | 3.7 to 3.9 | 3.53 GB | 4.54 GB |
-| `src/optimise.py opro`, 3 runs | 6 | 1.14 to 4.07 | 5.2 to 5.5 | 3.53 GB | 7.07 GB |
-| `src/optimise.py textgrad`, 3 runs | 12 | 0.35 to 3.74 | 11.2 to 12.1 | 3.53 GB | 4.67 GB |
-| `src/optimise.py gepa`, 3 runs | 9 | 3.08 to 3.59 | 10.2 to 10.4 | 3.53 GB | 4.67 GB |
-| `src/library.py compile`, `evaluate`, `score` | 3 | 5.03, 3.99, 1.30 | | 0.15 GB, 0.15 GB, 1.26 GB | not measured, not measured, 2.31 GB |
-
-From the `chunks` field of each `results/runs/*.json` and the `guard` field
-of the other results files. A run's last chunk also scores the winner on
-held-out and test, about half a minute the table leaves out. OPRO's peak
-comes from its long prompt: twenty instructions with their scores. DSPy's
-`compile` stage ran 5.03 minutes, just past our five-minute rule: GEPA's
-budget runs inside one DSPy call, which we cannot cut into chunks. Its two
-model servers are separate processes, so the guard does not measure their
-memory.
-
-Measured on an Apple M5 with 16 GB, MLX 0.32.4, mlx-lm 0.32.2.
-
-Two problems we hit, both fixed before the runs here. Without a cap on
-MLX's buffer cache, the first APE run grew to 12 GB of resident memory in
-20 minutes, as MLX kept freed buffers in its cache for reuse, and the Mac
-swapped; `common.limit_cache()` caps it at 512 MB. And with the display
-off the Mac went into a light sleep that stalled one evaluation for 17
-minutes; the runs here held it awake with `caffeinate`. We deleted both
-first runs and started again.
-
-## 1 · The task, the splits and the scorer
 
 [`src/task.py`](python/src/task.py). The prompt has a fixed frame and one
 free part, the instruction:
@@ -255,11 +213,11 @@ gradient step with a small enough step size lowers the loss on the batch it
 came from; most of these edits did not even help on the whole set.
 
 **It copied training questions into the rule.** The winners run to 152 to
-190 words and name training questions as examples: 1 to 2 per run share a
-run of five words with a training question, and none with a held-out or
-test question (`quotes` in the analysis). Seed 0's instruction tells the
-model that "Who was the Prophet of Medina?" asks for a human; the training
-set holds "Who is the Prophet of Medina ?". That is
+190 words and name training questions as examples: 1 or 2 per run have
+five words in a row in common with a training question, and none with a held-out or
+test question (`quotes` in the analysis). Seed 0's instruction quotes
+"What is a Cartesian Diver?" whole. It also tells the model that "Who was the Prophet of Medina?" asks for a human; the training
+set holds "Who is the Prophet of Medina ?", one word apart. That is
 learning the examples, not the rule, and it is one source of the gap below.
 
 ![Left: each TextGrad-style edit, kept or undone. Right: each GEPA-style child on its 6 questions](figures/steps.png)
@@ -321,7 +279,7 @@ four, with the smallest spread on held-out.
 same balance as train, the spreads over seeds are 1 to 2 points, and in
 every seed both methods that read errors (TextGrad-style, GEPA-style) beat
 both that do not (APE, OPRO); the means differ by 3.6 to 6.1 points. On
-test the spreads of those two grow to 8 to 10 points, and the order breaks. The cause is the label mix.
+test the spreads of TextGrad-style and GEPA-style grow to 8 to 10 points, and the order breaks. The cause is the label mix.
 Test is 28% description and 23% number questions; train and held-out are 17%
 each. TextGrad-style seed 2 and GEPA-style seed 2 score 69.7% held-out, near
 the top, but on test they get 9% and 25% of descriptions right and 34% and
@@ -334,7 +292,7 @@ questions cannot see what matters most on another mix.
 
 **The overfitting gap.** Averaged per method, the chosen instructions score
 8.4 to 10.1 points higher on train than on held-out, against 4.7 for the
-baseline: 3.8 to 5.4 points beyond the baseline's own gap, 4.8 over all 12
+baseline: 3.8 to 5.4 points beyond the baseline's own gap (before rounding), 4.8 over all 12
 runs. We read most of it as the cost of choosing the best of 30 to 40
 candidates on 60 questions. A training accuracy near
 75% on 60 questions has a standard error of about 5.6 points, so among 40
@@ -344,19 +302,10 @@ questions into the instruction adds to it.
 
 ![Held-out against train accuracy for every chosen instruction](figures/overfit.png)
 
-**Scored expectations**, from [`results/expectations.json`](results/expectations.json)
-(written before the runs) and `expectations` in the analysis: 6 met, 2 missed.
-
-| | Expected | Result |
-|---|---|---|
-| E1 | every run beats the baseline on test | met, by the letter: all 12 do, but 2 by margins within chance (p = 0.36, 0.17) |
-| E2 | the best method gains at least 5 points on test | met: +14.1 (TextGrad-style) |
-| E3 | the gap beyond the baseline's is 3 to 10 points on average | met: 4.8 |
-| E4 | GEPA-style beats APE on test by at least 2 points | met: 3.0 |
-| E5 | fewer than half the TextGrad-style steps raise train accuracy | met: 12 of 117 |
-| E6 | at least two methods vary by 2 points or more over seeds on test | met: OPRO, TextGrad-style and GEPA-style |
-| E7 | DSPy's GEPA lands within 5 points of our GEPA-style on test | missed: 52.4% against 62.3% (section 6) |
-| E8 | no run reaches 70% on test | missed: TextGrad-style seed 0 scores 71.2% |
+Before the runs we wrote down eight expectations: six were met and two
+missed. We expected no run to reach 70% on test, yet TextGrad-style seed 0
+scored 71.2%. The other miss, and the full scorecard, are in the
+[lab notes](#lab-notes).
 
 ## 6 · The library way: DSPy
 
@@ -397,7 +346,7 @@ is plain. It lists eight answer types: four real labels, four made up
 It also calls a person an entity before correcting itself. Inside DSPy the
 signature names the six real labels and its parser rejects any other
 answer, and there the instruction still helped by 14 points; in our
-template, where the instruction is the model's only account of the labels,
+template, where the instruction is the model's only account of what the labels mean,
 it misled. An instruction is
 tuned for the frame it was scored in. That is one more reason a prompt is a
 parameter of a whole program, not a portable piece of text, and why the
@@ -440,8 +389,8 @@ changed.
    4B model, given the old one and some feedback. What makes the methods
    climb is the rule that keeps or drops the draw: best of a pool (APE,
    OPRO), undo if worse (TextGrad-style), win the minibatch then join the
-   Pareto pool (GEPA-style). That is stochastic search, closer to module
-   35's evolution than to module 14's optimisers.
+   Pareto pool (GEPA-style). That is stochastic search, closer to evolution,
+   which module 35 in track 9 builds, than to module 14's optimisers.
 4. **The parameter can store the data.** Weights can memorise too, but a
    prompt can quote a training question outright, and the TextGrad-style
    runs did (section 3).
@@ -451,6 +400,46 @@ easy to propose in. The analogy with gradients names the parts; it does not
 bring the guarantees.
 
 ## Run it
+
+```bash
+cd modules/34-prompts-as-parameters/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| `mlx-community/Qwen3-1.7B-4bit`, revision `3b1b1768` | 923 MB | Hugging Face cache; module 22 fetched it |
+| `mlx-community/Qwen3-4B-Instruct-2507-4bit`, revision `50d42775` | 2.1 GB | Hugging Face cache, on the first optimiser run |
+| `CogComp/trec`, its parquet files (revision `65752bf5`, `refs/convert/parquet`) | 0.4 MB | Hugging Face cache, on the first run |
+| The run logs | committed | `results/runs/` |
+
+**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
+the scripts only measure: time, peak process RSS and MLX's peak Metal
+memory. A run stops after 3.5 minutes and resumes from its state file; one
+step can take a minute, so a chunk stays under five.
+
+| Script | Chunks | Minutes per chunk | Minutes per run | Peak RSS | Peak Metal |
+|---|---|---|---|---|---|
+| `src/baseline.py` | 1 | 1.70 | | 1.29 GB | 2.41 GB |
+| `src/optimise.py ape`, 3 runs | 3 | 3.68 to 3.89 | 3.7 to 3.9 | 3.53 GB | 4.54 GB |
+| `src/optimise.py opro`, 3 runs | 6 | 1.14 to 4.07 | 5.2 to 5.5 | 3.53 GB | 7.07 GB |
+| `src/optimise.py textgrad`, 3 runs | 12 | 0.35 to 3.74 | 11.2 to 12.1 | 3.53 GB | 4.67 GB |
+| `src/optimise.py gepa`, 3 runs | 9 | 3.08 to 3.59 | 10.2 to 10.4 | 3.53 GB | 4.67 GB |
+| `src/library.py compile`, `evaluate`, `score` | 3 | 5.03, 3.99, 1.30 | | 0.15 GB, 0.15 GB, 1.26 GB | not measured, not measured, 2.31 GB |
+
+From the `chunks` field of each `results/runs/*.json` and the `guard` field
+of the other results files. A run's last chunk also scores the winner on
+held-out and test, about half a minute the table leaves out. OPRO's peak
+comes from its long prompt: twenty instructions with their scores. DSPy's
+`compile` stage ran 5.03 minutes, just past our five-minute rule: GEPA's
+budget runs inside one DSPy call, which we cannot cut into chunks. Its two
+model servers are separate processes, so the guard does not measure their
+memory.
+
+Measured on an Apple M5 with 16 GB, MLX 0.32.4, mlx-lm 0.32.2.
 
 Rebuild every number, the scored expectations and the figures from the
 committed logs, with no model (it reads TREC from the Hugging Face cache to
@@ -499,6 +488,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and none needs a model.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_pareto.py`**: write the Pareto front GEPA-style search
   draws its parents from. The test compares it with `src/optimise.py` on 200
   random pools.
@@ -514,7 +507,7 @@ you run, and none needs a model.
 uv run pytest
 ```
 
-54 tests, about a second. They check the solutions against `src/`, that every run used its
+54 tests, about a second. They check our solutions against `src/`, that every run used its
 budget and kept the earliest of its best, the laptop guard, that
 `results/analysis.json` recomputes from the committed files, the splits, the
 explorable's data and the quiz file. No model.
@@ -539,6 +532,13 @@ explorable's data and the quiz file. No model.
 - say what a text gradient lacks that a gradient has;
 - run DSPy's GEPA on a local model.
 
+## Next
+
+[Module 21](../21-retrieval-and-memory/README.md). Module 22 spent more
+tokens and this module rewrote the instruction, but both worked only with
+what the model already knew; module 21 adds facts it never had, by pasting a
+retrieved passage into the prompt.
+
 ## Links
 
 - Zhou et al., [Large Language Models Are Human-Level Prompt Engineers](https://arxiv.org/abs/2211.01910) (2022), APE
@@ -553,3 +553,31 @@ explorable's data and the quiz file. No model.
 - Li and Roth, [Learning Question Classifiers](https://aclanthology.org/C02-1150/) (COLING 2002), TREC's question types
 - MIT MAS.S62, [How to AI an AI for (Almost) Anything](https://mit-mi.github.io/how2ai-course/fall2026/), fall 2026: a course that covers prompt optimisation; nothing here is taken from it
 - [CogComp/trec](https://huggingface.co/datasets/CogComp/trec) · [mlx-community/Qwen3-1.7B-4bit](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit) · [mlx-community/Qwen3-4B-Instruct-2507-4bit](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) · [DSPy](https://dspy.ai/) · [mlx-lm](https://github.com/ml-explore/mlx-lm)
+
+## Lab notes
+
+### Two problems fixed before the runs
+
+Two problems we hit, both fixed before the runs here. Without a cap on
+MLX's buffer cache, the first APE run grew to 12 GB of resident memory in
+20 minutes, as MLX kept freed buffers in its cache for reuse, and the Mac
+swapped; `common.limit_cache()` caps it at 512 MB. And with the display
+off the Mac went into a light sleep that stalled one evaluation for 17
+minutes; the runs here held it awake with `caffeinate`. We deleted both
+first runs and started again.
+
+### Scored expectations
+
+From [`results/expectations.json`](results/expectations.json)
+(written before the runs) and `expectations` in the analysis: 6 met, 2 missed.
+
+| | Expected | Result |
+|---|---|---|
+| E1 | every run beats the baseline on test | met, by the letter: all 12 do, but 2 by margins within chance (p = 0.36, 0.17) |
+| E2 | the best method gains at least 5 points on test | met: +14.1 (TextGrad-style) |
+| E3 | the gap beyond the baseline's is 3 to 10 points on average | met: 4.8 |
+| E4 | GEPA-style beats APE on test by at least 2 points | met: 3.0 |
+| E5 | fewer than half the TextGrad-style steps raise train accuracy | met: 12 of 117 |
+| E6 | at least two methods vary by 2 points or more over seeds on test | met: OPRO, TextGrad-style and GEPA-style |
+| E7 | DSPy's GEPA lands within 5 points of our GEPA-style on test | missed: 52.4% against 62.3% (section 6) |
+| E8 | no run reaches 70% on test | missed: TextGrad-style seed 0 scores 71.2% |

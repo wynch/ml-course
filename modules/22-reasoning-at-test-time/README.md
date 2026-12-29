@@ -1,8 +1,19 @@
 # Module 22: Reasoning at test time
 
 A trained model can still buy accuracy after training, by spending more
-tokens on each question. This module measures three ways to spend them, on
-the same 200 grade-school maths problems and the same small model:
+tokens on each question.
+
+**Track 8 · Using models well** asks: *How do you get more from a trained
+model, and how do you make it cheaper to run?* It has two halves. The first
+gets more from a model: this module spends more tokens on each question;
+module 34 tunes the words of the prompt; module 21 adds facts the model never
+had, by retrieval. The second makes it cheaper: module 23 shrinks a trained
+model and measures what each cut costs; module 28 trains low bits in from the
+start, and rounds the KV cache. Read them in that order, 22, 34, 21, 23,
+28, which is not the order of their numbers.
+
+This module measures three ways to spend tokens, then what training adds,
+on the same 200 grade-school maths problems and the same small model:
 
 1. **Chain of thought**: let the model write its steps before the answer, against answer only.
 2. **Self-consistency**: sample n answers and keep the most common, for n = 1 to 8.
@@ -16,14 +27,11 @@ model; it reads those files.
 
 **Which numbers come from the 4-bit model: all of them.** Every reply, vote
 and grade here comes from `mlx-community/Qwen3-1.7B-4bit`: Qwen3-1.7B with its
-weights rounded to 4 bits, run on MLX, with thinking mode off. Full-precision
-weights, a larger model or thinking mode on would give other numbers. Read
-each figure as "what this 4-bit 1.7B model did", not "what Qwen3 does".
-
-This is the first module of track 8, **Using models well**, in reading order.
-Read it after [module 20](../20-in-context-learning/README.md); next,
-[module 34](../34-prompts-as-parameters/README.md) tunes the prompt of a
-frozen model as if it were a weight.
+weights rounded to 4 bits (16 levels per weight;
+[module 23](../23-compression/README.md) measures what that costs), run on
+MLX, with thinking mode off. Full-precision weights, a larger model or
+thinking mode on would give other numbers. Read each figure as "what this
+4-bit 1.7B model did", not "what Qwen3 does".
 
 **🕹 Interactive:** [Reasoning at test time](../../explorables/22-reasoning-at-test-time.html):
 browse the real replies, eight samples per problem, slide n and watch the
@@ -44,66 +52,18 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/22-reasoning-at-test-time/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| `mlx-community/Qwen3-1.7B-4bit`, revision `3b1b1768` | 923 MB | Hugging Face cache, on the first run of `generate.py` |
-| `openai/gsm8k`, config `main`, revision `740312ad`: test and train parquet | 0.4 MB + 2.3 MB | Hugging Face cache, on the first run of `generate.py` |
-| The cached generations | 1.4 MB | committed: `results/generations/` |
-
-GSM8K (Cobbe et al., 2021, MIT licence) holds grade-school word problems,
-each with a worked solution ending in `#### <number>`. We use the first 200
-test problems in file order, and the first 8 training problems as worked
-examples. Qwen3-1.7B is Apache-2.0. MLX is Apple's array library; `mlx-lm`
-runs language models on it. This module needs an Apple-silicon Mac to
-regenerate; the analysis, figures, exercises and tests need no model.
-
-**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
-the scripts only measure: wall time, peak process RSS, and MLX's own peak
-Metal memory (`mx.get_peak_memory`). Generation runs in chunks of at most
-five minutes, each picking up where its file stops:
-
-| Script | Minutes | Peak RSS | Peak Metal |
-|---|---|---|---|
-| `src/generate.py`, all four stages, 11 chunks | 31.9 in all, longest chunk 4.6 | 1.70 GB | 3.95 GB (sampling, 8 replies at once) |
-| `src/analyse.py` | under 0.1 | 0.03 GB | 0 |
-| `src/device_check.py` | 3.87 | 1.71 GB | 1.21 GB |
-
-From `results/analysis.json` (`generation_log`) and
-`results/device_check.json`. The chunk count includes one answer-only run we
-threw away (section 1 says why). Measured on an Apple M5 with 16 GB, MLX
-0.32.4, mlx-lm 0.32.2.
-
-**GPU against CPU.** One forward pass of the first 32 tokens of the first
-test problem, the same tokens on MLX's GPU and on its CPU. As the module runs
-the model, with bfloat16 activations, the logits differ by up to 9.3 (mean
-1.08; they span −20 to 36.8), and the top-1 token agrees at 17 of 32
-positions. Cast to float32, with the same 4-bit weights, the two devices
-agree to 0.06 and at all 32 positions. The GPU's bfloat16 run stays within
-0.85 of its float32 run, again at all 32 positions; the CPU's bfloat16 run
-is the one that drifts (9.3 from its own float32 run). The cause is MLX's
-CPU kernel for the 4-bit matrix product: on one layer its error in bfloat16
-equals, to five decimals, that of a numpy product that rounds each step of
-the running sum to bfloat16 (0.352, against 0.043 for the GPU kernel). That
-kernel is also slow: the CPU pass in bfloat16 takes almost four minutes for
-32 tokens. Every number in this module comes from the GPU path. In
-`results/device_check.json`.
-
-**Reproducing.** `generate.py` is deterministic for greedy decoding: we
-deleted the last 5 answer-only and the last 3 greedy replies, ran it again,
-and got the same bytes. Samples repeat given the same MLX version, since each
-problem's batch of 8 has its own seed.
+Regenerating the replies takes about 32 minutes on an Apple-silicon Mac, in
+chunks of under five minutes; everything else reads the cached replies and
+needs no model. Every number here comes from MLX's GPU. What to install,
+run times and memory are at the top of [Run it](#run-it); a comparison of
+GPU and CPU outputs and a reproduction check are in the
+[lab notes](#lab-notes).
 
 ## The prompt
 
-Every condition shows the model the same 8 worked examples, as chat turns:
+Every condition shows the model the same 8 worked examples, as chat turns.
+This is the few-shot prompting of [module 20](../20-in-context-learning/README.md),
+with worked solutions where module 20 had labels:
 
 ```
 user:      Question: Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. ...
@@ -131,10 +91,7 @@ ran; all 50 pass (`tests/test_extract.py`). The model mostly ignores the
 examples' format: only 8 of 200 greedy replies put a number after "answer
 is", so the scores rest on the last-number branch. The rest
 end in markdown, "**Answer:** $18" or "\boxed{4}", which the last-number
-branch reads. A looser check we wrote after reading the replies (the first
-number after the last word "answer") disagrees with the rule on 1 finished
-greedy reply, where both readings are wrong; over the 1,600 samples it would
-turn 3 wrong into right and 1 right into wrong.
+branch reads.
 
 ## 1 · Chain of thought
 
@@ -147,6 +104,9 @@ The answer-only examples were not enough: in a first run all 200 replies
 began to reason anyway ("Let's break down the problem…") and ran out of
 their 16 tokens. So the answer-only reply now starts with "The answer is",
 written by us, and the model only fills in the number.
+
+**Guess first.** Answer only, or steps first: how many of the 200 problems
+will each get right?
 
 ![Answer only against chain of thought; lengths of the greedy chains](figures/cot.png)
 
@@ -178,6 +138,9 @@ Each problem got 8 samples at temperature 0.7, with the same prompt. A reply
 with no number does not vote; a tie goes to the answer that appeared first.
 Which n samples you vote over changes the result, so the curve averages over
 all C(8, n) ways to pick them.
+
+**Guess first.** How many points will a vote over 5 samples add to greedy's
+61.5%?
 
 ![Accuracy against n: the vote, its ceiling, one sample](figures/vote.png)
 
@@ -257,7 +220,7 @@ here 0.82.
 | Vote weighted by P(Yes) / (P(Yes) + P(No)) | 61.1% | 65.1% | 67.8% | 70.0% |
 | Tokens written per problem, samples 1 to n | 188 | 382 | 762 | 1,517 |
 
-All three accuracies averaged over every subset of n. Best-of-n leads the plain vote at
+All three accuracies are averaged over every subset of n. Best-of-n leads the plain vote at
 every n from 2, by 4.3 points at n = 2 and 1.0 at n = 8. At n = 2 it breaks
 the vote's ties with the grade. The weighted vote sits between the two.
 
@@ -312,6 +275,43 @@ combine: a model trained to reason can still gain from votes and verifiers.
 
 ## Run it
 
+```bash
+cd modules/22-reasoning-at-test-time/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| `mlx-community/Qwen3-1.7B-4bit`, revision `3b1b1768` | 923 MB | Hugging Face cache, on the first run of `generate.py` |
+| `openai/gsm8k`, config `main`, revision `740312ad`: test and train parquet | 0.4 MB + 2.3 MB | Hugging Face cache, on the first run of `generate.py` |
+| The cached generations | 1.4 MB | committed: `results/generations/` |
+
+GSM8K (Cobbe et al., 2021, MIT licence) holds grade-school word problems,
+each with a worked solution ending in `#### <number>`. We use the first 200
+test problems in file order, and the first 8 training problems as worked
+examples. Qwen3-1.7B is Apache-2.0. MLX is Apple's array library; `mlx-lm`
+runs language models on it. This module needs an Apple-silicon Mac to
+regenerate; the analysis, figures, exercises and tests need no model.
+
+**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
+the scripts only measure: wall time, peak process RSS, and MLX's own peak
+Metal memory (`mx.get_peak_memory`). Generation runs in chunks of at most
+five minutes, each picking up where its file stops:
+
+| Script | Minutes | Peak RSS | Peak Metal |
+|---|---|---|---|
+| `src/generate.py`, all four stages, 11 chunks | 31.9 in all, longest chunk 4.6 | 1.70 GB | 3.95 GB (sampling, 8 replies at once) |
+| `src/analyse.py` | under 0.1 | 0.03 GB | 0 |
+| `src/device_check.py` | 3.87 | 1.71 GB | 1.21 GB |
+
+From `results/analysis.json` (`generation_log`) and
+`results/device_check.json`. The chunk count includes one answer-only run we
+threw away (section 1 says why). Measured on an Apple M5 with 16 GB, MLX
+0.32.4, mlx-lm 0.32.2.
+
 Rebuild every number and figure from the cached generations, with no model:
 
 ```bash
@@ -360,6 +360,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and none needs the model: they read the committed results.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_extract.py`**: write the answer reader. The test runs it
   on the 50 hand-written replies and on all 1,800 cached replies, against
   `src/gsm8k.py`.
@@ -377,7 +381,7 @@ uv run pytest
 ```
 
 64 tests, under a second, no model. They check the answer reader on the 50
-known replies, the solutions against `src/`, `results/analysis.json` against
+known replies, our solutions against `src/`, `results/analysis.json` against
 a fresh pass over the cached generations, the laptop budget, and the
 explorable against the results.
 
@@ -402,6 +406,12 @@ explorable against the results.
 - say what a fixed token cap does to a chatty model's score;
 - say what reinforcement-learned reasoning changes that sampling cannot, and why how much it adds is debated.
 
+## Next
+
+[Module 34](../34-prompts-as-parameters/README.md). This module held the
+prompt fixed and spent more tokens on each question; module 34 holds the
+model fixed and trains the instruction itself.
+
 ## Links
 
 - Cobbe et al., [Training Verifiers to Solve Math Word Problems](https://arxiv.org/abs/2110.14168) (2021), GSM8K and best-of-n with a trained verifier
@@ -421,3 +431,36 @@ explorable against the results.
 - Chen et al., [Reasoning Models Don't Always Say What They Think](https://arxiv.org/abs/2505.05410) (2025)
 - Qwen Team, [Qwen3 Technical Report](https://arxiv.org/abs/2505.09388) (2025)
 - [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k) · [mlx-community/Qwen3-1.7B-4bit](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit) · [mlx-lm](https://github.com/ml-explore/mlx-lm)
+
+## Lab notes
+
+### GPU against CPU
+
+One forward pass of the first 32 tokens of the first
+test problem, the same tokens on MLX's GPU and on its CPU. As the module runs
+the model, with bfloat16 activations, the logits differ by up to 9.3 (mean
+1.08; they span −20 to 36.8), and the top-1 token agrees at 17 of 32
+positions. Cast to float32, with the same 4-bit weights, the two devices
+agree to 0.06 and at all 32 positions. The GPU's bfloat16 run stays within
+0.85 of its float32 run, again at all 32 positions; the CPU's bfloat16 run
+is the one that drifts (9.3 from its own float32 run). The cause is MLX's
+CPU kernel for the 4-bit matrix product: on one layer its error in bfloat16
+equals, to five decimals, that of a numpy product that rounds each step of
+the running sum to bfloat16 (0.352, against 0.043 for the GPU kernel). That
+kernel is also slow: the CPU pass in bfloat16 takes almost four minutes for
+32 tokens. Every number in this module comes from the GPU path. In
+`results/device_check.json`.
+
+### Reproducing
+
+`generate.py` is deterministic for greedy decoding: we
+deleted the last 5 answer-only and the last 3 greedy replies, ran it again,
+and got the same bytes. Samples repeat given the same MLX version, since each
+problem's batch of 8 has its own seed.
+
+### A looser answer reader
+
+A looser check we wrote after reading the replies (the first
+number after the last "answer") disagrees with the rule on 1 finished
+greedy reply, where both readings are wrong; over the 1,600 samples it would
+turn 3 wrong into right and 1 right into wrong.

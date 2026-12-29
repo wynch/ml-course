@@ -170,6 +170,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -213,14 +214,14 @@ const QUESTIONS = [
           "    return x + (xq - x).detach()",
     file: "modules/28-fewer-bits-trained-in/python/src/bitlinear.py",
     options: [
-      "The gradient with respect to the ternary weights, passed back as if the rounding were the identity.",
+      "The gradient computed at the ternary weights, passed back unchanged.",
       "Zero almost everywhere, because round() is flat between its steps.",
       "Only the gradient of the scale g, the same for every weight.",
-      "The gradient of xq − x, which pushes each latent towards its code."
+      "The gradient of xq − x, which pulls each latent towards its nearest code."
     ],
     answer: 0,
     explain: "detach() removes (xq − x) from the backward pass, so the output is xq going forward and x going " +
-             "back: the gradient computed at the ternary weights lands on the latents unchanged. Without it, " +
+             "back: the gradient computed at the ternary weights lands on the latents unchanged, as if the rounding were the identity. Without it, " +
              "round() passes nothing and only the scale g carries a gradient (exercise (a) prints one value for all 4,096 weights).",
     source: "modules/28-fewer-bits-trained-in/README.md §1 · tests/test_solutions.py → test_bitlinear_codes_match_script"
   },
@@ -242,14 +243,13 @@ const QUESTIONS = [
     text: "As pre-registered, the 4-bit arm scored 1.785 at 1.5 MB, worse than its 1.728 at 0.5 MB. In the follow-up " +
           "it scored 1.648. What changed?",
     options: [
-      "The follow-up trained four times as long.",
-      "The one-block shape (384 × 1) got its own learning rate, 3e-3; before, it ran at 1e-2, tuned on the 7-block shape, and scored 2.399.",
-      "The follow-up rounded to 4 bits with groups of 16.",
+      "The follow-up trained the one-block shape four times as long.",
+      "The follow-up gave the one-block shape a learning rate of its own.",
+      "The follow-up rounded in groups of 16 weights instead of 32.",
       "The follow-up scored on the tune half instead of the report half."
     ],
     answer: 1,
-    explain: "Same steps, same rule, same report half. The protocol tuned the rate on the middle shape only; at 1e-2 " +
-             "the wide one-block model trained badly. Given its own rate it won the cell, and ternary's lead over " +
+    explain: "Same steps, same rule, same report half. The protocol tuned the rate on the middle shape only (160 × 7); at 1e-2 the wide one-block model (384 × 1) trained badly and scored 2.399. Given its own rate, 3e-3, it won the cell, and ternary's lead over " +
              "4-bit at 1.5 MB fell from 0.168 to 0.031 nats. Veldanda (2026) warned that a baseline's shape can " +
              "decide the verdict; here its learning rate did too.",
     source: "modules/28-fewer-bits-trained-in/results/matched.json, followup.json → cells · figures/matched.png",
@@ -272,14 +272,13 @@ const QUESTIONS = [
     text: "A latent sits just above the threshold, w = 0.5003 · g, so the fp32 export gives code 1. After a cast to " +
           "bf16 the export gives 0. Why?",
     options: [
-      "bf16 cannot store negative numbers near zero.",
-      "The cast changes g by a factor of two.",
-      "bf16 keeps 8 significant bits, so the cast can move w onto exactly 0.5 · g, and round() sends an exact half to the even neighbour, 0.",
-      "bf16 rounds every value towards zero."
+      "bf16 has a smaller range than fp32, so a value this close to zero becomes 0.",
+      "The cast doubles the scale g, so w falls well below half of it.",
+      "The cast moves w onto exactly 0.5 · g, and round() sends an exact half to 0.",
+      "bf16 rounds every value towards zero, so w ends up below the threshold."
     ],
     answer: 2,
-    explain: "Near 0.5 · g the bf16 values are a few thousandths of g apart; a latent within half a step of the " +
-             "threshold lands on it, and round-half-to-even gives 0. Sahai et al. (2026) found most flips in two " +
+    explain: "bf16 keeps 8 significant bits, so near 0.5 · g its values are a few thousandths of g apart; a latent within half a step of the threshold lands on it, and round() sends an exact half to the even neighbour, 0. Sahai et al. (2026) found most flips in two " +
              "model families happen this way. In our models 0.12 to 0.16% of codes flip.",
     source: "modules/28-fewer-bits-trained-in/README.md §2 · results/matched.json → cells[*].export",
     tryIt: { href: "../explorables/28-fewer-bits-trained-in.html", label: "try it — section 2, drag the latent" }
@@ -308,13 +307,13 @@ const QUESTIONS = [
           "2 bits, keys per token, values per token, groups of 64, no rotation. Which is closest?",
     options: [
       "About 17",
-      "About 25",
       "About 45",
-      "Over 500"
+      "About 100",
+      "About 560"
     ],
     answer: 3,
     explain: "562.46 by hand, 574.67 with mlx-lm's QuantizedKVCache. At 3 bits it was 24.50, so the cliff sits between " +
-             "3 and 2 bits. Keys per channel at 2 bits gave 44.45: a few large key channels stretch a per-token " +
+             "3 and 2 bits. Keys per channel at 2 bits gave 44.45 (101.93 with the rotation): a few large key channels stretch a per-token " +
              "group's four levels.",
     source: "modules/28-fewer-bits-trained-in/results/kv_hand.json, kv_mlx.json → rows · figures/kv_hand.png",
     tryIt: { href: "../explorables/28-fewer-bits-trained-in.html", label: "try it — section 3, 2 bits, per token" }
@@ -325,13 +324,13 @@ const QUESTIONS = [
     text: "Section 3 multiplies keys by an orthogonal 64 × 64 matrix R before rounding and by Rᵀ after. Why does the " +
           "rotation itself not change the attention scores?",
     options: [
-      "Because (qR)(kR)ᵀ = q R Rᵀ kᵀ = qkᵀ when R Rᵀ = I; only the rounding in between changes anything.",
-      "Because R is diagonal, so it only rescales channels.",
-      "Because the softmax ignores any change of basis.",
-      "Because the rotation is applied to values only."
+      "Because R Rᵀ = I, so (qR)(kR)ᵀ = q R Rᵀ kᵀ = qkᵀ.",
+      "Because R is diagonal, so it only rescales each channel.",
+      "Because the softmax normalises the scores, which undoes the rotation.",
+      "Because R keeps each key's length, and length alone sets the score."
     ],
     answer: 0,
-    explain: "An orthogonal R preserves dot products. Each channel of kR mixes all 64 channels of k, so one large " +
+    explain: "An orthogonal R preserves dot products; only the rounding in between changes anything. Each channel of kR mixes all 64 channels of k, so one large " +
              "channel spreads out: the top-to-median channel ratio fell from 8.64 at most to 2.04 at most. That " +
              "helped keys per token (562 to 65 at 2 bits) but hurt keys per channel (44 to 102).",
     source: "modules/28-fewer-bits-trained-in/python/src/kvquant.py · results/kv_hand.json → outliers, rows"
@@ -381,7 +380,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -685,5 +684,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

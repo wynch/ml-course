@@ -24,6 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The quiz banks are read out of the quiz pages, which are JavaScript.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      # Translated pages and quiz banks are build output too (*.fr.html,
+      # quizzes/04.json and the like, gitignored); the reader build bundles
+      # them, so they come first.
+      - name: Build the translated pages and the quiz banks
+        run: python3 scripts/i18n.py build
+
       - name: Build the dependency-free reader
         run: python3 scripts/build_reader.py
 

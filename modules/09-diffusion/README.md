@@ -1,7 +1,8 @@
 # Module 09 — Diffusion: learning to denoise
 
-*Destruction is easy; learning to reverse it is generative modelling.* You have
-built transformers and fine-tuned LLMs — models that predict the next token.
+*Destruction is easy; learning to reverse it is generative modelling.* Module 08
+taught a network to name what is in an image; this one teaches one to make an
+image. You have built transformers and fine-tuned LLMs — models that predict the next token.
 Diffusion models generate a different way: they start from **pure noise** and
 **iteratively remove it** until structure appears. This module builds that idea
 three times — first on a 2D point cloud you can watch dissolve and reassemble,
@@ -47,6 +48,10 @@ spiral by a small MLP applied ~200 times:
 
 ![reverse process](./figures/reverse_process.gif)
 
+**Guess first.** Take a point that is almost pure noise. Which way does the
+trained network push it: toward the nearest arm of the spiral, or toward the
+middle of the whole shape? Pick one.
+
 What the network actually learned: the **denoising vector field** (`−ε`, which
 is proportional to the score of the noised data). The *score* is
 `∇ₓ log p(x_t)`, the direction in which the noised data gets more likely;
@@ -56,7 +61,10 @@ manifold:
 
 ![vector field](./figures/vector_field.png)
 
-Same idea, on **images**. A from-scratch UNet trained on FashionMNIST — the same
+When the noise is strong, a point could have come from anywhere on the spiral,
+so the best guess is the average of all of it.
+
+Same idea, on **images**. A from-scratch UNet trained on FashionMNIST (module 02's clothing images) — the same
 16 starting noises, and the same noise at every reverse step, sampled at
 successive training checkpoints, learning to *dream better*:
 
@@ -130,8 +138,9 @@ flowchart LR
 ```
 
 The network needs to know *which* noise level it is looking at, so the timestep
-`t` is fed in through a **sinusoidal embedding** — the same positional-encoding
-trick from the transformer module, reused for time.
+`t` is fed in through a **sinusoidal embedding** — the positional encoding of
+the original transformer paper, reused for time. (Module 04's GPT learned a
+position table instead; the sinusoid needs no training and works for any `t`.)
 
 ## Hands-on
 
@@ -144,7 +153,7 @@ uv sync
 ```
 
 **1 — Diffusion in 2D (the whole idea, in seconds).** Trains the spiral model
-for 2,500 steps, one random batch each, and renders the forward panel, the
+for 2,500 steps, one random batch each, on the cosine schedule with `T = 200`, and renders the forward panel, the
 reverse GIF, the vector field, and the loss.
 
 ```bash
@@ -322,6 +331,12 @@ uv run python solutions/ex_c_conditional.py   # ~11 s
 - [ ] Explain latent diffusion, CLIP text conditioning, and classifier-free
       guidance — and how CFG steers generation.
 
+## Next
+
+[Module 33](../33-text-by-denoising/README.md): this module turned noise into
+images. Module 33 turns it into text: it drops the causal mask from module 04's
+char-GPT and trains it to unmask characters.
+
 ## Links
 
 - Hugging Face Diffusion Models Course: <https://huggingface.co/learn/diffusion-course>
@@ -333,6 +348,8 @@ uv run python solutions/ex_c_conditional.py   # ~11 s
 - Improved DDPM (cosine schedule) — Nichol & Dhariwal 2021:
   <https://arxiv.org/abs/2102.09672>
 - Diffusion is not only for images. Masked diffusion language models write text
-  by unmasking many tokens at once: LLaDA 8B, Nie et al. 2025, *Large Language
-  Diffusion Models*: <https://arxiv.org/abs/2502.09992>; Dream 7B, Ye et al.
-  2025: <https://arxiv.org/abs/2508.15487>.
+  by unmasking many tokens at once
+  ([module 33](../33-text-by-denoising/README.md) builds a small one): LLaDA 8B,
+  Nie et al. 2025, *Large Language Diffusion Models*:
+  <https://arxiv.org/abs/2502.09992>; Dream 7B, Ye et al. 2025:
+  <https://arxiv.org/abs/2508.15487>.

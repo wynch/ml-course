@@ -3,7 +3,10 @@
 Backprop trains in two passes. The forward pass computes each layer and
 keeps what it computed; the backward pass sends the error from the output
 down, layer by layer, and uses the kept values to turn it into a gradient
-for every weight. This module asks one question:
+for every weight. Module 29 found that, in one LoRA step on SmolLM2-360M,
+the activations kept for the backward pass cost more than the frozen model
+itself, and that gradient checkpointing cut them. This module asks one
+question:
 
 **What does backpropagation cost in memory, and what do forward-only and
 local rules give back?**
@@ -19,8 +22,8 @@ each learns, and how long each takes:
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it. Each experiment's expectation was
 written down before it ran, in
-[`results/expectations.json`](results/expectations.json); the README gives
-each one and says where it missed.
+[`results/expectations.json`](results/expectations.json). Each section says
+what missed; the full scorecards are in [lab notes](#lab-notes).
 
 This is the fifth module of track 5, **How learning works**. Read it after
 [module 29](../29-learning-new-keeping-old/README.md); it uses
@@ -49,40 +52,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/30-learning-without-a-backward-pass/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| `zalando-datasets/fashion_mnist`, revision `531be5e2` | 34 MB | Hugging Face cache, on the first run (module 02's pin) |
-| `HuggingFaceTB/SmolLM2-360M-Instruct`, revision `a10cc151` | 724 MB | Hugging Face cache, section 4 only (module 17's pin) |
-| `stanfordnlp/sst2`, revision `8d51e7e4` | 3 MB | Hugging Face cache, section 4 only (module 11's pin) |
-
-Sections 1 to 3 run on the CPU, with 4 threads. Section 4 runs on Apple
-silicon's GPU through MPS.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`, as in every module, and fixes
-torch at 4 threads. Long runs go in chunks of about 4.5 minutes (a chunk
-finishes the epoch or step under way when its budget runs out), each picking up where the
-last stopped. Each script logs its time and peak memory:
-
-| Script | Minutes | Peak RSS | Peak Metal driver |
-|---|---|---|---|
-| `src/memory.py`, 36 fresh processes | 2.31 | 0.95 GB (largest child) | 0 (CPU) |
-| `src/train.py`, 11 chunks | 48 in all, longest chunk 4.63 | 0.66 GB | 0 (CPU) |
-| `src/credit.py` | 0.03 | 1.19 GB | 0 (CPU) |
-| `src/library.py`, LoRA and MeZO, 16 chunks | 64 in all, longest chunk 4.01 | 2.4 GB | 3.02 GB |
-
-Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, while other
-jobs shared the machine: read the times as rough. **Energy was not
-measured.** The plan was joules per run from `powermetrics`, which needs
-root; this account cannot get it without a password. Wall time stands in.
+You need FashionMNIST from module 02; section 4 adds SmolLM2-360M-Instruct and
+SST-2. Sections 1 to 3 run on the CPU, section 4 on the GPU. Every script caps
+its own memory, and you can read the lesson without running anything. Long runs
+go in chunks of about 4.5 minutes. What to fetch, times and peak memory are at
+the top of [Run it](#run-it); how the cap works is in [lab notes](#lab-notes).
+Energy was not measured; wall time stands in.
 
 ## 1 · What training holds
 
@@ -98,7 +73,7 @@ The six rules, as [`src/rules.py`](python/src/rules.py) writes them:
 | Rule | What it updates with | What it must keep during a step |
 |---|---|---|
 | **backprop** | the exact gradient, from autograd's backward pass | every layer's input, then every gradient |
-| **checkpointing** (Chen et al., 2016) | the same gradient | only the inputs of √n segments; each segment runs forward again during the backward pass |
+| **checkpointing** (Chen et al., 2016; module 29, section 5) | the same gradient | only the inputs of √n segments; each segment runs forward again during the backward pass |
 | **MeZO** (Malladi et al., 2023) | the loss difference along one random direction z: g = (L(θ + εz) − L(θ − εz)) / 2ε, then θ ← θ − lr · g · z | nothing: z is redrawn from its seed each time it is needed |
 | **forward-forward** (Hinton, 2022) | each layer alone: high "goodness" (mean square of its outputs) for an image with its right label written in its first 10 pixels, low for the same image with a wrong label | one layer, twice (right and wrong label) |
 | **Mono-Forward** (Gong et al., 2025) | each layer alone: its own 10-way head and its own cross-entropy | one layer |
@@ -165,17 +140,12 @@ What the meters show:
   order. Only backprop with plain SGD and Mono-Forward with Adam change
   places: 183 and 166 MiB.
 
-The two plain-SGD rows were added after the first measurement, to separate
-the optimizer from the rule; they were not in the expectations.
-
-**Written down before the run**: at 16 layers, MeZO, forward-forward and
-Mono-Forward each need at most 60% of backprop's extra memory, MeZO the
-least (E7); checkpointing stays more than 10% above Mono-Forward (E8);
-predictive coding within 30% of backprop at every depth (E9). MeZO least,
-met (0%). Forward-forward 78% and Mono-Forward 61%: both
-missed 60%, by Adam's buffers. E8 met: checkpointing is 32% above
-Mono-Forward. E9 missed: predictive coding needs about twice backprop, not
-about the same.
+Of the expectations written down before this run, two missed, and both
+teach something. Forward-forward (78%) and Mono-Forward (61%) needed more
+than 60% of backprop's extra memory, because of Adam's buffers. Predictive
+coding needed about twice backprop, not about the same. The plain-SGD rows
+were added afterwards to separate the optimizer from the rule
+([lab notes](#lab-notes)).
 
 ## 2 · Six rules on FashionMNIST
 
@@ -224,28 +194,17 @@ What the runs show:
 **Why MeZO drifts.** Each step moves the weights by lr · g · z, and z holds
 a random number of size about 1 for each of the 335,114 weights. Most of that step is
 noise, since g measures the slope along one direction only; over many steps
-the noise piles up and the weights grow. **Follow-up, added after the
-divergence** (not part of the registered comparison; its expectation was
-written first): the same rule at half the rate, 10⁻⁴, 40 epochs, 3 seeds,
-logging the length of the weight vector. No seed diverged. They reached
-71.3% to 73.5% at epoch 20 and 74.3% to 74.8% at epoch 40 (mean 74.6%; best
-epochs 74.9% to 75.9%), still 14 points under backprop and rising slowly. The
-weights' length grew every epoch in every seed, from 39.7 to between 51.9
-and 53.2, about a third more: the drift is still there, only slower. The expectation
-(no divergence; 68% to 76% at the end; length growing every epoch) was met.
-The 100-epoch registered run, seed 0 at the registered rate, repeated the
-20-epoch run of seed 0 to the digit (same seeds) and stayed at NaN from
-epoch 16 to the end.
+the noise piles up and the weights grow. A follow-up at half the rate, 10⁻⁴, ran 40 epochs on 3 seeds. No
+seed diverged. They ended at 74.3% to 74.8%, still 14 points under backprop,
+and the weights' length grew every epoch, about a third in all: the drift is
+still there, only slower ([lab notes](#lab-notes): this follow-up came after
+the divergence).
 
-**Written down before the runs** (E1–E6): backprop 88–90%, met
-(88.9%); checkpointing identical, met, at 1.0–1.5 times the time,
-1.38, met; Mono-Forward within 2 points, met; predictive coding within
-1.5, missed (4.6 points); forward-forward 3–8 points under backprop
-and under Mono-Forward, met; MeZO 65–80% after 20 epochs and under 85% after
-100, missed (it diverged; under 85% only in the trivial sense); predictive
-coding 4–10 times backprop's time, missed by being faster (3.83); MeZO
-3–10 times, met (7.7); Mono-Forward and forward-forward 1–3 times: forward-forward
-met (0.96), Mono-Forward missed by being faster (0.68).
+Of the expectations written down before these runs, the misses say the
+most. Predictive coding landed 4.6 points under backprop, not within 1.5.
+MeZO diverged instead of reaching 65–80%. Predictive coding, Mono-Forward
+and forward-forward all ran faster than expected. The full scorecard is in
+[lab notes](#lab-notes).
 
 **What this shows, and what it does not.** One small network, one data set,
 one setting per rule, chosen by short pilots; each rule might do better with
@@ -307,11 +266,9 @@ evenly. With Adam, which rescales each weight's step by its own history, the
 tiny updates still move the lower layers; that is why section 2's three
 hidden layers train at all.
 
-**Written down before the run** (E12): the update to the layer k below the
-top is zero for the first k steps, met; on arrival its cosine with
-backprop's is above 0.95, met for seven of nine matrices and missed for the
-lowest two (0.02 and 0.73); the lowest's size under 1% of
-backprop's at 20 steps, met (3.9e-05).
+Of the expectations written down before this run, one part missed. On
+arrival the cosine was above 0.95 for seven of the nine weight matrices, but
+not for the lowest two: the float32 case above ([lab notes](#lab-notes)).
 
 ## 4 · The library way: MeZO against LoRA on a language model
 
@@ -319,7 +276,7 @@ MeZO was made for this case: fine-tuning a large language model in the
 memory of inference. [`src/library.py`](python/src/library.py) takes
 SmolLM2-360M-Instruct in float32 on MPS and turns it into a sentiment
 classifier with MeZO's own prompt for SST-2 (movie-review sentences, each
-labelled positive or negative): "*sentence* It was", then compare the model's scores for " great" and " terrible". Training: 1,000
+labelled positive or negative): "*sentence* It was", then compares the model's scores for " great" and " terrible". Training: 1,000
 training sentences (500 per label), batches of 16, the two-way
 cross-entropy. Scoring: all 872 validation sentences.
 
@@ -351,7 +308,7 @@ What the runs show:
   over the last 1,000 steps, about 4 points per 1,000, it would need about
   4,000 more, if the pace held.
 - **Its memory is inference's**: the Metal driver (what Apple's GPU driver
-  holds for the process) held 2.52 GB at MeZO's
+  holds for the process; a GB here is 2³⁰ bytes) held 2.52 GB at MeZO's
   peak, against 2.48 GB for the untrained model's evaluation, at batch 32,
   and 3.02 GB for LoRA, even with LoRA's batch split in two halves. That is
   83% of LoRA's. The live-tensor column is not a fair comparison here: it
@@ -368,14 +325,9 @@ it has no gradients or Adam buffers for the 362 million, only for its
 adapters. MeZO's memory case is against full fine-tuning, which this
 module did not run.
 
-The pilots that set MeZO's rate scored on 300 training sentences outside the
-1,000 (all in `results/expectations.json`); the first, at 10⁻⁶, moved 1 point in 100 steps.
-
-**Written down before the run** (E11): MeZO's peak memory at most 70% of
-LoRA's; LoRA at least 88% within 300 steps; MeZO at least 3 points over the
-untrained model within 2,000 steps, but under LoRA. LoRA at 88% or more,
-met (88.3% at step 50); MeZO more than 3 points up, met (+23.4), and under LoRA, met; MeZO's
-memory at most 70% of LoRA's, missed: 83% by the driver's peak.
+The expectation written down before this run missed on memory. MeZO held
+83% of LoRA's driver peak, not 70% or less. Its accuracy parts held
+([lab notes](#lab-notes)).
 
 ## What the papers claim
 
@@ -392,6 +344,37 @@ memory at most 70% of LoRA's, missed: 83% by the driver's peak.
 | Innocenti et al., 2025 (μPC); Goemaere et al., 2025 (ePC); Seely, 2026 (PC-ALM) | three fixes for the depth problem: rescaling, a new variable, a multiplier per layer | not run |
 
 ## Run it
+
+```bash
+cd modules/30-learning-without-a-backward-pass/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| `zalando-datasets/fashion_mnist`, revision `531be5e2` | 34 MB | Hugging Face cache, on the first run (module 02's pin) |
+| `HuggingFaceTB/SmolLM2-360M-Instruct`, revision `a10cc151` | 724 MB | Hugging Face cache, section 4 only (module 29's pin) |
+| `stanfordnlp/sst2`, revision `8d51e7e4` | 3 MB | Hugging Face cache, section 4 only (module 11's pin) |
+
+Sections 1 to 3 run on the CPU, with 4 threads. Section 4 runs on Apple
+silicon's GPU through MPS.
+
+Long runs go in chunks of about 4.5 minutes (a chunk
+finishes the epoch or step under way when its budget runs out), each picking up where the
+last stopped. Each script logs its time and peak memory:
+
+| Script | Minutes | Peak RSS | Peak Metal driver |
+|---|---|---|---|
+| `src/memory.py`, 36 fresh processes | 2.31 | 0.95 GB (largest child) | 0 (CPU) |
+| `src/train.py`, 11 chunks | 48 in all, longest chunk 4.63 | 0.66 GB | 0 (CPU) |
+| `src/credit.py` | 0.03 | 1.19 GB | 0 (CPU) |
+| `src/library.py`, LoRA and MeZO, 16 chunks | 64 in all, longest chunk 4.01 | 2.4 GB | 3.02 GB |
+
+Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, while other
+jobs shared the machine: read the times as rough.
 
 Rebuild the figures and the explorable's data from the committed JSON, with
 no training:
@@ -452,6 +435,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and runs in seconds on the CPU.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_mezo.py`**: write MeZO's nudge and its two-point
   estimate, with z drawn from a seed and never stored. Average it over 1 to
   10,000 directions on a 20-weight quadratic and watch the cosine with the
@@ -475,7 +462,7 @@ uv run pytest
 hand-written gradient against autograd, checkpointing against backprop to
 the bit, MeZO's estimate against the exact slope along its direction,
 predictive coding against backprop on arrival, the live-tensor meter on
-known tensors, the solutions against `src/`, the committed results against
+known tensors, our solutions against `src/`, the committed results against
 the laptop budget and each other, and the explorable against the results.
 
 ## To go further
@@ -501,6 +488,31 @@ the laptop budget and each other, and the explorable against the results.
 - name the cost each rule pays instead: time, accuracy, stability or memory;
 - read a memory number and ask which meter produced it.
 
+## Next
+
+**Track 5 in one look.** *What does training do to a network, and what does
+it cost?* Module 14 found that with weight decay a model generalised about
+45 times later than it memorised, and without it not at all within 20,000
+steps. Module 15 found that training lowers the intrinsic dimension at each
+layer of module 02's MLP: 8.5 to 10.2 at the hidden layer, against 13 to 16
+for the pixels and for the same net untrained. It also found that a high CKA
+between two nets means something only next to an untrained pair. Module 16 found that a JEPA with no stop-grad
+collapses within six seconds. Module 29 found that KL on the new text does
+not predict forgetting across methods; KL on the old text does. This module
+found that the optimizer is half of backprop's memory bill, and that each
+other rule pays a cost of its own: time, accuracy, stability or memory.
+
+Put together: training is a path that the optimizer and weight decay choose
+(14). It reshapes what each layer holds (15). What it keeps depends on what
+the loss asks for (16). Learning something new moves the model away from
+what it knew, fast (29). And the backward pass that drives it all holds
+memory that grows with depth (30).
+
+[Module 17](../17-learning-from-preferences/README.md) opens track 6. It
+keeps module 29's KL to a start model, now as a penalty: DPO learns from
+choices between two replies while a KL term holds it near the model it
+started from.
+
 ## Links
 
 - Chen et al., [Training Deep Nets with Sublinear Memory Cost](https://arxiv.org/abs/1604.06174) (2016), checkpointing
@@ -517,3 +529,75 @@ the laptop budget and each other, and the explorable against the results.
 - Goemaere et al., [ePC: Fast and Deep Predictive Coding in Digital Simulation](https://arxiv.org/abs/2505.20137) (2025)
 - Seely, [Augmented Lagrangian Predictive Coding](https://arxiv.org/abs/2605.31022) (2026), PC-ALM
 - [zalando-datasets/fashion_mnist](https://huggingface.co/datasets/zalando-datasets/fashion_mnist) · [stanfordnlp/sst2](https://huggingface.co/datasets/stanfordnlp/sst2) · [HuggingFaceTB/SmolLM2-360M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) · [PEFT](https://github.com/huggingface/peft)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`, as in every module, and fixes
+torch at 4 threads. Times and peak memory are at the top of [Run it](#run-it).
+
+**Energy was not
+measured.** The plan was joules per run from `powermetrics`, which needs
+administrator rights; the runs here did without them. Wall time stands in.
+
+### Section 1: what we expected
+
+The two plain-SGD rows were added after the first measurement, to separate
+the optimizer from the rule; they were not in the expectations.
+
+**Written down before the run**: at 16 layers, MeZO, forward-forward and
+Mono-Forward each need at most 60% of backprop's extra memory, MeZO the
+least (E7); checkpointing stays more than 10% above Mono-Forward (E8);
+predictive coding within 30% of backprop at every depth (E9). MeZO least,
+met (0%). Forward-forward 78% and Mono-Forward 61%: both
+missed 60%, by Adam's buffers. E8 met: checkpointing is 32% above
+Mono-Forward. E9 missed: predictive coding needs about twice backprop, not
+about the same.
+
+### Section 2: the MeZO follow-up
+
+**Follow-up, added after the
+divergence** (not part of the registered comparison; its expectation was
+written first): the same rule at half the rate, 10⁻⁴, 40 epochs, 3 seeds,
+logging the length of the weight vector. No seed diverged. They reached
+71.3% to 73.5% at epoch 20 and 74.3% to 74.8% at epoch 40 (mean 74.6%; best
+epochs 74.9% to 75.9%), still 14 points under backprop and rising slowly. The
+weights' length grew every epoch in every seed, from 39.7 to between 51.9
+and 53.2, about a third more: the drift is still there, only slower. The expectation
+(no divergence; 68% to 76% at the end; length growing every epoch) was met.
+The 100-epoch registered run, seed 0 at the registered rate, repeated the
+20-epoch run of seed 0 to the digit (same seeds) and stayed at NaN from
+epoch 16 to the end.
+
+### Section 2: what we expected
+
+**Written down before the runs** (E1–E6): backprop 88–90%, met
+(88.9%); checkpointing identical, met, at 1.0–1.5 times the time,
+1.38, met; Mono-Forward within 2 points, met; predictive coding within
+1.5, missed (4.6 points); forward-forward 3–8 points under backprop
+and under Mono-Forward, met; MeZO 65–80% after 20 epochs and under 85% after
+100, missed (it diverged; under 85% only in the trivial sense); predictive
+coding 4–10 times backprop's time, missed by being faster (3.83); MeZO
+3–10 times, met (7.7); Mono-Forward and forward-forward 1–3 times, both
+missed by being faster (0.68 and 0.96).
+
+### Section 3: what we expected
+
+**Written down before the run** (E12): the update to the layer k below the
+top is zero for the first k steps, met; on arrival its cosine with
+backprop's is above 0.95, met for seven of nine matrices and missed for the
+lowest two (0.02 and 0.73); the lowest's size under 1% of
+backprop's at 20 steps, met (3.9e-05).
+
+### Section 4: pilots and what we expected
+
+The pilots that set MeZO's rate scored on 300 training sentences outside the
+1,000 (all in `results/expectations.json`); the first, at 10⁻⁶, moved 1 point in 100 steps.
+
+**Written down before the run** (E11): MeZO's peak memory at most 70% of
+LoRA's; LoRA at least 88% within 300 steps; MeZO at least 3 points over the
+untrained model within 2,000 steps, but under LoRA. LoRA at 88% or more,
+met (88.3% at step 50); MeZO more than 3 points up, met (+23.4), and under LoRA, met; MeZO's
+memory at most 70% of LoRA's, missed: 83% by the driver's peak.

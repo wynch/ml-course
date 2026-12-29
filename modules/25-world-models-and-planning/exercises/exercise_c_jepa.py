@@ -13,7 +13,7 @@ and the predictor gets the action. Which of the two will the latent hold?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_jepa.py
-    uv run pytest tests/test_solutions.py -k jepa -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k jepa -v
 """
 
 from __future__ import annotations
@@ -34,14 +34,14 @@ def jepa_loss(model: JEPA, obs, action, next_obs) -> torch.Tensor:
     """Mean squared error between predictor(encoder(obs), action) and target(next_obs)."""
     # TODO(you): pred from model.encoder and model.predictor; tgt from model.target under
     # torch.no_grad(); return the mean of the squared difference.
-    ...
+    raise NotImplementedError("exercise_c_jepa.py: jepa_loss is not written yet")
 
 
 @torch.no_grad()
 def ema_update(target, online, mom: float) -> None:
     """target <- mom * target + (1 - mom) * online, parameter by parameter."""
     # TODO(you): loop over zip(target.parameters(), online.parameters()); update in place.
-    ...
+    raise NotImplementedError("exercise_c_jepa.py: ema_update is not written yet")
 
 
 def train(steps: int = 1500, seed: int = 0) -> JEPA:

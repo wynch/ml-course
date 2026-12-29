@@ -11,6 +11,7 @@ Predict first: a layer of 256 units, replacement rate 1e-4 per unit per step,
 times over is the layer renewed?
 
     uv run python ../exercises/exercise_c_cbp.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k cbp -v
 """
 
 from __future__ import annotations
@@ -22,13 +23,13 @@ def update_utility(util: torch.Tensor, h: torch.Tensor, w_out: torch.Tensor, dec
     """util (units,), h (batch, units) activations, w_out (next_units, units). Returns the new running utility."""
     # TODO(you): mean |h| over the batch, times the sum of |w_out| over the next layer's units;
     # blend it into util with weight (1 - decay).
-    ...
+    raise NotImplementedError("exercise_c_cbp.py: update_utility is not written yet")
 
 
 def pick_units(util: torch.Tensor, age: torch.Tensor, maturity: int, n: int) -> torch.Tensor:
     """Indices of the n lowest-utility units whose age is above `maturity` (fewer if not enough are mature)."""
     # TODO(you): keep the mature units, sort them by utility, return the first n indices.
-    ...
+    raise NotImplementedError("exercise_c_cbp.py: pick_units is not written yet")
 
 
 def main() -> None:

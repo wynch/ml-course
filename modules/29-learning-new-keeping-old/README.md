@@ -19,7 +19,11 @@ Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it; the one number taken from module 04
 names its file. What we expected was written down in
 [`results/expectations.json`](results/expectations.json) before the runs of
-sections 2 to 5; each section scores its lines, misses included.
+sections 2 to 5; each section says how many held, and the scorecards are in
+[lab notes](#lab-notes).
+
+For track 5's question, this module measures one cost of training: what a
+model loses of what it already knew.
 
 This is the fourth module of track 5, **How learning works**. It comes after
 [module 16](../16-self-supervised-and-jepa/README.md) in that track, and
@@ -27,8 +31,8 @@ uses [module 04](../04-attention-transformer/README.md)'s char-GPT,
 [module 06](../06-fine-tuning/README.md)'s LoRA,
 [module 02](../02-neural-networks/README.md)'s FashionMNIST network and
 [module 14](../14-how-training-finds-a-solution/README.md)'s view of
-training as a path through weight space. KL to a reference model is the
-quantity [module 17](../17-learning-from-preferences/README.md) penalises.
+training as a path through weight space. [Module 17](../17-learning-from-preferences/README.md),
+which opens the next track, will use the same KL as a penalty.
 Next, [module 30](../30-learning-without-a-backward-pass/README.md) asks what
 backpropagation costs in memory.
 
@@ -53,43 +57,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/29-learning-new-keeping-old/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Tiny Shakespeare | 1.1 MB | `corpus/`, copied from module 04 |
-| `openai/gsm8k`, revision `740312ad` | 2.7 MB | Hugging Face cache; module 22 fetched it |
-| `zalando-datasets/fashion_mnist`, revision `531be5e2` | 30 MB | Hugging Face cache; module 02 fetched it |
-| `rajpurkar/squad` validation, revision `7b6d24c4` | 1.8 MB | Hugging Face cache; module 21 fetched it; section 5 only |
-| `HuggingFaceTB/smoltalk` everyday-conversations, revision `5feaf2fd` | under 3 MB | Hugging Face cache; module 06 fetched it; section 5 only |
-| `HuggingFaceTB/SmolLM2-360M-Instruct`, revision `a10cc151` | ~700 MB | Hugging Face cache; module 05 or 17 fetched it; section 5 only |
-
-Every script reads the cache with `HF_HUB_OFFLINE=1`; nothing is downloaded.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4` and fixes torch at 4 CPU threads.
-Sections 1 to 4 run on the CPU. Runs longer than a few minutes go in chunks
-of about four minutes, each picking up where the last stopped. Each script logs its
-time and peak memory into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/forget.py start` (4 chunks) | 12.51 in all | 0.85 GB | 0 (CPU) |
-| `src/forget.py run`, one run of 600 steps (18 runs) | 0.62 to 1.38 | 0.71 GB at most | 0 (CPU) |
-| `src/plasticity.py`, one run of 800 tasks (9 runs; 4-minute chunks) | 0.13 to 4.74 in all | 0.76 GB at most | 0 (CPU) |
-| `src/library.py memory` | 0.13 | 0.63 GB | 2.54 GB |
-| `src/library.py train`, 10 chunks of about 4 minutes | 40.9 of training in all | 0.93 GB at most | 2.95 GB at most |
-
-Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, PEFT 0.21.2,
-while other jobs shared the machine; most of the spread in minutes is that
-load. Every run is seeded.
+You need Tiny Shakespeare from module 04 and FashionMNIST from module 02; GSM8K
+and SQuAD, fetched once; section 5 adds SmolLM2-360M-Instruct and smoltalk.
+Every script caps its own memory, and you can read the lesson without running
+anything. Longer runs go in chunks of about four minutes. What to fetch, times
+and peak memory are at the top of [Run it](#run-it); how the cap works is in
+[lab notes](#lab-notes).
 
 ## 1 · The start model and the new text
 
@@ -261,28 +234,15 @@ to the start model's, but nothing in its loss looks at Shakespeare, so the
 weights can still drift in ways that hurt there. Here the new-task KL is a
 fair guide only when nothing in training looks at either place on purpose.
 That fits Shenfeld et al.'s own scope (they compare SFT with RL, neither of
-which replays old data), and the "change our mind" line of the scout's
-question: a method with high KL and low forgetting.
+which replays old data). Replay is the kind of case that tells against the
+rule: a method with high KL and low forgetting.
 
-**Written down before the runs** ([`results/expectations.json`](results/expectations.json),
-scored in `results/forget.json` → `expectations_met`). We had seen the start
-model's curve up to step 3,214, and nothing of sections 2 and 3.
-
-| | Expectation | Result |
-|---|---|---|
-| E1 | full forgets at least 0.5 nats per character | met: 1.238 |
-| E2 | both LoRA arms: higher new-text loss and less forgetting than full, every seed | met |
-| E3 | replay: under a third of full's forgetting, new-text loss within 0.1 | met: 0.255 against 1.238; gap 0.052 |
-| E4 | distill forgets less than full | met: 0.481 |
-| E5 | Spearman(forgetting, KL on new text) ≥ 0.7 over 18 final points | **missed**: 0.35 |
-| E6 | KL on the old text ranks forgetting better | met: 0.998 against 0.35 |
-| E7 | replay forgets less than half what full forgets at the same new-text KL | met: 0.255 against 1.175 |
-| E8 | at matched new-text loss, replay forgets least | met: 0.377 |
-
-Nothing was changed after the runs. E5 is the module's question, and the
-answer here is no: one number on the new task did not rank six methods. E7
-said where we expected it to fail; we did not expect self-distillation to
-fail as well, the other way round.
+We wrote eight expectations down before these runs
+([lab notes](#lab-notes)); seven held. The one that missed is the module's
+question. We expected KL on the new text to rank the 18 final runs with a
+Spearman of at least 0.7, and it gave 0.35. We expected replay to break the
+rule; we did not expect self-distillation to break it too, the other way
+round.
 
 **What this shows, and what it does not.** One small model, one pair of
 texts, one rate per arm, 3 seeds. It shows, with every number ours, that
@@ -325,7 +285,7 @@ times the 512 hidden units.
 
 ![Online accuracy over 800 tasks; dead units; effective rank of the last hidden layer](figures/plasticity.png)
 
-| 3 seeds | Tasks 1–50 | Tasks 751–800 | Drop | Dead units at task 800 | Effective rank at task 800 | Mean |weight| at task 800 |
+| 3 seeds | Tasks 1–50 | Tasks 751–800 | Drop | Dead units at task 800 | Effective rank at task 800 | Mean absolute weight at task 800 |
 |---|---|---|---|---|---|---|
 | backprop (Adam) | 70.8% | 65.6% | **5.2 points** | 62.7% | 6.3 | 0.237 |
 | continual backprop (Adam) | 71.2% | 70.3% | 0.9 points | 23.5% | 32.6 | 0.181 |
@@ -335,9 +295,7 @@ times the 512 hidden units.
 A **dead unit** never fires on 1,000 test images of the task: ReLU outputs 0,
 so it passes no gradient and cannot come back. **Effective rank** counts how
 many directions the last hidden layer's 1,000 feature vectors really use (the
-exponential of the entropy of their normalised singular values). One
-effective-rank value is missing: backprop, seed 1, task 480 came out NaN; the
-figure and the means skip it, and `health()` now guards against it.
+exponential of the entropy of their normalised singular values).
 
 What the runs show:
 
@@ -355,20 +313,9 @@ What the runs show:
 - **The optimiser matters.** Plain SGD lost 1.0 point over the same 800
   tasks, from a lower start (69.5%).
 
-**Written down before the runs** (`results/plasticity.json` →
-`expectations_met`). Before writing them we ran four trials of 400 tasks,
-one seed, then deleted them: SGD and Adam, with and without continual
-backprop. Adam's online accuracy fell about 2 points and its dead units
-reached 62%; SGD lost about 1 point. We chose Adam and 800 tasks from those
-trials, so these expectations are informed guesses, not blind ones.
-
-| | Expectation | Result |
-|---|---|---|
-| P1 | backprop (Adam) drops at least 3 points | met: 5.2 |
-| P2 | continual backprop drops at most 1 point | met, narrowly: 0.9 |
-| P3 | dead units: backprop over 50%, continual backprop under 30% | met: 62.7% and 23.5% |
-| P4 | plain SGD loses less than Adam | met: 1.0 against 5.2 |
-| P5 | a fresh network beats backprop's last 50 tasks by at least 3 points | met: 74.0% against 65.6% |
+Five expectations were written down before these runs, after four trial
+runs of 400 tasks that shaped them. All five held, one narrowly: continual
+backprop dropped 0.9 points against a bar of 1 ([lab notes](#lab-notes)).
 
 **What this shows, and what it does not.** A small network, 800 tasks, one
 setting of each optimiser. It shows plasticity loss and its fix on a laptop
@@ -381,7 +328,7 @@ would be.
 
 [`src/library.py`](python/src/library.py) asks section 3's question of a real
 chat model. PEFT's LoRA (alpha = 2r, on every attention and MLP matrix) trains
-SmolLM2-360M-Instruct, the chat model of modules 05 and 17, in bfloat16 on the
+SmolLM2-360M-Instruct, the chat model of modules 05 and 06, in bfloat16 on the
 GPU, to write GSM8K's worked solutions: the user turn is the question, the
 assistant turn the solution, and only the solution's tokens count in the loss.
 300 AdamW steps of 4 chats (as 2 micro-batches of 2), with gradient
@@ -443,25 +390,14 @@ What the runs show:
 - **The gentle arm first improves the probe** (0.965 at step 50, from 1.065)
   and then gives it back.
 
-**Written down before the runs** (`results/library.json` → `expectations_met`):
-
-| | Expectation | Result |
-|---|---|---|
-| L1 | every arm lowers the GSM8K loss; the probe rises in the three plain arms, more at 10⁻³ than at 10⁻⁴ | met: 0.457 against 0.039 |
-| L2 | Spearman(probe rise, KL on GSM8K) ≥ 0.7 over 16 points | met: 0.92 |
-| L3 | rank 64 forgets more than rank 8 at the same rate | met: 1.324 against 0.457 |
-| L4 | replay forgets less than half of lora8, GSM8K loss within 0.05 | **missed**: 0.248 against 0.457, a little over half; loss gap 0.010 met |
-
-Nothing was changed after the runs. A first full run of this section was
-discarded: it held GPU memory it no longer used and went over the 4 GB guard,
-and its replay arm crashed on a smoltalk chat that ends on a user turn. Its
-three finished arms are kept in `results/library_first_try.json`; they forgot
-about as much as the rerun (0.040, 0.489 and 1.250 against 0.039, 0.457 and
-1.324).
+Four expectations were written down before these runs; three held. Replay
+was expected to cut forgetting to under half of lora8's. It reached 0.248
+against 0.457, a little over half ([lab notes](#lab-notes)).
 
 **Where the memory goes.** `library.py memory` times one LoRA rank-8 step on
 2 GSM8K chats of 132 tokens and splits the GPU memory
-(`results/library_memory.json`):
+(`results/library_memory.json`; here, in the peaks under "Run it" and in the lab notes, MB is 2²⁰
+bytes and GB 2³⁰):
 
 | Part | Size |
 |---|---|
@@ -476,9 +412,8 @@ LoRA makes the gradients and optimiser state small; the activations then
 cost more than the frozen model. Gradient checkpointing keeps only each
 layer's input and recomputes the rest during the backward pass: 43 MB
 instead of 730, for a step 1.35 times slower (0.525 s against 0.39 s). A first
-try at 4 chats of 218 tokens saved 2,572 MB for the backward pass and peaked
-at 4.44 GB on the GPU (`results/library_memory_batch4.json`), over the guard;
-that is why training runs as 2 micro-batches with checkpointing. Full
+try at 4 chats a step went over the GPU guard, so training runs as 2
+micro-batches with checkpointing ([lab notes](#lab-notes)). Full
 fine-tuning in float32 with Adam would need 16 bytes per weight for weights,
 gradients and state, 5.39 GB before any activation; we did not run it.
 Song et al. (2025, MeBP) fine-tune 0.5B to 4B models in under 1 GB on an
@@ -490,6 +425,60 @@ adapters, switching them off (`disable_adapter()`, which the KL uses), and
 targeting layers by name.
 
 ## Run it
+
+```bash
+cd modules/29-learning-new-keeping-old/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Tiny Shakespeare | 1.1 MB | `corpus/`, copied from module 04 |
+| `openai/gsm8k`, revision `740312ad` | 2.7 MB | Hugging Face cache; fetch it once, below |
+| `zalando-datasets/fashion_mnist`, revision `531be5e2` | 30 MB | Hugging Face cache; module 02 fetched it |
+| `rajpurkar/squad` validation, revision `7b6d24c4` | 1.8 MB | Hugging Face cache; fetch it once, below; section 5 only |
+| `HuggingFaceTB/smoltalk` everyday-conversations, revision `5feaf2fd` | under 3 MB | Hugging Face cache; module 06 fetched it; section 5 only |
+| `HuggingFaceTB/SmolLM2-360M-Instruct`, revision `a10cc151` | ~700 MB | Hugging Face cache; module 05 fetched it, or fetch this revision once, below; section 5 only |
+
+Every script reads the cache with `HF_HUB_OFFLINE=1`; nothing is downloaded.
+GSM8K and SQuAD are first used by modules 22 and 21, which come later in the
+reading order, so fetch them once from this folder, at the revisions the
+scripts pin:
+
+```bash
+uv run hf download openai/gsm8k main/train-00000-of-00001.parquet main/test-00000-of-00001.parquet --repo-type dataset --revision 740312add88f781978c0658806c59bc2815b9866
+```
+
+```bash
+uv run hf download rajpurkar/squad plain_text/validation-00000-of-00001.parquet --repo-type dataset --revision 7b6d24c440a36b6815f21b70d25016731768db1f
+```
+
+Section 5 pins the model's revision too. This fetches it without the repo's
+ONNX copies, which no script reads; if module 05 left you this revision,
+little or nothing is left to download:
+
+```bash
+uv run hf download HuggingFaceTB/SmolLM2-360M-Instruct --revision a10cc1512eabd3dde888204e902eca88bddb4951 --exclude "onnx/*"
+```
+
+Sections 1 to 4 run on the CPU. Runs longer than a few minutes go in chunks
+of about four minutes, each picking up where the last stopped. Each script logs its
+time and peak memory into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/forget.py start` (4 chunks) | 12.51 in all | 0.85 GB | 0 (CPU) |
+| `src/forget.py run`, one run of 600 steps (18 runs) | 0.62 to 1.38 | 0.71 GB at most | 0 (CPU) |
+| `src/plasticity.py`, one run of 800 tasks (9 runs; 4-minute chunks) | 0.13 to 4.74 in all | 0.76 GB at most | 0 (CPU) |
+| `src/library.py memory` | 0.13 | 0.63 GB | 2.54 GB |
+| `src/library.py train`, 10 chunks of about 4 minutes | 40.9 of training in all | 0.93 GB at most | 2.95 GB at most |
+
+Measured on an Apple M5 with 16 GB, Python 3.12, torch 2.14.1, PEFT 0.21.2,
+while other jobs shared the machine; most of the spread in minutes is that
+load. Every run is seeded.
 
 Rebuild the start model, every run and every number (about 60 minutes of
 CPU runs in chunks of about four minutes, plus about 45 minutes on the GPU):
@@ -543,8 +532,11 @@ uv run python src/export_explorable.py
 
 Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
-you run. `tests/test_solutions.py` checks each solution against `src/`; run
-the solution beside your own to compare.
+you run.
+
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
 
 - **(a) `exercise_a_kl.py`**: write the forward KL and the forgetting
   measure; check that KL is not symmetric; then fine-tune the start model 50
@@ -565,7 +557,7 @@ uv run pytest
 
 34 tests, a few seconds, no training. They check the texts and the
 vocabulary, LoRA (unchanged at the start, weight counts), the KL and the
-distillation loss against their formulas, the solutions against `src/`, the
+distillation loss against their formulas, our solutions against `src/`, the
 summaries against the runs, the laptop budget, and the explorable against the
 results.
 
@@ -590,6 +582,13 @@ results.
 - tell forgetting from loss of plasticity, and read dead units and effective rank;
 - say where the memory of a LoRA step goes, and what gradient checkpointing buys.
 
+## Next
+
+[Module 30](../30-learning-without-a-backward-pass/README.md). Section 5
+found that the activations saved for the backward pass cost more than the
+frozen model; module 30 asks what backpropagation costs in memory, and what
+forward-only and local rules give back.
+
 ## Links
 
 - Biderman et al., [LoRA Learns Less and Forgets Less](https://arxiv.org/abs/2405.09673) (2024)
@@ -600,3 +599,81 @@ results.
 - Sun et al., [How new data permeates LLM knowledge and how to dilute it](https://arxiv.org/abs/2504.09522) (2025)
 - Song et al., [Memory-Efficient Backpropagation for Fine-Tuning LLMs on Resource-Constrained Mobile Devices](https://arxiv.org/abs/2510.03425) (2025), MeBP
 - [PEFT LoRA](https://huggingface.co/docs/peft/developer_guides/lora) · [HuggingFaceTB/SmolLM2-360M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) · [GSM8K](https://huggingface.co/datasets/openai/gsm8k)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4` and fixes torch at 4 CPU threads. Times and peak memory are at the top of [Run it](#run-it).
+
+### Section 3: what we expected
+
+**Written down before the runs** ([`results/expectations.json`](results/expectations.json),
+scored in `results/forget.json` → `expectations_met`). We had seen the start
+model's curve up to step 3,214, and nothing of sections 2 and 3.
+
+| | Expectation | Result |
+|---|---|---|
+| E1 | full forgets at least 0.5 nats per character | met: 1.238 |
+| E2 | both LoRA arms: higher new-text loss and less forgetting than full, every seed | met |
+| E3 | replay: under a third of full's forgetting, new-text loss within 0.1 | met: 0.255 against 1.238; gap 0.052 |
+| E4 | distill forgets less than full | met: 0.481 |
+| E5 | Spearman(forgetting, KL on new text) ≥ 0.7 over 18 final points | **missed**: 0.35 |
+| E6 | KL on the old text ranks forgetting better | met: 0.998 against 0.35 |
+| E7 | replay forgets less than half what full forgets at the same new-text KL | met: 0.255 against 1.175 |
+| E8 | at matched new-text loss, replay forgets least | met: 0.377 |
+
+Nothing was changed after the runs. E5 is the module's question, and the
+answer here is no: one number on the new task did not rank six methods. E7
+said where we expected it to fail; we did not expect self-distillation to
+fail as well, the other way round.
+
+### Section 4: a missing value
+
+One
+effective-rank value is missing: backprop, seed 1, task 480 came out NaN; the
+figure and the means skip it, and `health()` now guards against it.
+
+### Section 4: what we expected
+
+**Written down before the runs** (`results/plasticity.json` →
+`expectations_met`). Before writing them we ran four trials of 400 tasks,
+one seed, then deleted them: SGD and Adam, with and without continual
+backprop. Adam's online accuracy fell about 2 points and its dead units
+reached 62%; SGD lost about 1 point. We chose Adam and 800 tasks from those
+trials, so these expectations are informed guesses, not blind ones.
+
+| | Expectation | Result |
+|---|---|---|
+| P1 | backprop (Adam) drops at least 3 points | met: 5.2 |
+| P2 | continual backprop drops at most 1 point | met, narrowly: 0.9 |
+| P3 | dead units: backprop over 50%, continual backprop under 30% | met: 62.7% and 23.5% |
+| P4 | plain SGD loses less than Adam | met: 1.0 against 5.2 |
+| P5 | a fresh network beats backprop's last 50 tasks by at least 3 points | met: 74.0% against 65.6% |
+
+### Section 5: what we expected, and a discarded run
+
+**Written down before the runs** (`results/library.json` → `expectations_met`):
+
+| | Expectation | Result |
+|---|---|---|
+| L1 | every arm lowers the GSM8K loss; the probe rises in the three plain arms, more at 10⁻³ than at 10⁻⁴ | met: 0.457 against 0.039 |
+| L2 | Spearman(probe rise, KL on GSM8K) ≥ 0.7 over 16 points | met: 0.92 |
+| L3 | rank 64 forgets more than rank 8 at the same rate | met: 1.324 against 0.457 |
+| L4 | replay forgets less than half of lora8, GSM8K loss within 0.05 | **missed**: 0.248 against 0.457, a little over half; loss gap 0.010 met |
+
+Nothing was changed after the runs. A first full run of this section was
+discarded: it held GPU memory it no longer used and went over the 4 GB guard,
+and its replay arm crashed on a smoltalk chat that ends on a user turn. Its
+three finished arms are kept in `results/library_first_try.json`; they forgot
+about as much as the rerun (0.040, 0.489 and 1.250 against 0.039, 0.457 and
+1.324).
+
+### Section 5: the first memory try
+
+A first
+try at 4 chats of 218 tokens saved 2,572 MB for the backward pass and peaked
+at 4.44 GB on the GPU (`results/library_memory_batch4.json`), over the guard;
+that is why training runs as 2 micro-batches with checkpointing.

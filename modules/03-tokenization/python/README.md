@@ -11,7 +11,8 @@ Python code for Module 03 — Tokenization. See the module overview one level up
 - `src/figures.py` — generate every figure embedded in the module README
 - `app.py` — Gradio tokenization playground
 - `tests/` — round-trip properties, the Zig cross-language check, the app
-  launch/close test, and the exercise-solution checks
+  launch/close test, and the exercise checks (the reference solutions;
+  `CHECK=exercises` checks your files in `../exercises/` instead)
 
 ## Quickstart
 

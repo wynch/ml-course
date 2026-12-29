@@ -128,7 +128,7 @@ function buildRail(){STOPS=[];WP=[];
     for(let j=0;j<chain.length-1;j++){const A=chain[j],B=chain[j+1];const d=door(A,B);const L=d.level;
       const pre=[d.pt[0]-d.n[0]*.9,d.pt[1]-d.n[1]*.9],post=[d.pt[0]+d.n[0]*.9,d.pt[1]+d.n[1]*.9];
       const nodeA=NODES[A];
-      if(j>0)hallPath(nodeA,cur,{p:pre,L},wp);else wp(pre[0],pre[1],lh(L)+EYE,A);
+      if(j>0)hallPath(nodeA,cur,{p:pre,L},wp);else{(AISLE[A+'>'+B]||[]).forEach(q=>wp(q[0],q[1],lh(L)+EYE,A));wp(pre[0],pre[1],lh(L)+EYE,A);}
       wp(d.pt[0],d.pt[1],lh(L)+EYE,B);wp(post[0],post[1],lh(L)+EYE,B);cur={p:post,L,n:d.n};}
     const L=room.level,r=room.rect,c=centre(r);
     const tin=room.id==='10'?.1:room.id==='00a'?5:1.5;/* and the string-line bed stands far from its gate: walk in to see it *//* the workshop is narrow: stand just inside its door, so the loop on its floor is seen whole */
@@ -146,7 +146,7 @@ function buildRail(){STOPS=[];WP=[];
     /* stand off to the south-west, high, and back away until the whole site fits the free part of the screen */
     const port=VIEW.aspect<1;const az=(port?20:34)*Math.PI/180,el=(port?36:31)*Math.PI/180;const look=port?[40,5,2]:[44,4,2];
     const corners=[];const box=(r,h0,h1)=>[[r[0],r[1]],[r[2],r[1]],[r[0],r[3]],[r[2],r[3]]].forEach(([x,y])=>{corners.push([x,y,h0]);corners.push([x,y,h1]);});
-    box([-12,-16,0,-4],0,17.2);for(let L=1;L<=4;L++){const d=[TOWERLIFT[0]*L,TOWERLIFT[1]*L,TOWERLIFT[2]*L];box([-12+d[0],-16+d[1],d[0],-4+d[1]],lh(L)+d[2],lh(L)+3.6+d[2]);}/* the tower lifted apart, as it is when it lights */box([0,0,68,24],0,11.6);box([70,-4,106,20],0,1);box([0,-16,56,0],0,3);
+    box([-12,-16,0,-4],0,17.2);for(let L=1;L<=4;L++){const d=[TOWERLIFT[0]*L,TOWERLIFT[1]*L,TOWERLIFT[2]*L];box([-12+d[0],-16+d[1],d[0],-4+d[1]],lh(L)+d[2],lh(L)+3.6+d[2]);}/* the tower lifted apart, as it is when it lights */box([0,0,68,24],0,11.6);box([70,-4,106,20],0,1);box([0,-16,56,0],0,3);box(ROOMS['36'].rect,0,3);/* the proof house, behind the yard's first row */
     const posAt=D=>[look[0]-D*Math.cos(el)*Math.cos(az),look[1]-D*Math.cos(el)*Math.sin(az),look[2]+D*Math.sin(el)];
     const sv=[CAM.fovAdd,CAM.oyK];CAM.fovAdd=lookFov()-VIEW.vfov;CAM.oyK=1;
     /* back away along the same bearing until every corner fits the free part of the screen */
@@ -163,9 +163,13 @@ function buildRail(){STOPS=[];WP=[];
     EPILOGUE.pos=[c[0],c[1],lh(4)+EPILOGUE.base];const dx=at[0]-c[0],dy=at[1]-c[1],dl=Math.hypot(dx,dy);EPILOGUE.n=[dx/dl,dy/dl];}
   PATH=sampleRail();}
 
+/* The greenhouse's benches stand between its two doors. The walk to the proof house goes down the west aisle, from the last
+   locus to the back door; the walk back from the proof house, which crosses the greenhouse, comes up the east aisle. */
+const AISLE={'35>36':[[25.2,-12.9]],'36>35':[[29.8,-12.9],[29.8,-7.6]]};
 /* Paths inside halls. a: {p,L} entry post-point (already pushed), b: {p,L} exit pre-point (pushed here). */
 function hallPath(n,a,b,wp){const r=n.rect,id=n.id;
   const H=(L)=>lh(L)+EYE;
+  if(id==='35'){AISLE['36>35'].forEach(q=>wp(q[0],q[1],H(a.L),id));wp(b.p[0],b.p[1],H(b.L),id);return;}
   if(id==='core'&&a.L===b.L){/* across the core on one level, south of the stair: the gate to the head of the residual corridor */
     wp(a.p[0],11.3,H(a.L),id);wp(10.6,11.3,H(a.L),id);wp(b.p[0],b.p[1],H(b.L),id);return;}
   if(id==='core'){const C=[6,17],R=3.2;const ta=Math.atan2(a.p[1]-C[1],a.p[0]-C[0]),tb=Math.atan2(b.p[1]-C[1],b.p[0]-C[0]);const dL=b.L-a.L;
@@ -265,7 +269,7 @@ const CEIL_HOLES={gradient_corridor:GRATES,'04':[GLASS],'07':[SKY]};
 /* openings in walls: a window into the light well, the gallery's parapet over the north row's roof, the lens room's window */
 /* wall spans a room's signature piece stands against: loci keep clear of them, so the walk never runs into the piece. [x, y, half width] on the wall */
 const SIGRESERVE={'06':[[16,0,2.3]],'00a':[[100,20,4.6],[106,18.2,1.2],[94,18.2,1.2]],'00b':[[82,6.75,2.6],[82,15.25,2.6]],'00c':[[76,20,3.6]],'04':[[17,0,2.2]],'08':[[32.6,0,2.4]],'05':[[50.5,0,2.0]],'18':[[46,24,3.0]],'27':[[36.5,24,2.0]],'09':[[27,24,2.0]],'33':[[17,24,4.4]],'10':[[60,5.3,2.0]],'20':[[17,0,3.6]],'15':[[-5,-4,3.5]],'03':[[0,5,2.2]],'07':[[55,24,4.2]],'02':[[52,24,2.4]],'05a':[[46,0,2]],'30':[[19,24,3.2]],'19':[[24,24,10.5]],'17':[[36,0,2.4]],'23':[[46,0,2.4]],'28':[[55.5,0,2.6]],'24':[[51,-16,3.8]],'26':[[40,-16,4.8]],
-  '13':[[-5,-16,4],[0,-15,1.8]],'34':[[36,0,3.5]],'11':[[-2,-16,1.2],[0,-15,1]],'16':[[35,0,3.8]],'22':[[26.5,0,3.6]],'21':[[46,0,3]],'29':[[26.5,0,3.5]],'12':[[-5,-16,4.8]],'31':[[0,-13.6,2.3]],'32':[[-7.6,-16,1.6]]};
+  '13':[[-5,-16,4],[0,-15,1.8]],'34':[[36,0,3.5]],'11':[[-2,-16,1.2],[0,-15,1]],'16':[[35,0,3.8]],'22':[[26.5,0,3.6]],'21':[[46,0,3]],'29':[[26.5,0,3.5]],'12':[[-5,-16,4.8]],'31':[[0,-13.6,2.3]],'32':[[-7.6,-16,1.6]],'36':[[28,-28,3.9]]};
 const OPENINGS=[{axis:'y',c:0,lo:26,hi:30,level:-1,z0:.4,z1:2.8},{axis:'y',c:14,lo:50.2,hi:59.8,level:1,z0:1.0,z1:3.6},{axis:'x',c:0,lo:-15.6,hi:-14.4,level:3,z0:.9,z1:2.4}];
 const drawn={},WALLSEGS=[],JAMBS=new Set();
 function wallLine(c,axis,cc,lo,hi,level,spec,col,dim){/* one wall edge minus door gaps and lines already drawn */
@@ -676,6 +680,18 @@ function signatures(){const C=id=>CELL_BY[id];const BLc=RGB[1],GDc=RGB[2],FGc=RG
       for(let k=0;k<5;k++){const px=xa+.3+k*.4,t=.15+.3*H(k+q*7,1041);cyl(c,Z,px,y,H0+.7,H0+.9,.13,.7,8,false,ACC.cellar);beam(c,Z,[px,y,H0+.9],[px,y,H0+.9+t],.05,.8,false,RGB[1]);blk(c,Z,px-.1,y-.1,H0+.9+t,px+.1,y+.1,H0+1.1+t,.85,null,.8,k%2===0,RGB[1]);}
       box(id,xa,y-.3,H0,xb,y+.3,H0+1.6);});
     SIGLOOK[id]=[28,-10.5,2.4];}
+  /* 36 · the proof house: a bench with a gate, the kernel. A blue chain of eight links, the eight-step proof of module 36, runs
+     through it on a rod: checked link by link, and passed. A gold chain lies on the bench, stopped at the gate's shutter:
+     refused at its first bad link. It lies to the east, the left as you come in, so both chains read left to right. The
+     bench tests what it is handed; it makes no chain. */
+  {const id='36',c=C(id),Z='yard',H0=0,yb=-27.35,hb=H0+.9,hr=H0+1.9;blk(c,Z,24.6,-27.75,H0,31.4,-26.95,hb,.3,ACC.yard,.5);
+    [27.5,28.36].forEach(x=>blk(c,Z,x,yb-.25,hb,x+.14,yb+.25,H0+2.5,.8,FGc,.7,true,RGB[0]));blk(c,Z,27.5,yb-.25,H0+2.5,28.5,yb+.25,H0+2.64,.8,FGc,.7,true,RGB[0]);
+    blk(c,Z,27.64,yb-.04,hb,28.36,yb+.04,H0+1.45,.55,FGc,.6,false,RGB[0]);
+    [25,30.5].forEach(x=>blk(c,Z,x-.04,yb-.04,hb,x+.04,yb+.04,hr,.5,null,.8,false));beam(c,Z,[25,yb,hr],[30.5,yb,hr],.05,.7,false,RGB[1]);
+    for(let k=0;k<8;k++){const x=28+(k-4)*.66,e=.15;blk(c,Z,x-e,yb-e,hr-e,x+e,yb+e,hr+e,.9,null,.8,k===4,RGB[1]);}
+    beam(c,Z,[30.3,yb+.2,hb+.14],[28.65,yb+.2,hb+.14],.05,.7,false,RGB[2]);
+    for(let k=0;k<4;k++){const x=30.3-k*.55,e=.14;blk(c,Z,x-e,yb+.2-e,hb,x+e,yb+.2+e,hb+2*e,.9,null,.8,k===3,RGB[2]);}
+    box(id,24.6,-27.75,H0,31.4,-26.95,H0+2.64);}
   /* 25 · the floor is the grid world at room scale: 8 × 8 cells of a metre, low walls, a blue start and a flag at the goal; the
      gold tiles are the plan, the shortest way round the walls */
   {const id='25',c=C(id),Z='yard',H0=0;const x0=12,y0=-14;Q3(c.fl,Z,tint(Z,.2),[x0,y0,.03],[x0+8,y0,.03],[x0+8,y0+8,.03],[x0,y0+8,.03]);
@@ -1001,7 +1017,7 @@ function render(t0,realNow){const now=S.vnow;const {R,si,at,near,node,high,zone,
   const cells=visibleCells(zone,high);const zset=new Set(cells.map(c=>c.zone));
   streams(now,zset);
   const curRoom=NODES[node]&&NODES[node].kind==='room'?node:(near.room||null);
-  const ri=PAL.route.findIndex(s=>s.room===curRoom);const nearRooms=new Set([curRoom,ri>0?PAL.route[ri-1].room:null,ri>=0&&ri<38?PAL.route[ri+1].room:null]);
+  const ri=PAL.route.findIndex(s=>s.room===curRoom);const nearRooms=new Set([curRoom,ri>0?PAL.route[ri-1].room:null,ri>=0&&ri<PAL.route.length-1?PAL.route[ri+1].room:null]);
   const vis=new Set(cells.map(c=>c.id));
   OBJS.forEach(ob=>{if(!vis.has(ob.room)&&!high)return;const isCur=ob.room===curRoom;const isNear=nearRooms.has(ob.room);
     if(high){drawObject(ob,now,{kind:ob.assembled>0?'rest':'dust',stride:12,bright:.9});return;}
@@ -1078,14 +1094,14 @@ function arrive(i){S.arrived=i;const st=STOPS[i];
 let cardStop=-1,cardReveal=false;
 const card=$('card'),cKick=$('c-kick'),cTitle=$('c-title'),cIdea=$('c-idea'),cImg=$('c-img'),cActs=$('c-acts');
 function objTitle(ob){return ob.data.card.title;}
-function linkRow(L,extra=''){const ls=[];if(L.module)ls.push(['Lesson',LINKS.lesson(L.module)]);if(L.explorable)ls.push(['Explorable',LINKS.explorable(L.explorable)]);if(L.quiz)ls.push(['Quiz',LINKS.quiz(L.quiz)]);
+function linkRow(L,extra=''){const ls=[];if(L.module)ls.push(['Lesson',LINKS.lesson(L.lesson||L.module)]);if(L.explorable)ls.push(['Explorable',LINKS.explorable(L.explorable)]);if(L.quiz)ls.push(['Quiz',LINKS.quiz(L.quiz)]);
   return extra+ls.map(([t,u])=>'<a class="chip" href="'+esc(u)+'">'+t+'</a>').join('');}
 function updateCard(si,at){const R=S.rehearse;if(R&&R.done)return;const key=si+(R?'r'+R.reveal:'');if(key===cardStop&&!R)return;if(R&&key===cardStop)return;cardStop=key;
   const st=STOPS[si];let kick='',title='',idea='',img='',acts='',cls='';
   const zone=st.zone||(st.room&&ROOMS[st.room]?ROOMS[st.room].floor:'garden');
   if(st.kind==='prologue'){kick='<span>'+esc(ZNAME.garden)+'</span><span>Gate</span>';title='The model house';idea=esc(PAL.rule);img='Before the first bed, the garden gate: the first four moves of One Hundred Moves. Walk on, or skip the garden: it is optional.';
     acts='<button class="chip" type="button" data-act="skip">Skip the garden</button><button class="chip" type="button" data-act="list">List view</button>';}
-  else if(st.kind==='room'){const r=ROOMS[st.room];const n=st.step.n;kick='<span>'+esc(ZSHORT[r.floor])+'</span><span>Room '+n+' of 39</span>';title=esc(r.name)+' <small>'+esc(r.id)+'</small>';idea=esc(st.step.why);
+  else if(st.kind==='room'){const r=ROOMS[st.room];const n=st.step.n;kick='<span>'+esc(ZSHORT[r.floor])+'</span><span>Room '+n+' of '+PAL.route.length+'</span>';title=esc(r.name)+' <small>'+esc(r.id)+'</small>';idea=esc(st.step.why);
     img=esc(r.objects.length+' loci, clockwise from the door'+(r.also.length?'; '+(r.also.length===1?'one more idea':r.also.length+' more ideas')+' of this lesson in the Deeper sheets and the list.':'.'));
     acts=linkRow(r.links)+'<button class="chip" type="button" data-act="rehearse">Rehearse</button>';cls='room';}
   else if(st.kind==='object'){const ob=st.ob,r=ROOMS[ob.room];kick='<span>'+esc(r.name.replace(/^The /,''))+' · '+esc(r.id)+'</span><span>'+(ob.k+1)+' / '+ob.count+'</span>';
@@ -1104,7 +1120,7 @@ const ZSHORT={garden:'Garden',cellar:'Cellar',ground:'Ground floor',foundations:
 const ZANCHOR={garden:[90,12,2],cellar:[72,-1,-2],ground:[40,19,4.5],foundations:[6,17,-7],first:[22,5,8.5],second:[50,5,12.5],yard:[30,-10,4],tower:[-5,-10,19]};
 const ZTEXT={garden:'before the house',cellar:'weights being learned',ground:'weights used once, the forward pass',foundations:'how big to build',first:'weights changed after training',second:'weights frozen; only the words change',yard:'a score from the world',tower:'weights read, never changed'};
 let lastRecite=-2;const REC_PER=6.5,REC_SAY=2.6;
-function recite(k,say){const key=k*2+(say?1:0);if(key===lastRecite)return;lastRecite=key;const el=$('recite');if(!el)return;if(k>=ZONES.length){el.innerHTML='Eight zones, 39 rooms, one walk. To place a lesson, ask what happens to the weights there.';return;}const z=ZONES[k];
+function recite(k,say){const key=k*2+(say?1:0);if(key===lastRecite)return;lastRecite=key;const el=$('recite');if(!el)return;if(k>=ZONES.length){el.innerHTML='Eight zones, '+PAL.rooms.length+' rooms, one walk. To place a lesson, ask what happens to the weights there.';return;}const z=ZONES[k];
   const rooms=PAL.route.filter(s=>ROOMS[s.room].floor===z).map(s=>s.room+' '+ROOMS[s.room].name.replace(/^The /,''));
   el.innerHTML='<b>'+esc(ZNAME[z])+'</b>: '+esc(ZTEXT[z])+'. '+(say?esc(rooms.join(' · '))+'.':'<i>Say its '+(rooms.length===1?'room':rooms.length+' rooms')+'.</i>');}
 const hudWhere=$('where');let hudKey='';
@@ -1113,7 +1129,7 @@ function updateHUD(si,R){const st=STOPS[si];let z,room,obj='';
   else{const r=ROOMS[st.room];z=ZSHORT[r.floor];room=r.id+' '+r.name.replace(/^The /,'');if(st.kind==='object')obj=(st.ob.k+1)+'/'+st.ob.count;}
   const key=z+room+obj;if(key===hudKey)return;hudKey=key;hudWhere.innerHTML='<span class="z">'+esc(z)+'</span><span class="r"><i>→</i> '+esc(room)+(obj?' <i>→</i> <b>'+esc(obj)+'</b>':'')+'</span>';
   hudWhere.setAttribute('aria-label','You are in: '+z+', '+room+(obj?', object '+obj:''));}
-function announce(st){const el=$('live');let t='';if(st.kind==='room'){const r=ROOMS[st.room];t=r.name+', room '+st.step.n+' of 39. '+st.step.why;}else if(st.kind==='object'){t=ROOMS[st.ob.room].name+', object '+(st.ob.k+1)+' of '+st.ob.count+'. '+st.ob.data.idea;}
+function announce(st){const el=$('live');let t='';if(st.kind==='room'){const r=ROOMS[st.room];t=r.name+', room '+st.step.n+' of '+PAL.route.length+'. '+st.step.why;}else if(st.kind==='object'){t=ROOMS[st.ob.room].name+', object '+(st.ob.k+1)+' of '+st.ob.count+'. '+st.ob.data.idea;}
   else if(st.kind==='prologue')t='The garden gate. '+PAL.rule;else t='Above the lookout: the whole house.';el.textContent=t;}
 
 /* ---------- deeper sheet ---------- */
@@ -1269,8 +1285,12 @@ $('btn-list').addEventListener('click',()=>setMode('list'));$('btn-3d').addEvent
 
 /* ---------- progress and deep links ---------- */
 const KEY='palace.v1';
-function save(i){try{localStorage.setItem(KEY,JSON.stringify({stop:i,visited:[...S.visited]}));}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return v&&Number.isFinite(v.stop)?{...v,stop:Math.round(v.stop)}:null;}catch(e){return null;}}
+function save(i){try{localStorage.setItem(KEY,JSON.stringify({stop:i,rooms:PAL.rooms.length,visited:[...S.visited]}));}catch(e){}}
+/* A position saved before the proof house was built carries no count of rooms. From that room's threshold on, the stops
+   have moved up by its own (the threshold and its loci), so such a position moves with them and the visitor resumes in place. */
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(!(v&&Number.isFinite(v.stop)))return null;let stop=Math.round(v.stop);
+  if(v.rooms===undefined){const i=STOPS.findIndex(s=>s.kind==='room'&&s.room==='36');if(i>=0&&stop>=i)stop+=1+ROOMS['36'].objects.length;}
+  return{...v,stop};}catch(e){return null;}}
 let hashBusy=false;
 function setHash(st){let h='';if(st.kind==='room')h='#'+st.room;else if(st.kind==='object')h='#'+st.ob.room+'/'+(st.ob.k+1);else if(st.kind==='lookout')h='#lookout';else h='#gate';
   if(location.hash!==h){hashBusy=true;try{history.replaceState(null,'',h);}catch(e){}hashBusy=false;}}

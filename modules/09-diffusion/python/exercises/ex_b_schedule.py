@@ -5,8 +5,9 @@ The original DDPM used a linear schedule, 1e-4 -> 0.02, tuned for T = 1000;
 improved DDPM introduced a cosine schedule. At this module's T = 200 the linear
 range never reaches pure noise (sqrt(alpha_bar_T) = 0.364), so sampling starts
 from noise the model never saw at its last step. You will implement the cosine
-schedule, then this script trains the 2D spiral model under each schedule and
-renders both reverse-process GIFs plus a plot of their alpha_bar curves.
+schedule; this script checks it against src/schedules.py, then trains the 2D
+spiral model under each schedule and renders both reverse-process GIFs plus a
+plot of their alpha_bar curves.
 Compare the GIFs, then read sqrt(alpha_bar_T) for both curves in
 ex_b_schedules.png.
 
@@ -30,7 +31,7 @@ import torch
 from matplotlib.animation import FuncAnimation, PillowWriter
 
 from src.embeddings import get_device
-from src.schedules import Diffusion, linear_beta_schedule
+from src.schedules import Diffusion, cosine_beta_schedule, linear_beta_schedule
 from src.toy2d import DenoiseMLP, make_spiral, train_toy
 
 FIG = pathlib.Path(__file__).resolve().parents[1].parent / "figures"
@@ -47,6 +48,19 @@ def my_cosine_beta_schedule(timesteps: int, s: float = 0.008) -> torch.Tensor:
     """
     # TODO(you): implement the cosine schedule and return betas of shape (timesteps,)
     raise NotImplementedError("implement my_cosine_beta_schedule")
+
+
+def check_schedule() -> bool:
+    got, want = my_cosine_beta_schedule(200), cosine_beta_schedule(200)
+    if got.shape != want.shape:
+        print(f"cosine schedule: FAIL, shape {tuple(got.shape)}, expected {tuple(want.shape)}")
+        return False
+    gap, i = (got.float() - want).abs().max(0)
+    if not gap < 1e-4:
+        print(f"cosine schedule: FAIL, beta {i} is {got[i]:.6f}, expected {want[i]:.6f}")
+        return False
+    print("cosine schedule: PASS")
+    return True
 
 
 def build_diffusion(schedule: str, timesteps: int, device):
@@ -74,6 +88,8 @@ def reverse_gif(model, diffusion, device, path, lim=2.8, n=1200):
 
 
 def main():
+    if not check_schedule():
+        return
     device = get_device()
     data = make_spiral(1500, seed=0)
     T = 200

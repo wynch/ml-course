@@ -10,7 +10,7 @@ by about how much? Over 10,000 pulls the module measured 228 for UCB1 and 43
 for Thompson. Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_a_bandit_rules.py
-    uv run pytest tests/test_solutions.py -k bandit -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k bandit -v
 """
 
 from __future__ import annotations
@@ -31,13 +31,13 @@ def ucb_choose(counts, sums, t, rng):
     n, k = counts.shape
     # TODO(you): if t <= k, return np.full(n, t - 1).
     # TODO(you): otherwise mean = sums / counts, bonus = sqrt(2 ln t / counts); return argmax_random(mean + bonus, rng).
-    ...
+    raise NotImplementedError("exercise_a_bandit_rules.py: ucb_choose is not written yet")
 
 
 def thompson_choose(counts, sums, t, rng):
     """Thompson sampling, Beta(1, 1) prior: one Beta(1 + wins, 1 + losses) draw per arm, pull the best draw."""
     # TODO(you): draws = rng.beta(1 + sums, 1 + counts - sums); return argmax_random(draws, rng).
-    ...
+    raise NotImplementedError("exercise_a_bandit_rules.py: thompson_choose is not written yet")
 
 
 def regret(choose, pulls=2000, seeds=20):

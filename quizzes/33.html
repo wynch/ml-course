@@ -169,6 +169,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -192,12 +193,12 @@ const QUESTIONS = [
           "Where do the 4,000 noise points land?",
     options: [
       "On the spiral, slightly blurred: the straight-line paths need only one step.",
-      "In a small blob at the middle: one step from t = 0 follows the average direction, which sends every point toward the data's mean.",
+      "In a small blob at the middle, near the data's mean.",
       "Exactly where they started: the velocity at t = 0 is zero.",
-      "Thrown out to the edges of a square, clipped at ±3."
+      "Thrown out to the edges of a square, most of them clipped at ±3."
     ],
     answer: 1,
-    explain: "At t = 0 the velocity that minimises the squared error is E[x₁] − x₀, so one step lands on E[x₁], the " +
+    explain: "At t = 0 the velocity that minimises the squared error is E[x₁] − x₀, so one step follows the average direction and lands on E[x₁], the " +
              "mean. The one-step cloud has a spread of 0.13 against 1 for the data (sliced W1 0.79). Four steps " +
              "reach 0.127. Option D is what DDPM's one step does here, because at noise level 1 its estimate divides by " +
              "almost zero and most points hit the clip.",
@@ -213,10 +214,10 @@ const QUESTIONS = [
       "It stops the model from learning the unmasked characters by heart.",
       "It makes training faster, since lines with few masks would otherwise give no gradient.",
       "It keeps the [MASK] token from being predicted.",
-      "Its expectation over t becomes an upper bound on the line's negative log-likelihood, in the same units as the autoregressive loss."
+      "It makes the loss a bound on the line's negative log-likelihood."
     ],
     answer: 3,
-    explain: "With the 1/t weight the loss is the ELBO: an upper bound on −log p(line) per character. That is why the " +
+    explain: "With the 1/t weight the loss, averaged over t, is the ELBO: an upper bound on −log p(line) per character, in the same units as the autoregressive loss. That is why the " +
              "module can set 2.562 beside the twin's exact 1.748, with the comparison biased against diffusion. " +
              "LLaDA points out that MaskGIT dropped this weight and lost the link to likelihood.",
     source: "modules/33-text-by-denoising/python/src/diffusion.py (mdm_loss) · results/evaluate.json → likelihood_nats_per_char"
@@ -239,7 +240,7 @@ const QUESTIONS = [
     text: "<b>Predict.</b> The diffusion model can also be scored exactly by revealing one character at a time in a " +
           "fixed order. Its bound is 2.562. In a random order per block, what does the exact score come to?",
     options: [
-      "2.557, almost the bound: the bound is that score's average over orders.",
+      "About 2.56, close to the bound, which averages that score over orders.",
       "About 1.75, the twin's score: an exact score is always as good as the best model's.",
       "About 3.4: a random order throws away the left-to-right structure of text.",
       "It cannot be computed: a diffusion model has no exact likelihood."
@@ -261,7 +262,7 @@ const QUESTIONS = [
     options: [
       "A good line, slowly: one pass over 128 positions is as much work as 128 steps.",
       "The same line as 128 steps would give, since the rule picks the order but not the characters.",
-      "Each character drawn alone from what the model expects at that position given only masks: letters and spaces at their usual rates, no words.",
+      "Letters and spaces at their usual rates, but no words: each is drawn alone.",
       "An empty line: with k = 128 the rule cannot choose."
     ],
     answer: 2,
@@ -293,13 +294,13 @@ const QUESTIONS = [
     text: "Block diffusion samples with a KV cache; plain masked diffusion over the whole line cannot. Why?",
     options: [
       "Plain masked diffusion has no keys and values: it uses no attention.",
-      "Finished blocks never change and are only looked at by later blocks, so their keys and values stay valid; in plain diffusion every position may change until the last step.",
-      "The cache needs a causal mask inside each block.",
-      "Block diffusion is trained with a smaller vocabulary."
+      "Finished blocks never change, so their keys and values stay valid.",
+      "The cache needs a causal mask inside each block, and only blocks have one.",
+      "Its vocabulary is smaller, so the stored keys and values fit in memory."
     ],
     answer: 1,
     explain: "A block attends to itself and the finished blocks before it, never after. Once a block is fixed its " +
-             "keys and values never change. With the cache, bd16 runs 2,176 positions per line against 16,384 for " +
+             "keys and values never change; in plain diffusion every position may change until the last step. With the cache, bd16 runs 2,176 positions per line against 16,384 for " +
              "plain diffusion, and takes 0.33 s for 64 lines against 1.10 s, with the same characters as without it.",
     source: "modules/33-text-by-denoising/results/block.json → results.128 · src/diffusion.py (sample_bd)"
   },
@@ -309,13 +310,13 @@ const QUESTIONS = [
     text: "<b>Predict.</b> Hide characters 56-71 of each held-out block and fill them greedily. mdm6x sees both " +
           "sides; the twin sees only the left. Who gets more characters right?",
     options: [
-      "mdm6x by far: it sees twice the context.",
-      "The twin by far: left-to-right models are better at everything.",
-      "A tie at 14.4%: both fill the middle with stock words; the right side helps only near the gap's end (37.5% against 6.2% at the last character).",
+      "mdm6x by far: it sees twice as much context as the twin.",
+      "The twin by far: it has the better likelihood on held-out text.",
+      "A tie: both fill the middle of the gap with a few common stock words.",
       "Neither gets any right: 16 characters are too many."
     ],
     answer: 2,
-    explain: "Both score 0.144. Per position, the twin is best at the start of the gap and mdm6x at the end. Hiding a " +
+    explain: "Both score 0.144. Per position, the twin is best at the start of the gap and mdm6x at the end: at the last character, seeing the right side takes mdm6x from 6.2% to 37.5%. Hiding a " +
              "single character instead (a check added after these results), mdm6x gets 73.4% right and the twin 53.9%.",
     source: "modules/33-text-by-denoising/results/evaluate.json → infill.results, one_character"
   },
@@ -325,13 +326,13 @@ const QUESTIONS = [
     text: "<b>Predict.</b> Both objectives train on the same 100,000 characters, seen up to 200 times (3 seeds), " +
           "then one diffusion seed on to 800. What happens?",
     options: [
-      "Diffusion is ahead from the first epoch.",
-      "Neither overfits; the twin leads at every epoch.",
+      "Diffusion leads from the first epoch, since every mask makes a new example.",
+      "Neither overfits, and the twin leads at every epoch from first to last.",
       "Diffusion overfits first, because it sees each line with many masks.",
-      "The twin is best at epoch 64 (2.287) and then overfits; at epoch 200 diffusion's bound (2.498) is below the twin's 2.538, but even at 800 epochs (2.339) it has not reached the twin's best."
+      "The twin overfits by the end, yet diffusion has not reached the twin's best."
     ],
     answer: 3,
-    explain: "A crossover at equal epochs, not a win: the twin stopped at its best epoch stays ahead. Diffusion sits " +
+    explain: "The twin is best at epoch 64 (2.287) and then overfits. At epoch 200 diffusion's bound (2.498) is below the twin's 2.538, but even at 800 epochs (2.339) it has not reached the twin's best. A crossover at equal epochs, not a win: the twin stopped at its best epoch stays ahead. Diffusion sits " +
              "near the character-frequency level (3.36) for 30 epochs, then keeps falling to the last mark. The papers " +
              "that found diffusion winning used models of 7 M to 2.5 B parameters; on the whole split (1.0 M " +
              "characters) the twin leads at every mark.",
@@ -344,13 +345,13 @@ const QUESTIONS = [
     text: "Meta's flow_matching computes our diffusion loss to 2.4 × 10⁻⁷, but only when the wrapper copies the " +
           "unmasked characters through with probability 1. Without that copy it reads 5.52 instead of 2.60. Why?",
     options: [
-      "The library's loss has a term at the unmasked positions too, which vanishes only when the model puts all its probability on the character already there.",
+      "The library's loss also has a term at the unmasked positions, which the copy sets to zero.",
       "The library runs time the other way, so it weights by 1/(1 − t) and doubles the loss.",
       "The library includes [MASK] in the vocabulary, so the cross-entropy has one more class.",
-      "The library averages over the batch, and we sum."
+      "The library averages over the lines of the batch, where our own loss sums over them."
     ],
     answer: 0,
-    explain: "At positions where x_t already equals the data, MixturePathGeneralizedKL adds the weight times 1 − p(x_t). Our model never " +
+    explain: "At positions where x_t already equals the data, MixturePathGeneralizedKL adds the weight times 1 − p(x_t), which vanishes only when the model puts all its probability on the character already there. Our model never " +
              "predicts there, so the wrapper copies those characters through (MDLM calls it carry-over). The time " +
              "direction is real too, but 1/(1 − t) in the library's time is our 1/t, so it changes nothing.",
     source: "modules/33-text-by-denoising/results/library.json → loss · src/library.py (carry_over)"
@@ -389,7 +390,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -693,5 +694,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

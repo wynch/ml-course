@@ -10,7 +10,7 @@ the sizes below (8 heads, P = 35, N = 16), how many floats does the recurrence
 carry from one step to the next, and does that number depend on T?
 
     uv run python ../exercises/exercise_b_scan.py
-    uv run pytest tests/test_solutions.py -k scan -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k scan -v
 """
 
 from __future__ import annotations

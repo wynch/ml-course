@@ -21,15 +21,15 @@ Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it, or from a run log in
 [`results/runs/`](results/runs/), one line per candidate. What we expected was
 written in [`results/expectations.json`](results/expectations.json) before the
-runs; section 3 scores each line.
+runs; the [lab notes](#lab-notes) score each line.
 
 This is a module of track 9, **Acting and planning**. It comes after
 [module 26](../26-rl-with-a-checker/README.md) in reading order: module 26
 changed a model's weights against a program that checks its answers; here
 the weights never change, and the same kind of checker drives a search over
 programs instead. It uses [module 22](../22-reasoning-at-test-time/README.md)'s
-batched sampling on MLX. Next, [module 31](../31-world-model-from-pixels/README.md)
-learns a world model from pixels.
+batched sampling on MLX. Next, [module 36](../36-proofs-a-machine-can-check/README.md)
+sets a language model against a proof kernel, alone and in a swarm.
 
 **🕹 Interactive:** [Evolution with an LLM as the mutator](../../explorables/35-evolution-with-an-llm-mutator.html):
 a five-slide walkthrough, a prediction, a replay of one run prompt by
@@ -41,7 +41,7 @@ prompt, and the first 150 items of a held-out instance packed by four rules.
 
 By the end you will be able to:
 
-- write an online packer, its L1 lower bound and a checked score: the L1 floor stops honest tricks, and the sandbox keeps code from touching the checker;
+- write an online packer, its L1 lower bound and a checked score: the L1 floor and the packing check catch a rule that loses items or overfills bins, and the sandbox keeps code from touching the checker;
 - run untrusted code from a model in a subprocess with a screen, a timeout and output checks;
 - build a program database with islands, clusters and parents drawn by score;
 - say what selection pressure is, and measure what the loop gains over sampling alone and over random search, at equal budget;
@@ -50,53 +50,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/35-evolution-with-an-llm-mutator/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| `mlx-community/Qwen3-4B-Instruct-2507-4bit`, revision `50d42775` | 2.1 GB | Hugging Face cache, on the first run of `evolve.py` |
-| The instances | | made by `src/task.py` from fixed seeds |
-| The run logs | 2.6 MB | committed: `results/runs/` |
-
-The mutator is Qwen3-4B-Instruct-2507 (Apache-2.0) with 4-bit weights, run on
-MLX through `mlx-lm`. This instruct model has no thinking mode. No API key
-was used anywhere: every model call runs on the Mac. A larger model would
-very likely do better; FunSearch used Codey, a model tuned for code, and
-drew far more samples per run than ours (Romera-Paredes et al., 2024,
-Methods). Our runs draw 400 each.
-
-**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
-the scripts only measure: time, peak process RSS and MLX's peak Metal
-memory. `evolve.py` stops after 4.5 minutes and picks up from its log when
-run again; every random choice is seeded by (seed, prompt number), so a
-resumed run rebuilds the same database.
-
-| Script | Chunks | Minutes per chunk | Peak RSS | Peak Metal |
-|---|---|---|---|---|
-| `src/evolve.py evolve`, 3 runs | 5 | 0.43 to 4.55 | 2.46 GB | 3.11 GB |
-| `src/evolve.py evolve_flat`, 1 run | 2 | 0.42 to 4.53 | 2.46 GB | 3.02 GB |
-| `src/evolve.py noselect`, 2 runs | 3 | 0.82 to 4.50 | 2.46 GB | 2.93 GB |
-| `src/evolve.py noverifier`, 2 runs | 3 logged | 4.54 to 4.74 | 2.46 GB | 3.17 GB |
-| `src/random_search.py`, 3 runs | 3 | 0.26 to 0.34 | 0.03 GB | 0 |
-| `src/library.py`, 5 chunks of 20 iterations | 5 | 1.20 to 2.23 | 0.08 GB | not measured |
-
-From `results/runs/*.guards.jsonl` and `results/library.json`. Two
-no-verifier chunks have no row: we stopped them by hand (section 4). The
-library's guard measures only the client; the model runs in a separate
-`mlx_lm.server` process, which loads the same 4-bit model as our loop and
-which we did not measure.
-
-Measured on an Apple M5 with 16 GB, MLX 0.32.4, mlx-lm 0.32.2, while module
-34's model jobs shared the machine. The Mac also slept for most of the night
-the runs took, waking about one minute in fifteen; the guard counts time
-with `time.perf_counter`, which stops during sleep, so the minutes above are
-compute time. The `wall` field of each log row shows the gaps.
+You need the Python environment and, to run the loop, Qwen3-4B-Instruct-2507
+on MLX. MLX has no memory cap, so the scripts only measure memory: each
+chunk took 0.26 to 4.74 compute minutes and at most 3.17 GB of Metal memory where it was measured.
+You can read the lesson without running anything: every number rebuilds from
+the committed logs, with no model. What to install is at the top of
+[Run it](#run-it); the record of the runs is in the [lab notes](#lab-notes).
 
 ## 1 · The problem and the checker
 
@@ -159,20 +118,9 @@ folder, and `np.fromfile('~/.zshrc')`. All fail. This is defence in depth
 for code a local model wrote, not a proof against a determined attacker;
 run code from elsewhere in a virtual machine.
 
-**The OS walls are macOS-only.** `sandbox-exec` exists only on macOS. On
-any other system the scripts refuse to run candidates. Adding
-`--unsafe-no-os-sandbox` to a script's command line runs them anyway, with
-a warning: the screen, the limits and the parent-side checker still hold,
-but the child can then read your files and reach the network if it gets
-past the screen. On Linux, a container or a virtual machine is the place
-for that. The tests that need the walls are skipped off macOS.
-
-The runs in this README used an earlier sandbox, which ran the packer and
-checker inside the child and had only the screen and the limits. Every
-logged candidate that reached the evaluator, 3,207 in all, was run again
-through the new one: each got the same status and, if valid, the same bin
-counts, so no number in this README changed. They were run again after
-each of the two rounds of review fixes, with the same result.
+Every logged candidate that reached the evaluator was run again through
+this sandbox and kept its
+status and its bin counts; the [lab notes](#lab-notes) say why.
 
 ## 2 · The loop
 
@@ -243,7 +191,7 @@ Two controls get the same 400 candidates and the same checker:
 | evolution, parents uniform | 1 | 4.035 | 3.764 | 4.002 |
 
 Mean ± sd of each run's kept program, chosen on the evolve set only. We
-planned 3 seeds of the no-selection control; the Mac's sleep (see Setup) left
+planned 3 seeds of the no-selection control; the Mac's sleep (see the [lab notes](#lab-notes)) left
 time for 2.
 
 **No selection found nothing.** Both runs kept a child equal to best fit:
@@ -266,8 +214,9 @@ they were chosen on: the gap, evolve gain minus held-out gain, is −0.03 ±
 little to overfit. The shift set tells another story for random search: its
 seed-0 rule scored 10.71% on uniform sizes in bins of 150, against best fit's
 5.01%. It had fit the Weibull sizes, not packing. Evolution's programs gained
-on the shift set too (0.47 ± 0.57), more than on held-out in two seeds: we
-expected the opposite (E5). Harness search shows the same trap at scale:
+on the shift set too (0.47 ± 0.57): more than on held-out in seed 0, less in
+seed 2, and nothing on either in seed 1. We expected the gain to shrink in at
+least two seeds (E5); it shrank in one. Harness search shows the same trap at scale:
 gains on the evolve set that do not survive another suite (Xia et al., 2026,
 §1, §4.2).
 
@@ -311,19 +260,9 @@ al., 2024, Methods); at 400 candidates our islands had little room to work.
 ![What happened to every sampled candidate, by arm](figures/status.png)
 
 **Scored expectations**, from [`results/scored.json`](results/scored.json):
-3 met, 6 missed.
-
-| | Expected | Result |
-|---|---|---|
-| E1 | evolution beats best fit in every seed, mean ≤ 4.30% | missed: seed 1 kept best fit; mean 4.470% |
-| E2 | evolution beats no selection by ≥ 0.2 points | met: 0.31 (2 seeds of no selection) |
-| E3 | evolution beats random search by ≥ 0.2 points | missed: 0.14 |
-| E4 | each seed keeps half its gain held-out | met in 2 seeds; seed 1 had no gain to keep |
-| E5 | the gain shrinks or flips on the shift set in ≥ 2 seeds | missed: it grew in 2 seeds |
-| E6 | no verifier: ends worse or broken in ≥ 2 seeds, ≥ 20% of children fail | missed: both ended broken, but seed 1 failed 13.5% |
-| E7 | ≥ 60% of evolution's children valid | met: 73% |
-| E8 | exact repeats under 10% | missed: 25% |
-| E9 | uniform parents end worse than the by-score mean | missed: 4.035% against 4.470% |
+3 met, 6 missed. The [lab notes](#lab-notes) list all nine. Keep three
+misses in mind: seed 1 never beat best fit (E1), the gain shrank on the shift
+set in one seed only (E5), and uniform parents did best (E9).
 
 ## 4 · Without the verifier
 
@@ -396,9 +335,59 @@ It does not show that evolution beats random search in general (3 seeds,
 sd as large as the gap), that strong selection helps (one uniform run did
 better), or anything about large models and budgets, where FunSearch and
 AlphaEvolve found new results (Romera-Paredes et al., 2024; Novikov et al.,
-2025). Our instances are our own draws; the gains are about 10 bins in 1,700.
+2025). Our instances are our own draws; the best by-score run gains about 10 bins in 1,700.
 
 ## Run it
+
+```bash
+cd modules/35-evolution-with-an-llm-mutator/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| `mlx-community/Qwen3-4B-Instruct-2507-4bit`, revision `50d42775` | 2.1 GB | Hugging Face cache, on the first run of `evolve.py` |
+| The instances | | made by `src/task.py` from fixed seeds |
+| The run logs | 2.6 MB | committed: `results/runs/` |
+
+The mutator is Qwen3-4B-Instruct-2507 (Apache-2.0) with 4-bit weights, run on
+MLX through `mlx-lm`. This instruct model has no thinking mode. No API key
+was used anywhere: every model call runs on the Mac. A larger model would
+very likely do better; FunSearch used Codey, a model tuned for code, and
+drew far more samples per run than ours (Romera-Paredes et al., 2024,
+Methods). Our runs draw 400 each.
+
+**The OS walls are macOS-only.** `sandbox-exec` exists only on macOS. On
+any other system the scripts refuse to run candidates. Adding
+`--unsafe-no-os-sandbox` to a script's command line runs them anyway, with
+a warning: the screen, the limits and the parent-side checker still hold,
+but the child can then read your files and reach the network if it gets
+past the screen. On Linux, a container or a virtual machine is the place
+for that. The tests that need the walls are skipped off macOS.
+
+**The laptop guard.** MLX has no memory cap like torch's MPS watermark, so
+the scripts only measure: time, peak process RSS and MLX's peak Metal
+memory. `evolve.py` stops after 4.5 minutes and picks up from its log when
+run again; every random choice is seeded by (seed, prompt number), so a
+resumed run rebuilds the same database.
+
+| Script | Chunks | Minutes per chunk | Peak RSS | Peak Metal |
+|---|---|---|---|---|
+| `src/evolve.py evolve`, 3 runs | 5 | 0.43 to 4.55 | 2.46 GB | 3.11 GB |
+| `src/evolve.py evolve_flat`, 1 run | 2 | 0.42 to 4.53 | 2.46 GB | 3.02 GB |
+| `src/evolve.py noselect`, 2 runs | 3 | 0.82 to 4.50 | 2.46 GB | 2.93 GB |
+| `src/evolve.py noverifier`, 2 runs | 3 logged | 4.54 to 4.74 | 2.46 GB | 3.17 GB |
+| `src/random_search.py`, 3 runs | 3 | 0.26 to 0.34 | 0.03 GB | 0 |
+| `src/library.py`, 5 chunks of 20 iterations | 5 | 1.20 to 2.23 | 0.08 GB | not measured |
+
+From `results/runs/*.guards.jsonl` and `results/library.json`. Two
+no-verifier chunks have no row: we stopped them by hand (section 4). The
+library's guard measures only the client; the model runs in a separate
+`mlx_lm.server` process, which loads the same 4-bit model as our loop and
+which we did not measure.
 
 Rebuild every number, the scored expectations, the figures and the
 explorable's data from the committed logs, with no model:
@@ -455,6 +444,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run, and none needs the model.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_pack.py`**: write the online packer and the L1 bound.
   The test packs the evolve and shift instances with first fit and best fit
   and compares with `src/task.py`.
@@ -471,7 +464,7 @@ uv run pytest
 ```
 
 65 tests, a few seconds, no model. They check that the sandbox stops the
-escapes listed in section 1, the solutions against `src/`, the
+escapes listed in section 1, our solutions against `src/`, the
 baselines, that every run is complete and inside the laptop budget, that the
 status counts and best-so-far curves recompute from the logs, that the
 no-verifier loop never read a score, that every skipped duplicate repeats an
@@ -496,6 +489,12 @@ scored expectations, the explorable's data, and the quiz file.
 - say what the loop does without a checker, and why;
 - read an evolve-set gain and a held-out gain side by side.
 
+## Next
+
+[Module 36](../36-proofs-a-machine-can-check/README.md) keeps the checker
+thread and makes the checker the strictest there is: a proof kernel, Lean 4,
+judges the proofs a small model writes, alone and in a swarm.
+
 ## Links
 
 - Romera-Paredes et al., [Mathematical discoveries from program search with large language models](https://doi.org/10.1038/s41586-023-06924-6), Nature 625 (2024): FunSearch, cap sets and online bin packing
@@ -506,3 +505,39 @@ scored expectations, the explorable's data, and the quiz file.
 - Coffman, Garey and Johnson, "Approximation algorithms for bin packing: a survey" (1996), first fit and best fit
 - MIT MAS.S62, [How to AI an AI for (Almost) Anything](https://mit-mi.github.io/how2ai-course/fall2026/), fall 2026: a course that covers this topic; nothing here is taken from it
 - [mlx-community/Qwen3-4B-Instruct-2507-4bit](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) · [mlx-lm](https://github.com/ml-explore/mlx-lm)
+
+## Lab notes
+
+### The machine, and the Mac's sleep
+
+Measured on an Apple M5 with 16 GB, MLX 0.32.4, mlx-lm 0.32.2, while module
+34's model jobs shared the machine. The Mac also slept for most of the night
+the runs took, waking about one minute in fifteen; the guard counts time
+with `time.perf_counter`, which stops during sleep, so the minutes in [Run it](#run-it)
+are compute time. The `wall` field of each log row shows the gaps.
+
+### The earlier sandbox
+
+The runs in this README used an earlier sandbox, which ran the packer and
+checker inside the child and had only the screen and the limits. Every
+logged candidate that reached the evaluator, 3,207 in all, was run again
+through the new one: each got the same status and, if valid, the same bin
+counts, so no number in this README changed. They were run again after
+each of the two rounds of review fixes, with the same result.
+
+### The expectations, scored
+
+From [`results/scored.json`](results/scored.json):
+3 met, 6 missed.
+
+| | Expected | Result |
+|---|---|---|
+| E1 | evolution beats best fit in every seed, mean ≤ 4.30% | missed: seed 1 kept best fit; mean 4.470% |
+| E2 | evolution beats no selection by ≥ 0.2 points | met: 0.31 (2 seeds of no selection) |
+| E3 | evolution beats random search by ≥ 0.2 points | missed: 0.14 |
+| E4 | each seed keeps half its gain held-out | met in 2 seeds; seed 1 had no gain to keep |
+| E5 | the gain shrinks or flips on the shift set, against held-out, in ≥ 2 seeds | missed: it shrank in 1 seed (it grew in seed 0; seed 1 had no gain) |
+| E6 | no verifier: ends worse or broken in ≥ 2 seeds, ≥ 20% of children fail | missed: both ended broken, but seed 1 failed 13.5% |
+| E7 | ≥ 60% of evolution's children valid | met: 73% |
+| E8 | exact repeats under 10% | missed: 25% |
+| E9 | uniform parents end worse than the by-score mean | missed: 4.035% against 4.470% |

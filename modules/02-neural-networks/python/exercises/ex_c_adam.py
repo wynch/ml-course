@@ -2,7 +2,8 @@
 
 A skeleton ``MyAdam`` optimizer is below with the state set up for you. Fill in
 ``step`` following the Adam update rule, then run the script to produce a figure
-comparing the training curves of SGD vs your Adam on FashionMNIST.
+comparing the training curves of SGD vs your Adam on FashionMNIST. It first
+holds five of your steps against the Adam in src/optim.py: "ADAM CHECK: PASS".
 
 Run:
     uv run python exercises/ex_c_adam.py
@@ -34,7 +35,7 @@ import numpy as np
 
 from src.data import load_fashion_mnist
 from src.nn import MLP, accuracy
-from src.optim import SGD
+from src.optim import SGD, Adam
 from src.train import train, train_val_split
 
 FIG = Path(__file__).resolve().parents[2] / "figures"
@@ -59,6 +60,24 @@ class MyAdam:
             raise NotImplementedError("implement the Adam step")
 
 
+def check_adam() -> bool:
+    """Five steps on a small matrix: your Adam and the module's must end at the same place."""
+    rng = np.random.default_rng(0)
+    start, grads = rng.normal(size=(4, 3)), rng.normal(size=(5, 4, 3))
+    ends = []
+    for optimizer in (MyAdam, Adam):
+        p, g = start.copy(), np.zeros((4, 3))
+        opt = optimizer(lambda: [(p, g)], lr=1e-2)
+        for grad in grads:
+            g[:] = grad
+            opt.step()
+        ends.append(p)
+    gap = np.abs(ends[0] - ends[1]).max()
+    ok = gap < 1e-10
+    print("ADAM CHECK:", "PASS" if ok else f"FAIL, up to {gap:.2g} away after five steps of 0.01")
+    return ok
+
+
 def run(opt_factory, x_tr, y_tr, x_val, y_val, seed=0):
     rng = np.random.default_rng(seed)
     model = MLP([784, 256, 10], rng)
@@ -69,6 +88,8 @@ def run(opt_factory, x_tr, y_tr, x_val, y_val, seed=0):
 
 
 def main():
+    if not check_adam():
+        return
     FIG.mkdir(parents=True, exist_ok=True)
     x_train, y_train, x_test, y_test = load_fashion_mnist(train_subsample=15000, seed=0)
     rng = np.random.default_rng(0)

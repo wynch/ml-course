@@ -55,6 +55,10 @@ new token; the blue cells are reused untouched — that reuse is the entire poin
 
 ![What the KV cache stores](figures/kv_cache_schematic.png)
 
+**Guess first.** Without the cache, every new token reruns the model on the
+whole text so far. To generate 128 tokens, how many times faster is the engine
+with the cache on: 2, 10 or 60? Pick one.
+
 **Linear vs quadratic decode.** With the cache ON, throughput is flat in context
 length (~500 tok/s); with it OFF, every step recomputes the whole sequence and
 throughput collapses. The speedup grows with context — 8× at 16 tokens, **63× at
@@ -68,6 +72,10 @@ since each step reads the whole cache.
 onto a 255-level grid with a per-row scale.
 
 ![Weight distribution and the int8 grid](figures/quant_weight_hist.png)
+
+**Guess first.** int8 stores each weight in one byte instead of four. What
+does it do to this engine's decode speed: raise it, lower it, or leave it
+about the same? Pick one.
 
 **The payoff, and the price.** The weight file drops from 2.48 MB to 0.63 MB
 (3.9× smaller), while the logits barely move (max |Δ| ≈ 0.06) and perplexity on
@@ -109,13 +117,13 @@ each pass touching only the new token and reading the cache for the rest. The
 
 ## Hands-on
 
-Everything is one command. From `modules/07-inference-internals/`:
+Everything is one command.
 
 **Build the engine** (Zig 0.16; ReleaseFast, Zig's optimised build mode without
 safety checks, is the preferred mode):
 
 ```bash
-cd zig
+cd modules/07-inference-internals/zig
 zig build            # -> zig-out/bin/tiny-gpt
 zig build test       # kernel unit tests: LayerNorm, softmax, GELU, erf
 ```
@@ -183,6 +191,7 @@ Only the speed differs:
 [`figures/bench.csv`](figures/bench.csv) — absolute numbers are modest because
 there's no SIMD/BLAS; the *shape* of the curves is the lesson.)
 
+The speedup grows with the context: at n tokens it is about n/2.
 Why about n/2, and not the attention count? Without a cache each new token
 re-runs every earlier token through all the weight matrices: QKV, output
 projection, MLP and head, 598,144 multiply-adds per token here. Attention scores
@@ -210,7 +219,7 @@ instead.
 quantization (one f32 scale per output row, values in `[-127, 127]`):
 
 ```bash
-cd zig
+cd ../zig
 zig-out/bin/tiny-gpt quantize --out tiny_gpt_weights.q8.bin   # 2.48 MB -> 0.63 MB
 zig-out/bin/tiny-gpt generate --prompt "ROMEO:" --tokens 120 --q8 tiny_gpt_weights.q8.bin
 zig-out/bin/tiny-gpt perplexity --text ../corpus/heldout.txt                       # f32
@@ -232,7 +241,7 @@ prediction crosses a window edge.
 
 **An honest note on speed.** Our engine *dequantizes* the int8 weights back to
 f32 at load and runs the identical compute path — so decode speed is unchanged;
-the win you can see here is **4× on disk/RAM**, and the point is that it costs
+the win you can see here is **3.9× on disk** (in RAM it is f32 again), and the point is that it costs
 essentially nothing in quality. Real engines get a *speed* win too, but only on
 large, memory-bandwidth-bound models where reading fewer weight bytes per token
 directly speeds up the matmuls (and with true int8 kernels). A matrix-vector
@@ -258,13 +267,14 @@ Since 2025 some models are trained in low bits from the start. BitNet b1.58
 2B4T ([arXiv 2504.12285](https://arxiv.org/abs/2504.12285)) is a 2B-parameter
 model whose weights take only the values −1, 0 and +1, trained that way and run
 with its own CPU kernels; OpenAI's gpt-oss models shipped their expert weights
-in the 4-bit MXFP4 format. Module 23 returns to low-bit models.
+in the 4-bit MXFP4 format. Module 23 returns to quantization, and module 28
+trains module 04's char-GPT with ternary weights.
 
 ## Exercises
 
 Skeletons with a failing test in [`exercises/`](exercises); verified answers in
 [`solutions/`](solutions). Each reimplements a kernel that also lives in the
-engine — run with `zig test exercises/<file>.zig`.
+engine. Run them from `zig/` with `zig test ../exercises/<file>.zig`.
 
 - **A — LayerNorm** ([`ex_a_layernorm.zig`](exercises/ex_a_layernorm.zig)):
   implement the LayerNorm kernel; the test checks it against reference values
@@ -291,6 +301,20 @@ engine — run with `zig test exercises/<file>.zig`.
 - quantize a model to int8, quantify the size/quality trade, and place it against
   GGUF `Q8_0`/`Q4_K`;
 - defend your engine's correctness with a sub-1e-3 parity test against PyTorch.
+
+## Next
+
+**Track 2 in one look.** *What is inside a language model, and how do you
+measure, adapt and run one?* 04: attention, an MLP and a residual stream,
+trained on characters, with heads that learn different jobs. 05: SmolLM2-360M
+keeps that layout with newer parts, two-thirds of it MLP. 05½: splits, a
+confusion matrix and a leakage check tell a real gain from a fake one. 06: LoRA
+on under 3% of the weights moves behaviour, not knowledge. 07: a few hundred
+lines of Zig match PyTorch; the KV cache buys 63× at 128 tokens, and int8 cuts
+the file 3.9×.
+
+[Module 08](../08-vision/README.md) opens track 3. This track's models read
+text left to right; module 08 asks whether the same machinery works on pixels.
 
 ## Further reading
 

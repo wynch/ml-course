@@ -232,7 +232,7 @@ footer a:hover{text-decoration:underline}
         of order <code>1e−18</code>, and the exact digits differ between numpy and this browser
         because there are none left to agree on — at the threshold, and machine zero for every
         higher degree, while test error swings across twelve orders of magnitude. Turn the train
-        curve on and follow the red line off the bottom of the chart.</li>
+        curve on and follow the red line down to the bottom edge of the chart.</li>
       <li><b>The second descent is real, and it does not win.</b> It bottoms out around
         <code>0.48</code> at degree 47, still worse than degree 3's <code>0.0183</code>. Double
         descent that beats the classical minimum needs a richer model class than minimum-norm
@@ -252,8 +252,8 @@ footer a:hover{text-decoration:underline}
   <p class="paths">module → <a href="../modules/00c-kernels-hopfield/README.md">../modules/00c-kernels-hopfield/README.md</a>
     · code → <a href="../modules/00c-kernels-hopfield/python/src/kernelmem/polyreg.py">../modules/00c-kernels-hopfield/python/src/kernelmem/polyreg.py</a>
     · quiz → <a href="../quizzes/00c.html">../quizzes/00c.html</a></p>
-  <p>Next in the course: <a href="../modules/01-autograd/README.md">module 01</a> —
-    autograd from scratch.</p>
+  <p>Next in the course: <a href="../modules/04-attention-transformer/README.md">module 04</a> —
+    attention and the transformer.</p>
 </footer>
 
 <script>
@@ -594,7 +594,7 @@ if (typeof module !== "undefined" && module.exports) {
     if (d === n - 1) return ["the interpolation threshold", "p = n exactly. One interpolant, no freedom to pick a well-behaved one, and ‖β‖ goes to a million."];
     if (d === BEST_UNDER) return ["the classical sweet spot", "The lowest test error anywhere on this slider: enough capacity to follow sin(3x), not enough to chase the noise."];
     if (p < n) return ["under-parameterised", d < BEST_UNDER ? "Too few coefficients to bend with the signal — this is bias." : "More capacity than the truth needs; the fit starts chasing the noise. This is variance."];
-    if (d <= 24) return ["over-parameterised", "Training error is exactly zero. pinv is choosing the shortest interpolant, and it is getting better at it."];
+    if (d <= 24) return ["over-parameterised", "Training error is machine zero. pinv is choosing the shortest interpolant, and it is getting better at it."];
     return ["deep in the second descent", "More coefficients, smaller ‖β‖, smoother interpolant. The classical story would have predicted the opposite."];
   }
 

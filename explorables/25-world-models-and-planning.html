@@ -349,7 +349,7 @@ function rolloutChart(){const R=DATA.models.rollout, svg=$("#roll"), L=48, T=14,
 function probeTable(){const P=DATA.models.probe_r2, rows=[["latent","JEPA latent (trained)"],["latent_random","JEPA, random weights"],["raw_observation","raw observation (192 numbers)"]];
   const labs=[["agent_cell","agent cell"],["goal_cell","goal cell"],["goal_offset","goal offset"],["wall_count","wall count"]];
   let h="<tr><th>features</th>"+labs.map(l=>`<th>${l[1]}</th>`).join("")+"</tr>";
-  for(const [k,name] of rows) h+=`<tr${k==="raw_observation"?' class="ref"':""}><td>${name}</td>`+labs.map(l=>`<td class="num">${P[k][l[0]].toFixed(3)}</td>`).join("")+"</tr>";
+  for(const [k,name] of rows) h+=`<tr${k==="raw_observation"?' class="ref"':""}><td>${name}</td>`+labs.map(l=>`<td class="num">${(P[k][l[0]]+1e-9).toFixed(3)}</td>`).join("")+"</tr>";
   $("#probes").innerHTML=h;
   const M=DATA.models;
   $("#meters").textContent=`Module 16's collapse meters on the trained latent: normalised std ${M.meters.std_norm}, effective rank ${M.meters.erank} of 32 (random weights: ${M.meters_random.std_norm}, ${M.meters_random.erank}). Held-out prediction loss ${M.jepa_loss}.`;}

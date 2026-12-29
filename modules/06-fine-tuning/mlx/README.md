@@ -13,7 +13,7 @@ fine-tunes the **same SmolLM2-360M model on the same data several times faster.*
 ## Setup
 
 ```bash
-cd mlx
+cd modules/06-fine-tuning/mlx
 uv sync                      # installs mlx-lm + datasets (arm64 wheels)
 uv run python convert_dataset.py --n 512
 ```

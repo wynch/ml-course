@@ -11,4 +11,4 @@ Run everything from this folder; see the module's [README](../README.md).
 | `src/library.py` | the same task in DSPy, tuned by `dspy.GEPA` |
 | `src/analyse.py`, `src/figures.py`, `src/export_explorable.py` | numbers, figures and the explorable's data, from the committed results |
 | `run_all.sh` | all twelve runs, chunk by chunk |
-| `tests/` | `uv run pytest`: no model |
+| `tests/` | `uv run pytest`: no model; `CHECK=exercises` checks your files in `../exercises/` instead of the solutions |

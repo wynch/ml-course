@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -221,14 +222,13 @@ const QUESTIONS = [
     text: "The module counts the regions along x(t) = (1 − t)a + tb exactly, with no sampling, in a net with two " +
           "hidden layers. What makes that possible?",
     options: [
-      "Layer 1's pre-activations are linear in t, so each switches at one point you can solve for; between those " +
-        "points layer 1 is fixed, so layer 2's pre-activations are linear in t too.",
+      "Pre-activations are piecewise linear in t, so every switch can be solved for.",
       "ReLU networks are linear everywhere, so the line meets one region.",
       "The segment is short, so at most one neuron switches along it.",
       "The count uses the network's gradient, which is exact in PyTorch."
     ],
     answer: 0,
-    explain: "Inside one layer-1 piece the network up to layer 2 is a fixed linear map, so each layer-2 " +
+    explain: "Layer 1's pre-activations are linear in t, so each switches at one point you can solve for. Between those points layer 1 is fixed. Inside one such piece the network up to layer 2 is a fixed linear map, so each layer-2 " +
              "pre-activation changes sign at most once per piece. Exercise (b) builds the count this way and its " +
              "test checks it against 100,001 samples along the segment.",
     source: "modules/15-geometry-of-representations/python/src/regions.py → count_on_segment · README.md §1"
@@ -261,10 +261,10 @@ const QUESTIONS = [
       "The distance to the second neighbour minus the distance to the first.",
       "The mean distance to the 20 nearest neighbours.",
       "The share of variance held by the first principal component.",
-      "For each point, the distance to its second neighbour divided by the distance to its first."
+      "The distance to the second neighbour divided by the distance to the first."
     ],
     answer: 3,
-    explain: "A ratio, so the density and the scale cancel. On a d-dimensional set, P(mu > m) = m^(−d): the " +
+    explain: "A ratio, one per point, so the density and the scale cancel. On a d-dimensional set, P(mu > m) = m^(−d): the " +
              "higher the dimension, the closer the second neighbour sits to the first, and the nearer mu stays to 1.",
     source: "modules/15-geometry-of-representations/python/src/idest.py → twonn · exercises/exercise_a_id.py"
   },
@@ -288,10 +288,10 @@ const QUESTIONS = [
       "Any 256-unit layer lowers the intrinsic dimension, trained or not.",
       "The estimators fail on ReLU outputs.",
       "The untrained net is more accurate.",
-      "In this run the drop comes with training: a random ReLU layer of 256 units keeps about the pixels' value."
+      "The drop comes with training, not with width alone."
     ],
     answer: 3,
-    explain: "The untrained hidden layer sits at the pixel value, so width alone does not explain the drop. One run " +
+    explain: "The untrained hidden layer, a random ReLU layer of 256 units, keeps about the pixels' value, so width alone does not explain the drop. One run " +
              "and one seed, and the two estimators differ by 1 to 2.5, so read each as a range.",
     source: "modules/15-geometry-of-representations/results/intrinsic_dim.json → fashion.hidden, fashion.hidden_init"
   },
@@ -320,13 +320,12 @@ const QUESTIONS = [
           "untrained nets: 0.95. Which reading does the data support?",
     options: [
       "Training makes the two nets less alike, so it destroys structure.",
-      "A random ReLU layer keeps most of the pixels' geometry (CKA 0.97 with the pixels), so any two look alike; " +
-        "0.93 alone shows little without that baseline.",
+      "0.93 shows little: two random layers already look alike.",
       "The two trained nets learned identical neurons.",
       "CKA is broken for ReLU layers."
     ],
     answer: 1,
-    explain: "Both untrained layers look like the pixels, so they look like each other. Training moves the hidden " +
+    explain: "A random ReLU layer keeps most of the pixels' geometry (CKA 0.97 with the pixels). Both untrained layers look like the pixels, so they look like each other. Training moves the hidden " +
              "layer away from the pixels (0.54). At the logits the trained pair (0.91) does stand above the " +
              "untrained one (0.51). A high CKA is a claim only next to the right baseline.",
     source: "modules/15-geometry-of-representations/results/cka.json → pairs, pixels_vs_hidden · figures/cka.png",
@@ -340,11 +339,11 @@ const QUESTIONS = [
     options: [
       "y = x @ A for any invertible matrix A.",
       "y = np.maximum(x, 0).",
-      "y = 5 * x @ Q, with Q a rotation (orthogonal matrix), or x with its columns shuffled.",
+      "y = 5 * x @ Q, with Q a rotation.",
       "y = x + noise of the same size."
     ],
     answer: 2,
-    explain: "Linear CKA ignores rotations, reflections, column order and overall scale. A general linear map " +
+    explain: "Linear CKA ignores rotations and reflections (any orthogonal matrix), column order and overall scale. A general linear map " +
              "changes it, and so does a ReLU; exercise (c) shows by how much. The module's check: a " +
              "rotated, scaled copy of a hidden layer gives 1.000000, a shuffled one 1.000000.",
     source: "modules/15-geometry-of-representations/results/cka.json → checks · solutions/solution_c_cka.py"
@@ -362,7 +361,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -384,7 +383,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -688,5 +687,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

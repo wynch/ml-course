@@ -10,7 +10,9 @@ and when L = 128? Which value of L turns this into plain masked diffusion?
 Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_c_block_mask.py
-    uv run pytest tests/test_solutions.py -k block -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k block -v
+
+The test imports this file.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ def block_mask(T: int, L: int) -> torch.Tensor:
     blocks up to b; clean never sees noisy."""
     # TODO(you): b = block index of each position; three (T, T) patterns from b: same block,
     # column's block before row's, column's block up to row's; place them in the four quarters.
-    ...
+    raise NotImplementedError("exercise_c_block_mask.py: block_mask is not written yet")
 
 
 def main() -> None:

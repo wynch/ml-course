@@ -14,7 +14,7 @@ Predict before you run: at init, how does the count per segment change when the
 width doubles from 64 to 128? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_regions.py
-    uv run pytest tests/test_solutions.py -k regions -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k regions -v
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def crossings(pa: np.ndarray, pb: np.ndarray, lo: float = 0.0, hi: float = 1.0) 
     """Where a pre-activation, linear in t from pa at t = lo to pb at t = hi, changes sign."""
     # TODO(you): keep the units whose sign differs at the two ends; solve for the zero;
     # return only the t strictly between lo and hi.
-    ...
+    raise NotImplementedError("exercise_b_regions.py: crossings is not written yet")
 
 
 def count_on_segment(weights, a: np.ndarray, b: np.ndarray) -> int:
@@ -42,7 +42,7 @@ def count_on_segment(weights, a: np.ndarray, b: np.ndarray) -> int:
     ha, hb = a @ w1 + b1, b @ w1 + b1                      # layer 1 at the two ends
     # TODO(you): t1 = layer-1 crossings; for each piece between them, the layer-1 mask
     # at its middle, layer 2's pre-activation at the piece's two ends, its crossings.
-    ...
+    raise NotImplementedError("exercise_b_regions.py: count_on_segment is not written yet")
 
 
 def main() -> None:

@@ -22,7 +22,7 @@ written by the script that measured it. Each experiment's expectation was
 written down before it ran; the README gives each one and says where it
 missed.
 
-This is the third module of track 6, **Other recipes**. Read it after
+This is the third module of track 6, **Signal and memory**. Read it after
 [module 18](../18-beyond-attention/README.md), whose selective recurrence
 returns here as the "decay" rule. Next, [module 19](../19-scaling-laws/README.md)
 opens track 7.
@@ -43,46 +43,6 @@ By the end you will be able to:
 - compute the delta rule a chunk at a time with one triangular solve, and check it against the loop;
 - train small models on multi-query associative recall and read recall against state size;
 - count what a hybrid model keeps between tokens from its config, and check it against a measurement.
-
-## Setup
-
-```bash
-cd modules/27-memory-as-a-matrix/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's corpus, tiny-shakespeare | 1.1 MB | committed: `../04-attention-transformer/corpus/`, filler text for section 5 |
-| `mlx-community/Qwen3-0.6B-4bit`, revision `73e3e38d` | 351 MB | Hugging Face cache, on the first run of `library.py qwen3` |
-| `mlx-community/Qwen3.5-0.8B-4bit`, revision `da28692b` | 652 MB | Hugging Face cache, on the first run of `library.py qwen3.5` |
-
-Sections 1 to 4 need no download. Both Qwen models are Apache-2.0. The
-Qwen3.5 file also holds a vision encoder, which `mlx-lm` drops on load.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It
-sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`, as in every module. This module's
-own budget is tighter: every script and every chunk must peak under 4 GB and
-finish under five minutes, and `tests/test_results.py` checks every logged
-peak against that. MLX has no such cap, so `library.py` limits MLX's buffer
-cache to 256 MB and empties it after each trial: a first run without that
-limit left about 10 GB of freed buffers held by the process. The training
-runs of sections 3 and 4 take longer than five minutes in all, so they run in
-chunks of at most 4.5 minutes, each resuming from a checkpoint.
-
-| Script | Minutes | Peak RSS | Peak GPU memory |
-|---|---|---|---|
-| `src/capacity.py` | 0.04 | 0.22 GB | 0 (CPU) |
-| `src/forms.py` | 0.29 | 0.51 GB | 0.11 GB (MPS driver) |
-| `src/mqar.py`, 44 chunks | 185 min in all, longest chunk 4.52 | 1.00 GB | 1.71 GB (MPS driver) |
-| `src/library.py qwen3` | 0.69 | 0.89 GB | 2.62 GB (MLX peak) |
-| `src/library.py qwen3.5` | 0.57 | 1.22 GB | 1.41 GB (MLX peak) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
-while other jobs shared the Mac. Times carry that noise; byte counts do not.
 
 ## 1 · Writing into one matrix, no training
 
@@ -202,17 +162,10 @@ row at a time. `memory.py` does the same substitution in blocks: invert
 matrix products. torch's own triangular solve gives the same answer but runs
 slowly on Apple's GPU.
 
-**A bug the first grid ran with.** The first version used a shorter formula,
-(I + A)⁻¹ = (I − A)(I + A²)(I + A⁴)…, exact in exact arithmetic since A^64 =
-0. In float32 it is useless when keys are alike: the powers of A grow like
-binomial coefficients and cancel, and on near-equal keys the result was off
-by up to 4.3 × 10¹⁰. Random test keys did not show it. A trained model's keys
-do lean on each other, and at the end of the first grid one model's chunked
-output differed from its own loop by 0.40 in the logits. We replaced the
-formula, added a test with near-equal keys, and reran every run that uses a
-write rule. The first grid's summary is kept in
-`results/mqar_superseded/mqar.json`; no number below comes from it unless
-marked.
+Our first chunked formula was exact on paper but broke in float32 on keys
+that look alike, and a trained model's keys do. The blockwise solve above
+replaced it, and every run that uses a write rule was redone
+([lab notes](#lab-notes)).
 
 [`src/forms.py`](python/src/forms.py) runs both forms on the same random
 inputs (batch 8, 4 heads, d_k = 32, T = 512, chunks of 64):
@@ -317,9 +270,10 @@ What the runs show:
 - **The size of the state decides; the write rule hardly does.** At 48
   pairs, every rule climbs from about 0.2 to 0.4 with heads of 8, to about
   0.86 to 0.88 with heads of 16, to 0.98 or 0.99 with heads of 32. Within one
-  head size the four rules sit inside one another's seed spread, with one
-  exception: the gated delta rule trails at heads of 8 (0.220 against 0.429
-  for linear attention).
+  head size the four rules sit inside one another's seed spread, with two
+  exceptions: the gated delta rule trails at heads of 8 (0.220 against 0.429
+  for linear attention), and the delta rule trails at heads of 32, but by less
+  than 0.005 (0.982 against 0.985).
 - **Softmax attention reads every query right** (1.000 at 48 pairs) with a
   cache of 131,072 bytes, 8 times the largest recurrent state. Its cache would
   keep growing with a longer sequence; the states would not.
@@ -341,14 +295,9 @@ with head size for every rule, met; delta and gated delta within 0.1 of
 linear at heads of 16, met; decay the lowest at 48 pairs, missed (at heads
 of 8 the gated delta rule is lowest; elsewhere decay sits mid-pack).
 
-**A gate that started too low.** In the first grid (the one with the bug of
-section 2), the gated delta rule's decay α started at 0.95 for every head. At
-heads of 8 neither seed learned (0.010 at 48 pairs), nor did a four-layer
-model of four gated delta layers. At 0.95, a pair written 90
-tokens back keeps 0.95⁹⁰ = 1% of its size, so early in training no recall
-signal reaches the gradient. Two extra runs with α starting at 0.99 learned
-(0.245 at 48 pairs). The rerun starts every gate, in both gated rules, at
-0.99. We did not retest 0.95 once the bug was fixed.
+Both gated rules start their decay α at 0.99. At 0.95, a pair written 90
+tokens back keeps 1% of its size, and in a first grid the gated delta models
+with heads of 8 did not learn ([lab notes](#lab-notes)).
 
 ## 4 · One attention layer in four
 
@@ -444,7 +393,8 @@ predicts every one of these counts from the configs alone.
 
 Speeds are medians of three trials (the first trial of each pair of model and
 length is slower, since MLX compiles its kernels then), with other jobs on
-the Mac. Reading the context costs about the same for both. Writing differs:
+the Mac. Reading the context is faster with Qwen3-0.6B up to 4,096 tokens, and
+with Qwen3.5-0.8B at 16,384. Writing differs:
 Qwen3-0.6B slows from 62.7 to 20.6 new tokens per second as its
 cache grows, since each new token reads all of it, while Qwen3.5-0.8B stays
 between 56.4 and 65.6. Both models found every pass code, at
@@ -475,6 +425,54 @@ disputed: whether layers that learn at test time really memorise keys to
 values, or act as learned linear attention; Liu et al. argue the second
 ([arXiv 2602.21204](https://arxiv.org/abs/2602.21204)). This module's section
 1 shows the gradient-step view; it does not settle what trained layers do.
+
+## So why did the field move?
+
+This module's own runs give one reason, from section 1. Decay only fades old
+pairs. The delta rule replaces the value under a key written twice (cosine
+1.00 with the new value, where linear attention returns a blend), and with
+correlated keys it keeps more pairs than linear from 12 pairs on. Section 3's
+recall task never needs that: MQAR writes each key once, and there no rule
+was clearly better at this scale. So the case for the move rests on
+overwriting, which this module shows in a bare matrix, not in a trained
+model.
+
+## Setup
+
+```bash
+cd modules/27-memory-as-a-matrix/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's corpus, tiny-shakespeare | 1.1 MB | committed: `../04-attention-transformer/corpus/`, filler text for section 5 |
+| `mlx-community/Qwen3-0.6B-4bit`, revision `73e3e38d` | 351 MB | Hugging Face cache, on the first run of `library.py qwen3` |
+| `mlx-community/Qwen3.5-0.8B-4bit`, revision `da28692b` | 652 MB | Hugging Face cache, on the first run of `library.py qwen3.5` |
+
+Sections 1 to 4 need no download. Both Qwen models are Apache-2.0. The
+Qwen3.5 file also holds a vision encoder, which `mlx-lm` drops on load.
+
+Every script caps its own memory; how is in [lab notes](#lab-notes). This module's
+own budget is tighter: every script and every chunk must peak under 4 GB and
+finish under five minutes, and `tests/test_results.py` checks every logged
+peak against that. The training
+runs of sections 3 and 4 take longer than five minutes in all, so they run in
+chunks of at most 4.5 minutes, each resuming from a checkpoint.
+
+| Script | Minutes | Peak RSS | Peak GPU memory |
+|---|---|---|---|
+| `src/capacity.py` | 0.04 | 0.22 GB | 0 (CPU) |
+| `src/forms.py` | 0.29 | 0.51 GB | 0.11 GB (MPS driver) |
+| `src/mqar.py`, 44 chunks | 185 min in all, longest chunk 4.52 | 1.00 GB | 1.71 GB (MPS driver) |
+| `src/library.py qwen3` | 0.69 | 0.89 GB | 2.62 GB (MLX peak) |
+| `src/library.py qwen3.5` | 0.57 | 1.22 GB | 1.41 GB (MLX peak) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1, MLX 0.32.4, mlx-lm 0.32.2,
+while other jobs shared the Mac. Times carry that noise; byte counts do not.
 
 ## Run it
 
@@ -533,6 +531,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All three run on the CPU in a second.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_delta_step.py`**: write linear attention's write and the
   delta rule's, and one gradient step with autograd; check the delta rule is
   that step. Then write one key twice and predict what each rule returns.
@@ -549,7 +551,7 @@ you run. All three run on the CPU in a second.
 uv run pytest
 ```
 
-78 tests, a few seconds, no model loaded. They check the solutions
+78 tests, a few seconds, no model loaded. They check our solutions
 against `src/`, the loop against the chunks for every rule (with and without
 a state carried in), the decay rule against module 18's form, the product
 formula for the triangular inverse, that every model is causal, the MQAR
@@ -564,6 +566,26 @@ results against each other, and the explorable against the results.
 - explain why the chunked form needs a triangular solve, and check it against the loop;
 - read a recall-against-state-size result, with its seeds, and say what it does not show;
 - count a hybrid's cache from its config, and say from which length it pays.
+
+## Next
+
+**Track 6 in one look.** *What can change besides the data: the signal a
+model learns from, and the memory it carries?* Module 17 learned from choices
+between two replies, and found its reward head right three times in four
+when the chosen reply was longer and at chance when it was shorter. Module 18
+carried a fixed-size state; the GPT's cache passed the SSM's state after 35
+tokens, and in one 60-second run the SSM ended with the lower loss. This module found that
+the delta rule overwrites a key where linear attention blends, and that on
+the trained recall task no rule was clearly better.
+So both can change, and each change has a catch. The signal can change from
+shown replies to choices, and choices carry a length bias you have to check
+for. The memory can change from a cache that grows to a state that does not,
+and that state recalls about as much as its size allows, whatever rule
+writes it.
+
+[Module 19](../19-scaling-laws/README.md) opens track 7. The recipes here
+changed what a model learns from and what it keeps; track 7 asks what it
+gains from more size and data, and from examples in its prompt.
 
 ## Links
 
@@ -583,3 +605,38 @@ results against each other, and the explorable against the results.
 - Liu et al., [Test-Time Training with KV Binding Is Secretly Linear Attention](https://arxiv.org/abs/2602.21204) (2026)
 - Lahoti et al., [Mamba-3](https://arxiv.org/abs/2603.15569) (2026)
 - [mlx-community/Qwen3.5-0.8B-4bit](https://huggingface.co/mlx-community/Qwen3.5-0.8B-4bit) · [mlx-community/Qwen3-0.6B-4bit](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit) · [mlx-lm](https://github.com/ml-explore/mlx-lm)
+
+## Lab notes
+
+### A bug the first grid ran with
+
+The first version used a shorter formula,
+(I + A)⁻¹ = (I − A)(I + A²)(I + A⁴)…, exact in exact arithmetic since A^64 =
+0. In float32 it is useless when keys are alike: the powers of A grow like
+binomial coefficients and cancel, and on near-equal keys the result was off
+by up to 4.3 × 10¹⁰. Random test keys did not show it. A trained model's keys
+do lean on each other, and at the end of the first grid one model's chunked
+output differed from its own loop by 0.40 in the logits. We replaced the
+formula, added a test with near-equal keys, and reran every run that uses a
+write rule. The first grid's summary is kept in
+`results/mqar_superseded/mqar.json`; no number in the lesson comes from it
+unless marked.
+
+### A gate that started too low
+
+In the first grid (the one with the bug
+above), the gated delta rule's decay α started at 0.95 for every head. At
+heads of 8 neither seed learned (0.010 at 48 pairs), nor did a four-layer
+model of four gated delta layers. At 0.95, a pair written 90
+tokens back keeps 0.95⁹⁰ = 1% of its size, so early in training no recall
+signal reaches the gradient. Two extra runs with α starting at 0.99 learned
+(0.245 at 48 pairs). The rerun starts every gate, in both gated rules, at
+0.99. We did not retest 0.95 once the bug was fixed.
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It
+sets `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5`, as in every module.
+MLX has no such cap, so `library.py` limits MLX's buffer
+cache to 256 MB and empties it after each trial: a first run without that
+limit left about 10 GB of freed buffers held by the process.

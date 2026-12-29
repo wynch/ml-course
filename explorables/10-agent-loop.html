@@ -363,18 +363,18 @@ footer .path{font-family:var(--mono);font-size:.78rem}
         nothing else hiding in it.</li>
       <li><strong>Watch the failure trace.</strong> Pick the Earth-radii task. The knowledge base
         answers <code>Did you mean: earth radius km?</code> — it literally names the right key — and
-        the model re-issues the same rejected string four more times until
+        the model re-issues near-identical rejected strings, the last one four times, until
         <code>max_steps = 6</code> cuts it off. Small models loop, but here the tool shares the blame:
         this first version of <code>kb_lookup</code> turned <code>Earth's</code> into
-        <code>earths</code> and listed two keys in one comma-joined string, which the model copied
-        whole. The transcript is shipped on purpose; fixing it from the system prompt is
+        <code>earths</code> and listed two keys in one comma-joined string, and the model sent
+        both back as one key. The transcript is shipped on purpose; fixing it from the system prompt is
         exercise (b).</li>
       <li><strong>Code-as-action collapses turns.</strong> The two-hop task costs the hand-rolled loop
         two full Thought/Action/Observation cycles; the <code>CodeAgent</code> does it in one step
         because it can write <code>calculator(f"{seconds_in_day} * 3")</code> — a program, not a
         single call.</li>
       <li><strong>Report the bar, not the anecdote.</strong> The two "easy" tasks are the worst:
-        <code>kb_light</code> ("just report this number") lands at <strong>10%</strong> because the
+        <code>kb_light</code> (look up the speed of light) lands at <strong>10%</strong> because the
         model compulsively does arithmetic on the value it looked up, and
         <code>calc_expr</code> (<code>(5 + 7) * 3</code>) at <strong>20%</strong> because it rewrites
         the parenthesised expression. You only learn that by running each task ten times.</li>

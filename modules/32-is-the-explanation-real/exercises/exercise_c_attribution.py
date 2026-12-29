@@ -19,6 +19,7 @@ the trained model, how close is the real drop to the attribution? And on the
 random-weight copy?
 
     uv run python ../exercises/exercise_c_attribution.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k test_c -v
 """
 
 from __future__ import annotations
@@ -38,13 +39,13 @@ def attribute(model, x: torch.Tensor, target: int):
     fr = Frozen(model, x)          # build it before setting the edit hooks: it runs the model once
     # TODO(you): set model.blocks[0].mlp.edit and model.blocks[1].mlp.edit, run inside `with fr:`,
     #            backpropagate the logit, clear both hooks, return activation x gradient.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_c_attribution.py: attribute is not written yet")
 
 
 @torch.no_grad()
 def ablate(model, x: torch.Tensor, target: int, layer: int, pos: int, neuron: int) -> float:
     # TODO(you): an edit hook that zeroes h[0, pos, neuron] on a copy of h; return logit before minus after.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_c_attribution.py: ablate is not written yet")
 
 
 def demo(which: str) -> None:

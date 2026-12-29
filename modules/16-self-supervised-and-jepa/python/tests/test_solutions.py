@@ -1,8 +1,16 @@
-"""The reference solutions, checked against src/ssl_core.py. CPU only, a few seconds."""
+"""The reference solutions, checked against src/ssl_core.py. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -10,7 +18,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import numpy as np  # noqa: E402
@@ -19,9 +30,15 @@ import torch  # noqa: E402
 import ssl_core as S  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_nt_xent, or exercise_a_nt_xent when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ------------------------------------------------------------ (a) NT-Xent
 def test_nt_xent_matches_core():
-    import solution_a_nt_xent as sol
+    sol = load("a_nt_xent")
 
     g = torch.Generator().manual_seed(0)
     z1, z2 = torch.randn(64, 32, generator=g), torch.randn(64, 32, generator=g)
@@ -29,7 +46,7 @@ def test_nt_xent_matches_core():
 
 
 def test_nt_xent_collapsed_is_log_2b_minus_1():
-    import solution_a_nt_xent as sol
+    sol = load("a_nt_xent")
 
     c = torch.ones(256, 16)
     assert float(sol.nt_xent(c, c, 0.2)) == pytest.approx(math.log(511), abs=1e-4)
@@ -37,18 +54,19 @@ def test_nt_xent_collapsed_is_log_2b_minus_1():
 
 # ------------------------------------------------------------- (b) meters
 def test_meters_match_core():
-    import solution_b_meters as sol
+    sol = load("b_meters")
 
     g = torch.Generator().manual_seed(0)
     z = torch.randn(512, 32, generator=g, dtype=torch.float64) @ torch.randn(32, 32, generator=g, dtype=torch.float64)
     ref = S.collapse_meters(z)
     assert sol.std_normalised(z) == pytest.approx(ref["std_norm"], abs=1e-4)
     assert sol.effective_rank(z) == pytest.approx(ref["erank"], abs=0.01)
-    assert float(sol.variance_hinge(z.float())) == pytest.approx(float(S.vicreg_variance(z.float())), abs=1e-6)
+    for v in (z.float(), 0.3 * z.float() / z.float().std(0)):      # the second has every std at 0.3
+        assert float(sol.variance_hinge(v)) == pytest.approx(float(S.vicreg_variance(v)), abs=1e-6)
 
 
 def test_meters_tell_the_two_collapses_apart():
-    import solution_b_meters as sol
+    sol = load("b_meters")
 
     g = torch.Generator().manual_seed(1)
     point = 3 + 1e-3 * torch.randn(2048, 64, generator=g, dtype=torch.float64)
@@ -60,7 +78,7 @@ def test_meters_tell_the_two_collapses_apart():
 
 # ------------------------------------------------------------- (c) SIGReg
 def test_sigreg_matches_core():
-    import solution_c_sigreg as sol
+    sol = load("c_sigreg")
 
     z = torch.randn(256, 32, generator=torch.Generator().manual_seed(2))
     A = torch.randn(32, 64, generator=torch.Generator().manual_seed(3))
@@ -69,7 +87,7 @@ def test_sigreg_matches_core():
 
 
 def test_sigreg_prefers_the_gaussian():
-    import solution_c_sigreg as sol
+    sol = load("c_sigreg")
 
     torch.manual_seed(0)
     A = torch.randn(64, 256)

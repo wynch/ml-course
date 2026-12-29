@@ -13,7 +13,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/plan.py`: section 3, random-shooting planning against BFS, random actions, a random-weight JEPA and a perfect model
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json` and the weights
-- `tests/`: the solutions against `src/`; the results against the budget, each other and the explorable
+- `tests/`: the solutions against `src/`; the results against the budget, each other and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

@@ -7,12 +7,19 @@ single atomic token, not the literal characters ``<``, ``|``, ``e`` ...
 Your job: implement `encode_with_specials` and `decode_with_specials` so that
 the special string round-trips as ONE reserved id.
 
-    uv run pytest tests/test_solutions.py -k special
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k special -v
 
 Reference solution: ../solutions/solution_b_specials.py.
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python" / "src"))
 
 from bpe import BPETokenizer
 
@@ -29,7 +36,7 @@ def encode_with_specials(tok: BPETokenizer, text: str, special: str = ENDOFTEXT)
     """
     # TODO(you): register the special token, split the text on it, encode each
     # piece with tok.encode(...), and interleave the special id between pieces.
-    raise NotImplementedError("implement encode_with_specials")
+    raise NotImplementedError("exercise_b_specials.py: encode_with_specials is not written yet")
 
 
 def decode_with_specials(tok: BPETokenizer, ids: list[int], special: str = ENDOFTEXT) -> str:
@@ -40,7 +47,7 @@ def decode_with_specials(tok: BPETokenizer, ids: list[int], special: str = ENDOF
     """
     # TODO(you): return the decoded string (hint: tok.decode already knows how
     # to turn a registered special id back into its surface form).
-    raise NotImplementedError("implement decode_with_specials")
+    raise NotImplementedError("exercise_b_specials.py: decode_with_specials is not written yet")
 
 
 if __name__ == "__main__":

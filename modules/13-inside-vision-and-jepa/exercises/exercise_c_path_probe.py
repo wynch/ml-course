@@ -10,7 +10,7 @@ Predict before you run: how many steps from the top-left corner of the toy
 grid? And will the random encoder's R^2 sit near 0, or near the trained one?
 
     uv run python ../exercises/exercise_c_path_probe.py
-    uv run pytest tests/test_solutions.py -k path -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k path -v
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def bfs_steps(grid: np.ndarray, start: tuple[int, int]) -> float:
         x, y, d = q.popleft()
         # TODO(you): return d if (x, y) is a goal; otherwise push each unseen,
         # in-bounds, unblocked neighbour with d + 1. grid is indexed [y, x].
-        ...
+        raise NotImplementedError("exercise_c_path_probe.py: bfs_steps is not written yet")
     return float("inf")
 
 
@@ -50,7 +50,7 @@ def ridge_r2(X: np.ndarray, y: np.ndarray, tr: np.ndarray, te: np.ndarray, lam: 
     """Fit w = (Xb'Xb + lam I)^-1 Xb'y on tr (Xb = X with a column of ones); R^2 on te."""
     # TODO(you): build Xb, solve for w on the training rows, predict the
     # held-out rows, return 1 - SS_res / SS_tot (add 1e-12 to SS_tot).
-    ...
+    raise NotImplementedError("exercise_c_path_probe.py: ridge_r2 is not written yet")
 
 
 def main() -> None:

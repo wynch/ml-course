@@ -8,8 +8,9 @@ time combine the two predictions to steer generation:
     eps = eps_uncond + w * (eps_cond - eps_uncond)
 
 w=0 ignores the label, w=1 is plain conditional, w>1 amplifies the class.
-Implement `guided_eps` below; this script trains the conditional model and
-renders generation of each moon across several guidance scales.
+Implement `guided_eps` below; this script checks it at w = 0, 1 and 3, then
+trains the conditional model and renders generation of each moon across several
+guidance scales.
 
     uv run python exercises/ex_c_conditional.py
 
@@ -42,6 +43,18 @@ def guided_eps(eps_uncond: torch.Tensor, eps_cond: torch.Tensor,
     raise NotImplementedError("implement guided_eps")
 
 
+def check_guidance() -> bool:
+    uncond, cond = torch.tensor([1.0, -2.0]), torch.tensor([2.0, 0.0])
+    want = {0.0: uncond, 1.0: cond, 3.0: torch.tensor([4.0, 4.0])}   # w = 3 overshoots cond
+    for w, eps in want.items():
+        got = guided_eps(uncond, cond, w)
+        if not torch.allclose(got, eps):
+            print(f"guided_eps: FAIL at w = {w}: {got.tolist()}, expected {eps.tolist()}")
+            return False
+    print("guided_eps: PASS")
+    return True
+
+
 @torch.no_grad()
 def sample(model, diffusion, n, device, cls, w):
     x = torch.randn(n, 2, device=device)
@@ -58,6 +71,8 @@ def sample(model, diffusion, n, device, cls, w):
 
 
 def main():
+    if not check_guidance():
+        return
     device = get_device()
     data, labels = make_moons(2000, seed=0)
     diffusion = Diffusion.from_schedule("cosine", 200, device=device)

@@ -143,7 +143,7 @@
     −1, 0 or 1, from round(w / g) with g = mean |w|. Export tools often cast the latents to bf16 first. bf16
     keeps 8 significant bits, so a latent near the threshold 0.5 · g can move across it, or onto it, where
     rounding a half to even gives 0. Move a latent across the threshold and watch both exports (g = 0.0821, the
-    query-key-value matrix of section 2's model).</p>
+    query-key-value matrix of the 0.5 MB ternary model).</p>
   <div class="card">
     <div class="two">
       <div>
@@ -247,7 +247,7 @@ function segFrom(box,labels,on,onPick){
 function table(t,head,rows,onRow){
   t.innerHTML="<tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr>"+
     rows.map((r,i)=>"<tr"+(onRow&&onRow(i)?' class="on"':"")+">"+r.map((c,j)=>
-      "<td"+(j>0&&/^[\d.,e+−\-–±×% MBkKG/s]+$/.test(String(c))?' class="num"':"")+">"+c+"</td>").join("")+"</tr>").join("");
+      "<td"+(j>0&&/^[\d.,e+−\-–±×% MiBkKG/s]+$/.test(String(c))?' class="num"':"")+">"+c+"</td>").join("")+"</tr>").join("");
 }
 const D=DATA;
 const bf=(function(){ const f=new Float32Array(1), u=new Uint32Array(f.buffer);
@@ -290,11 +290,11 @@ function drawMatched(){
   cells.forEach(c=>{
     const col=css(ARMVAR[c.arm]);
     if(showAll) c.tried.forEach(t=>tip(mark(s,SHAPE[c.arm],X(t.bytes/1e6),Y(t.report),3.5,{fill:col,opacity:0.35}),
-      `${ARMLAB[c.arm]}: d ${t.d}, ${t.n_layer} layers, rate ${t.lr}, ${(t.bytes/1e6).toFixed(3)} MB, loss ${t.report.toFixed(4)} (seed 0)`));
+      `${ARMLAB[c.arm]}: d ${t.d}, layers ${t.n_layer}, rate ${t.lr}, ${(t.bytes/1e6).toFixed(3)} MB, loss ${t.report.toFixed(4)} (seed 0)`));
     const sd=c.report_sd||0;
     el("line",{x1:X(c.bytes/1e6),x2:X(c.bytes/1e6),y1:Y(c.report_mean-sd),y2:Y(c.report_mean+sd),stroke:col,"stroke-width":2},s);
     tip(mark(s,SHAPE[c.arm],X(c.bytes/1e6),Y(c.report_mean),6.5,{fill:col,stroke:css("--panel"),"stroke-width":2}),
-      `${ARMLAB[c.arm]} at ${c.budget_mb} MB: d ${c.best.d}, ${c.best.n_layer} layers, rate ${c.best.lr}; loss ${c.report_mean.toFixed(4)} ± ${sd.toFixed(4)}`);
+      `${ARMLAB[c.arm]} at ${c.budget_mb} MB: d ${c.best.d}, layers ${c.best.n_layer}, rate ${c.best.lr}; loss ${c.report_mean.toFixed(4)} ± ${sd.toFixed(4)}`);
   });
   const mine=cells.filter(c=>c.budget_mb===budgets[bSel]).sort((a,b)=>a.report_mean-b.report_mean);
   table($("#mtab"),["arm","shape, rate","MB","chars per param","loss"],
@@ -407,7 +407,7 @@ function drawKV(){
   $("#lsub").textContent=`mlx-lm's QuantizedKVCache stores integers with mx.quantize and multiplies with them directly. It uses section 3's
     rule with keys and values both per token, so the two columns should agree; any gap comes from the kernels' arithmetic.`;
   table($("#ltab"),["cache","by hand","mlx-lm"],L.rows.map(r=>[r.bits===16?"bf16, untouched":r.bits+" bits",r.hand_ppl.toFixed(3),r.ppl.toFixed(3)]));
-  table($("#ctab"),["tokens","bf16","8-bit","4-bit","2-bit"],L.bytes.map(b=>[fmt(b.tokens),...["bf16","8-bit","4-bit","2-bit"].map(k=>(b[k]/2**20).toFixed(1)+" MB")]));
+  table($("#ctab"),["tokens","bf16","8-bit","4-bit","2-bit"],L.bytes.map(b=>[fmt(b.tokens),...["bf16","8-bit","4-bit","2-bit"].map(k=>(b[k]/2**20).toFixed(1)+" MiB")]));
   $("#lread").innerHTML="decoding after a "+fmt(L.speed_setup.prompt_tokens)+"-token prompt: "+L.speed.map(s=>`${s.cache} <b>${s.median_tok_s}</b> tok/s`).join(" · ")+" (one laptop shared with other jobs: rough)";
 })();
 

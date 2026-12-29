@@ -41,6 +41,11 @@ a{color:var(--accent)}
 .topbar a.back{font-size:.85rem;text-decoration:none;border:1px solid var(--line);
   padding:.28rem .7rem;border-radius:999px;color:var(--ink)}
 .topbar a.back:hover{border-color:var(--accent);color:var(--accent)}
+.topbar .langs{display:flex;gap:.1rem;font-family:var(--mono);font-size:.74rem}
+.topbar .langs a{padding:.24rem .42rem;border-radius:999px;color:var(--muted);text-decoration:none}
+.topbar .langs a[href]:hover{color:var(--accent)}
+.topbar .langs a[aria-current]{color:var(--ink);background:var(--line)}
+.topbar .langs a[aria-disabled]{opacity:.45}
 
 main{max-width:1120px;margin:0 auto;padding:clamp(1rem,3vw,2rem) clamp(.9rem,3vw,2rem) 3rem}
 .intro{max-width:70ch}
@@ -113,16 +118,18 @@ footer p{margin:.3rem 0;max-width:74ch}
 <body>
 <header class="topbar">
   <h1>ML course quizzes</h1>
-  <span class="count" id="stat">39 quizzes · 390 questions</span>
+  <span class="count" id="stat">40 quizzes · 400 questions</span>
   <span class="spacer"></span>
+  <a class="back" href="review.html">Due today</a>
   <a class="back" href="../explorables/index.html">Explorables</a>
   <a class="back" href="../index.html">← Course home</a>
+  <nav class="langs" aria-label="Language"><!-- i18n:switcher --><a hreflang="en" lang="en" title="English" href="index.html" aria-current="page">EN</a><a hreflang="fr" lang="fr" title="Français" href="index.fr.html">FR</a><a hreflang="es" lang="es" title="Español" href="index.es.html">ES</a><!-- /i18n:switcher --></nav>
 </header>
 
 <main>
   <section class="intro">
-    <p class="lede">Thirty-seven self-graded quizzes — one per module, including the optional Origins
-      prologue and the 05½ evaluation bridge lab —
+    <p class="lede">Forty self-graded quizzes — one per module, including the optional Origins
+      track and the 05½ evaluation bridge lab —
       ten questions each, every one grounded in that module's own code, figures and measured numbers.</p>
     <p>Answer in any order; a question locks as soon as you answer it and reveals why the right answer
       is right and why the tempting one is not. Nothing is uploaded: your answers and scores live in
@@ -247,7 +254,7 @@ footer p{margin:.3rem 0;max-width:74ch}
 
   <section class="track t3">
     <h2><span class="dot"></span>Breadth<span class="rng">modules 08–10, 33</span></h2>
-    <p class="sub">The same machinery pointed at pixels, at noise, at tools, and at text written by unmasking.</p>
+    <p class="sub">The same machinery pointed at pixels, at noise, at text written by unmasking, and at tools.</p>
     <div class="grid">
 
       <a class="card" href="08.html">
@@ -266,20 +273,20 @@ footer p{margin:.3rem 0;max-width:74ch}
         <div class="score" data-quiz="09"></div>
       </a>
 
-      <a class="card" href="10.html">
-        <div class="meta"><span class="pill t3">Module 10</span><span class="file">10.html</span></div>
-        <h3>Agents</h3>
-        <p class="hook">What ends the ReAct loop, stop sequences, code-as-action, the documented failure
-          modes, and the success rate across all 50 measured episodes.</p>
-        <div class="score" data-quiz="10"></div>
-      </a>
-
       <a class="card" href="33.html">
         <div class="meta"><span class="pill t3">Module 33</span><span class="file">33.html</span></div>
         <h3>Text by denoising</h3>
         <p class="hook">One Euler step on the spiral, dividing by t, the diffusion bound against the twin, the order of reveals,
           one-step samples, block diffusion's cache, filling a gap, and repeated data.</p>
         <div class="score" data-quiz="33"></div>
+      </a>
+
+      <a class="card" href="10.html">
+        <div class="meta"><span class="pill t3">Module 10</span><span class="file">10.html</span></div>
+        <h3>Agents</h3>
+        <p class="hook">What ends the ReAct loop, stop sequences, code-as-action, the documented failure
+          modes, and the success rate across all 50 measured episodes.</p>
+        <div class="score" data-quiz="10"></div>
       </a>
 
     </div>
@@ -374,7 +381,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t6">
-    <h2><span class="dot"></span>Other recipes<span class="rng">modules 17–18, 27</span></h2>
+    <h2><span class="dot"></span>Signal and memory<span class="rng">modules 17–18, 27</span></h2>
     <p class="sub">Train from preferences instead of labels, carry a fixed state from token to token instead of attention, and write to that state with the delta rule.</p>
     <div class="grid">
 
@@ -406,7 +413,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t7">
-    <h2><span class="dot"></span>Why they work<span class="rng">modules 19–20</span></h2>
+    <h2><span class="dot"></span>Scale and context<span class="rng">modules 19–20</span></h2>
     <p class="sub">Fit the laws that plan big models, then watch a small transformer learn a task from its prompt.</p>
     <div class="grid">
 
@@ -478,7 +485,7 @@ footer p{margin:.3rem 0;max-width:74ch}
   </section>
 
   <section class="track t9">
-    <h2><span class="dot"></span>Acting and planning<span class="rng">modules 24–26, 31, 35</span></h2>
+    <h2><span class="dot"></span>Acting and planning<span class="rng">modules 24–26, 31, 35–36</span></h2>
     <p class="sub">Learn from reward instead of labels, plan inside a model of the world, train a language model against a checker, evolve programs with a language model and a checker, and learn a world model from pixels.</p>
     <div class="grid">
 
@@ -512,6 +519,13 @@ footer p{margin:.3rem 0;max-width:74ch}
         <p class="hook">The L1 bound, what the sandbox rejects, a temperature worked by hand, held-out gains, why random
           search fit the wrong sizes, and what the loop does with no verifier.</p>
         <div class="score" data-quiz="35"></div>
+      </a>
+
+      <a class="card" href="36.html">
+        <div class="meta"><span class="pill t9">Module 36</span><span class="file">36.html</span></div>
+        <h3>Proofs a machine can check</h3>
+        <p class="hook">What a kernel checks, reading Lean, the module's two experiments, and the frontier.</p>
+        <div class="score" data-quiz="36"></div>
       </a>
 
       <a class="card" href="31.html">

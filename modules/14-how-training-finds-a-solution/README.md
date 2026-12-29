@@ -4,8 +4,17 @@ Module 02 wrote SGD and Adam by hand; later modules call an optimiser and
 move on. This one watches what the optimiser does: how fast each kind gets down a loss, how the learning rate
 and its schedule change the answer, what the loss looks like around the place
 training stops, and one case where the answer arrives long after the training
-loss says it is done. It has four sections, each with a figure and the numbers
-beside it:
+loss says it is done.
+
+**Track 5 · How learning works** asks: *What does training do to a network,
+and what does it cost?* This module watches the optimiser find a solution;
+module 15 measures the shape a trained network leaves; module 16 trains an
+encoder with no labels and shows how it can collapse; module 29 measures what
+a model forgets when it learns something new; module 30 measures what
+backpropagation costs in memory, and what forward-only and local rules give
+back.
+
+This module has four sections, each with a figure and the numbers beside it:
 
 1. **Optimisers on toy losses**: SGD, momentum and Adam on two 2-D losses, steps to loss < 10⁻³.
 2. **The same three on module 02's MLP**: four learning rates each, constant against warmup + cosine; then the Hugging Face way.
@@ -38,45 +47,11 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/14-how-training-finds-a-solution/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| FashionMNIST (`zalando-datasets/fashion_mnist`) | 34 MB | Hugging Face cache; module 02 already fetched it |
-
-No model is downloaded. Every network here is trained from scratch.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half of
-the working set Metal recommends, 5.92 GB on this 16 GB Mac) and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. A run that grows past the cap stops
-with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/optim_toy.py` | 0.03 | 0.21 GB | 0 (NumPy, CPU) |
-| `src/optim_mlp.py` | 0.49 | 1.10 GB | 0 (CPU) |
-| `src/hf_way.py` | 0.11 | 1.15 GB | 0 (CPU) |
-| `src/landscape.py` | 0.27 | 1.13 GB | 0 (CPU) |
-| `src/grok.py --wd 1.0` | 2.31 | 0.62 GB | 1.05 GB |
-| `src/grok.py --wd 0` | 2.29 | 0.50 GB | 1.05 GB |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. The MLP scripts run on the
-CPU with four threads: a 784 → 256 → 10 net is too small for the GPU to pay.
-
-**MPS against CPU.** At the end of each grokking run, the final model scores
-all 9,409 pairs on MPS and then on the CPU. Weight decay 1.0: max abs
-difference in logits 2.7 × 10⁻⁵ (logits span −115.2 to 11.5); weight decay 0:
-8.5 × 10⁻⁴ (logits span −2,198 to −366). Same answer on every pair in both. In
-`results/grok_wd1.json` and `grok_wd0.json`, `mps_vs_cpu`.
+You need FashionMNIST from module 02; no model is downloaded. Every script
+stays under five minutes on a 16 GB laptop and caps its own memory. You can
+read the lesson without running anything. What to install, times and peak
+memory are at the top of [Run it](#run-it); how the cap works and an
+MPS-against-CPU check are in [lab notes](#lab-notes).
 
 ## 1 · Optimisers on toy losses
 
@@ -176,7 +151,7 @@ best rates. At 0.3, Adam's per-coordinate steps are far too long and it ends at
 How much of a gap is noise? The best cell of each row, re-run with seeds 1
 and 2 (new initial weights and batch order):
 
-| Best cell | Seed 0 | Seed 1 | Seed 2 | Spread |
+| Best cell | Seed 0 | Seed 1 | Seed 2 | Spread, before rounding |
 |---|---|---|---|---|
 | SGD, constant, lr 0.3 | 83.5% | 84.4% | 81.2% | 3.1 points |
 | SGD, warmup + cosine, lr 0.3 | 85.8% | 86.0% | 85.7% | 0.3 |
@@ -329,7 +304,7 @@ shrink apart from Adam's gradient step (Loshchilov and Hutter, [Decoupled
 Weight Decay Regularization](https://arxiv.org/abs/1711.05101), 2017); at
 rate 10⁻³ and weight decay 1.0, each weight loses 0.1% per step.
 
-Full-batch AdamW, rate 10⁻³, β₁ = 0.9 and β₂ = 0.98 (see section 1), the same split and initial weights in both runs. The only
+Full-batch AdamW, rate 10⁻³, β₁ = 0.9 and β₂ = 0.98 (section 1 used 0.999), the same split and initial weights in both runs. The only
 difference: weight decay 1.0 or 0.
 
 **The rule, written before the first run.** A run has *grokked* when test
@@ -337,11 +312,8 @@ accuracy (on the 6,586 pairs it never trains on) is at least 95% at an
 evaluation step. Every run lasts 20,000 steps, with no early stop. We evaluate
 every 10 steps up to step 500, then every 100 steps. For each run we report
 the first evaluated step at which train accuracy is 100%, and the first at
-which test accuracy is at least 95%, or "not within 20k". We set the 95% bar
-and the 20,000-step cap in the course's plan before building this module. We
-wrote the evaluation schedule and the two reported steps into `src/grok.py`
-before its first run, but committed them together with the results, so the
-history alone cannot show that they came first.
+which test accuracy is at least 95%, or "not within 20k". We set the bar and
+the cap before building this module ([lab notes](#lab-notes)).
 
 ![Train and test accuracy, loss and weight norm over 20,000 steps, weight decay 1.0 and 0](figures/grok.png)
 
@@ -393,17 +365,45 @@ did not test the fix.
 
 One seed per run, and the GPU's arithmetic is not bit-identical from run to
 run, so treat the step numbers as approximate. A second run of the weight
-decay 1.0 case, same seeds and machine, drifted from this one by step 30:
-train accuracy again first hit 100% at step 130, test accuracy crossed 95% at
-step 6,000 rather than 5,900, and its dips in train accuracy fell at other
-steps (the lowest 95.5%, at step 19,300). The dips are not a fixed feature of
-the run. A demo, not a measurement.
+decay 1.0 case crossed 95% at step 6,000 rather than 5,900, and its dips in
+train accuracy fell at other steps: the dips are not a fixed feature of the
+run ([lab notes](#lab-notes)). A demo, not a measurement.
+
 Nanda et al. ([Progress measures for grokking via mechanistic
 interpretability](https://arxiv.org/abs/2301.05217), 2023) open up the
 model that groks and find it adds by rotating through a few frequencies; that
 is the place to go next.
 
 ## Run it
+
+```bash
+cd modules/14-how-training-finds-a-solution/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| FashionMNIST (`zalando-datasets/fashion_mnist`) | 34 MB | Hugging Face cache; module 02 already fetched it |
+
+No model is downloaded. Every network here is trained from scratch.
+
+Each script logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`) into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/optim_toy.py` | 0.03 | 0.21 GB | 0 (NumPy, CPU) |
+| `src/optim_mlp.py` | 0.49 | 1.10 GB | 0 (CPU) |
+| `src/hf_way.py` | 0.11 | 1.15 GB | 0 (CPU) |
+| `src/landscape.py` | 0.27 | 1.13 GB | 0 (CPU) |
+| `src/grok.py --wd 1.0` | 2.31 | 0.62 GB | 1.05 GB |
+| `src/grok.py --wd 0` | 2.29 | 0.50 GB | 1.05 GB |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. The MLP scripts run on the
+CPU with four threads: a 784 → 256 → 10 net is too small for the GPU to pay.
 
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure.
@@ -450,6 +450,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_optimisers.py`**: write the momentum and Adam steps in
   NumPy and race them on Rosenbrock. The test checks both against
   `src/optim_toy.py`, and Adam against `torch.optim.Adam`.
@@ -465,7 +469,7 @@ you run.
 uv run pytest
 ```
 
-Nineteen tests, in about 6 seconds, with no training. They check the
+Nineteen tests, in about 6 seconds, with no training. They check our
 solutions against the scripts and `transformers`, the committed results
 against the laptop budget, the grokking steps against the rule, and the
 explorable against the results.
@@ -479,6 +483,12 @@ explorable against the results.
 - slice a loss along filter-normalised directions, and compute the top Hessian eigenvalue without the Hessian;
 - say what the sharp-and-flat picture predicted here and what it missed;
 - state a grokking rule before the run, and read the run against it.
+
+## Next
+
+[Module 15](../15-geometry-of-representations/README.md). This module
+watched the path training takes; module 15 measures the shape the trained
+network ends up with: linear regions, intrinsic dimension and CKA.
 
 ## Links
 
@@ -496,3 +506,39 @@ explorable against the results.
 - Prieto et al., [Grokking at the Edge of Numerical Stability](https://arxiv.org/abs/2501.04697) (2025)
 - Marek et al., [Small Batch Size Training for Language Models](https://arxiv.org/abs/2507.07101) (2025)
 - [`transformers` optimisers and schedules](https://huggingface.co/docs/transformers/main_classes/optimizer_schedules)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half of
+the working set Metal recommends, a cap of 5.92 GB on this 16 GB Mac) and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. A run that grows past the cap stops
+with an error instead of pushing the Mac into swap. The time and memory of
+each script are at the top of [Run it](#run-it).
+
+### MPS against CPU
+
+At the end of each grokking run, the final model scores
+all 9,409 pairs on MPS and then on the CPU. Weight decay 1.0: max abs
+difference in logits 2.7 × 10⁻⁵ (logits span −115.2 to 11.5); weight decay 0:
+8.5 × 10⁻⁴ (logits span −2,198 to −366). Same answer on every pair in both. In
+`results/grok_wd1.json` and `grok_wd0.json`, `mps_vs_cpu`.
+
+### When the grokking rule was set
+
+We set the 95% bar
+and the 20,000-step cap in the course's plan before building this module. We
+wrote the evaluation schedule and the two reported steps into `src/grok.py`
+before its first run, but committed them together with the results, so the
+history alone cannot show that they came first.
+
+### The second grokking run
+
+A second run of the weight
+decay 1.0 case, same seeds and machine, drifted from this one by step 30:
+train accuracy again first hit 100% at step 130, test accuracy crossed 95% at
+step 6,000 rather than 5,900, and its dips in train accuracy fell at other
+steps (the lowest 95.5%, at step 19,300). The dips are not a fixed feature of
+the run.

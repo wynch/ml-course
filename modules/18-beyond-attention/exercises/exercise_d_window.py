@@ -11,7 +11,7 @@ each global one. At a context of 131,072 tokens, what share of an
 all-global cache does it keep: about 5/6, 1/2, or under 1/5?
 
     uv run python ../exercises/exercise_d_window.py
-    uv run pytest tests/test_solutions.py -k window -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k window -v
 """
 
 from __future__ import annotations

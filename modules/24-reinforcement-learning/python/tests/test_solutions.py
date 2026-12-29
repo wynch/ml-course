@@ -1,11 +1,18 @@
 """The reference solutions, checked against the scripts and against values worked out by hand.
 
 All run on the CPU in a few seconds; no training.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -14,17 +21,27 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_bandit_rules, or exercise_a_bandit_rules when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 # ------------------------------------------------------------- (a) bandits
 @pytest.mark.parametrize("name", ("ucb_choose", "thompson_choose"))
 def test_bandit_rules_match_script(name):
     import bandits
-    import solution_a_bandit_rules as sol
+
+    sol = load("a_bandit_rules")
 
     data = np.random.default_rng(5)
     counts = data.integers(1, 50, size=(20, 5)).astype(float)
@@ -34,8 +51,8 @@ def test_bandit_rules_match_script(name):
         assert np.array_equal(getattr(sol, name)(counts, sums, t, r1), getattr(bandits, name)(counts, sums, t, r2))
 
 
-def test_ucb_tries_every_arm_first():
-    import solution_a_bandit_rules as sol
+def test_bandit_ucb_tries_every_arm_first():
+    sol = load("a_bandit_rules")
 
     z = np.zeros((3, 5))
     assert [int(sol.ucb_choose(z, z, t, np.random.default_rng(0))[0]) for t in range(1, 6)] == [0, 1, 2, 3, 4]
@@ -43,14 +60,15 @@ def test_ucb_tries_every_arm_first():
 
 # ------------------------------------------------------------ (b) CartPole
 def test_cartpole_step_exact():
-    import solution_b_cartpole_step as sol
+    sol = load("b_cartpole_step")
 
     assert sol.step(np.zeros(4), 1) == pytest.approx([0.0, 8 / 41, 0.0, -12 / 41], abs=1e-15)
 
 
 def test_cartpole_step_matches_script():
     import cartpole as cp
-    import solution_b_cartpole_step as sol
+
+    sol = load("b_cartpole_step")
 
     rng = np.random.default_rng(0)
     for _ in range(100):
@@ -61,7 +79,8 @@ def test_cartpole_step_matches_script():
 # --------------------------------------------------------------- (c) clip
 def test_clip_matches_script():
     import ppo
-    import solution_c_ppo_clip as sol
+
+    sol = load("c_ppo_clip")
 
     torch.manual_seed(0)
     new, old, adv = torch.randn(256) * 0.3, torch.randn(256) * 0.3, torch.randn(256)
@@ -72,7 +91,7 @@ def test_clip_matches_script():
 
 def test_clip_by_hand():
     """Ratios 0.7, 1.0, 1.3 with advantages +1, -1, +1: min terms 0.7, -1.0, 1.2; mean 0.3; two of three outside."""
-    import solution_c_ppo_clip as sol
+    sol = load("c_ppo_clip")
 
     new = torch.log(torch.tensor([0.7, 1.0, 1.3])).requires_grad_()
     obj, frac, _ = sol.clipped_objective(new, torch.zeros(3), torch.tensor([1.0, -1.0, 1.0]))
@@ -84,7 +103,7 @@ def test_clip_by_hand():
 
 
 def test_clip_gradient_zero_beyond_band():
-    import solution_c_ppo_clip as sol
+    sol = load("c_ppo_clip")
 
     for rho, adv in ((1.5, 1.0), (0.5, -1.0)):
         x = torch.tensor([math.log(rho)], requires_grad=True)

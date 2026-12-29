@@ -11,7 +11,7 @@ Predict before you run: Mixtral uses 2 of its 8 experts per token. What share
 of its 46.7B parameters does one token use: 25%, more, or less?
 
     uv run python ../exercises/exercise_d_router.py
-    uv run pytest tests/test_solutions.py -k router -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k router -v
 """
 
 from __future__ import annotations

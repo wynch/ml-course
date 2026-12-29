@@ -10,7 +10,7 @@ does step 0 get? So what does the very first update change? And at which
 step is the multiplier 0.5? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_schedule.py
-    uv run pytest tests/test_solutions.py -k schedule -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k schedule -v
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ def warmup_cosine(step: int, warmup: int, total: int) -> float:
     """Multiplier on the base rate at ``step`` (0-based)."""
     # TODO(you): during warmup, step / warmup.
     # TODO(you): after it, progress = (step - warmup) / (total - warmup), and 0.5 (1 + cos(pi progress)).
-    ...
+    raise NotImplementedError("exercise_b_schedule.py: warmup_cosine is not written yet")
 
 
 def main() -> None:

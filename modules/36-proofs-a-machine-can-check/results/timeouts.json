@@ -1,0 +1,472 @@
+{
+ "cap_seconds_in_the_runs": 20.0,
+ "cap_seconds_now": 180.0,
+ "timeouts": 44,
+ "now": {
+  "error": 44
+ },
+ "proved_now": [],
+ "by_run": {
+  "feedback_s1": {
+   "timeouts": 38,
+   "now": {
+    "error": 38
+   }
+  },
+  "sample_s1": {
+   "timeouts": 6,
+   "now": {
+    "error": 6
+   }
+  }
+ },
+ "rows": [
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P19",
+   "block": "intro h,\nby_cases hp : p,\n{ have h1 : p ∧ q := and.intro hp hp,\n  exfalso, exact h h1,\n  show ¬p ∨ ¬q, right, exact not_and.mp h (and.intro hp hp) },\n{ have h1 : ¬q := h (and.intro hp hp),\n  show ¬p ∨ ¬q, right, exact h1 }",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 19.398,
+   "message_now": "unsolved goals\np q : Prop\nh : ¬(p ∧ q)\n⊢ ¬p ∨ ¬q"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P20",
+   "block": "intro h\nby_cases h1 : p → q\n  cases h1\n  | inl hp => exfalso; contradiction\n  | inr hq => exfalso; contradiction\n| inr h1 => have hp : p := by exfalso; contradiction; assumption; have hq : ¬q := by exfalso; contradiction; exact ⟨hp, hq⟩",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.912,
+   "message_now": "Function expected at\n  q\nbut this term has type\n  Prop\n\nNote: Expected a function because this term is being applied to the argument\n  cases"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P21",
+   "block": "intro h\nby_cases hp : p;\ncase pos => exact or.inr (h hp);\ncase neg => exact or.inl (not_of_imp_false h)",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.791,
+   "message_now": "Unknown constant `Bool.or.inr`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P22",
+   "block": "intro h\nintro hp\nby_cases hq : q;\ncases h with\n| inl hq => exact hq\n| inr h => exfalso; contradiction",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.408,
+   "message_now": "Tactic `cases` failed: major premise type is not an inductive type\n  ¬q → ¬p\n\nExplanation: the `cases` tactic is for constructor-based reasoning as well as for applying custom cases principles with a "
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P26",
+   "block": "intro h\nsplit\n{ intro x\n  obtain ⟨px, qx⟩ := h x\n  have h1 : p x := px\n  have h2 : q x := qx\n  have hp : p x := h1\n  have hq : q x := h2\n  exact and.intro hp hq }\n{ intro h1\n  intro h2\n  intro x\n  have px : p x := h1 x\n  have qx : q x := h2 x\n  existsi px\n  existsi qx\n  rfl }",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.99,
+   "message_now": "unknown tactic"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P29",
+   "block": "intro ha\nsplit\n· intro h ; exact h\n· intro h ; exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.631,
+   "message_now": "Tactic `split` failed: Could not split an `if` or `match` expression in the goal\n\nHint: If you meant to destruct this structure, use the `cases` tactic instead\n\nHint: Use `set_option trace.split.failu"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P30",
+   "block": "intro h\nby_cases h1 : ∀ x, p x ∨ r at h1\nhave h2 : (∀ x, p x) ∨ r := by\n  cases h1 with\n  | inl h3 => left; exact h3\n  | inr h4 => right; exact h4\nright; exact h2",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.369,
+   "message_now": "Tactic `introN` failed: There are no additional binders or `let` bindings in the goal to introduce\n\nα : Type\np : α → Prop\nr : Prop\n⊢ (∀ (x : α), p x ∨ r) ↔ (∀ (x : α), p x) ∨ r"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P31",
+   "block": "intro h\nsplit\nleft\nintro hr\nintro x\nexact h x hr\nright\nintro hr\nintro x\nexact hr",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.721,
+   "message_now": "Tactic `introN` failed: There are no additional binders or `let` bindings in the goal to introduce\n\nα : Type\np : α → Prop\nr : Prop\n⊢ (∀ (x : α), r → p x) ↔ r → ∀ (x : α), p x"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P33",
+   "block": "obtain ⟨x, hx⟩ := hypo\nhave h : ∀ (x : α), ¬r → False := by\nintro x\nhave h1 : r ∨ ¬r := Classical.em r\ncases h1 with\n| inl hr => exact hr\n| inr hnr => contradiction\nexact h\nexact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 1.265,
+   "message_now": "Unknown identifier `hypo`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P34",
+   "block": "intro h\nexists a\nexact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.595,
+   "message_now": "No goals to be solved"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P35",
+   "block": "cases h with\n| inl ⟨x, hx₁, hx₂⟩ =>\n  have h₁ : ∃ x, p x := by exists x; exact hx₁\n  have h₂ : r := hx₂\n  exact ⟨h₁, h₂⟩\n| inr ⟨x, hx₁, hx₂⟩ =>\n  have h₁ : ∃ x, p x := by exists x; exact hx₁\n  have h₂ : r := hx₂\n  exact ⟨h₁, h₂⟩",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.231,
+   "message_now": "Unknown identifier `h`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "P36",
+   "block": "intro h\nobtain ⟨x, hx⟩ : ∃ x, p x ∨ q x := h\ncases hx with\n| inl hp => existsi x; exact or.inl (exists.intro x hp)\n| inr hq => existsi x; exact or.inr (exists.intro x hq)",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.268,
+   "message_now": "unknown tactic"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N03",
+   "block": "induction a with\n| zero => rw add_zero\n| succ a ih => have h : a + b = b + a := by rw [add_succ, succ_add, ih, add_succ]; refl; exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.295,
+   "message_now": "unexpected identifier; expected '['"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N04",
+   "block": "induction c with\n| zero => rw [add_zero] at ⊢; rw [add_zero]\n| succ c ih => rw [add_succ] at ⊢; rw [add_assoc] at ⊢; exact ih",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.315,
+   "message_now": "Type mismatch\n  ih\nhas type\n  a + b + c = a + (b + c)\nbut is expected to have type\n  succ (a + (b + c)) = a + (b + succ c)"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N05",
+   "block": "induction c with\n| zero => rw [add_assoc, add_comm] at ⊢\n| succ c ih => rw [add_succ, add_assoc, add_comm, add_assoc, ih]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.267,
+   "message_now": "unsolved goals\ncase zero\na b : MyNat\n⊢ b + 0 + a = a + 0 + b"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N06",
+   "block": "rw one_eq_succ_zero\nrw succ_eq_add_one\nrw mul_succ\nrw add_assoc\nrw add_comm\nrw add_zero\nrw zero_add",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.272,
+   "message_now": "unexpected identifier; expected '['"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N17",
+   "block": "rw [one_eq_succ_zero] at a\nrw [pow_succ] at a\nexact one_eq_succ_zero",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.262,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  1\nin the target expression\n  MyNat\n\na : MyNat\n⊢ a ^ 1 = a"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N18",
+   "block": "induction m with\n| zero => rw [pow_zero]\n| succ n => rw [pow_succ] at h; rw [one_mul, mul_one] at h; exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.266,
+   "message_now": "Unknown identifier `h`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N19",
+   "block": "rw [pow_succ, pow_zero] at a ^ 2 = a * a",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.293,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?m ^ succ ?n\nin the target expression\n  MyNat\n\na : MyNat\n⊢ a ^ 2 = a * a"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N20",
+   "block": "induction n with\n| zero => rw [add_zero, pow_zero, pow_succ, mul_one]\n| succ n ih => rw [add_succ, pow_succ, mul_assoc, mul_comm, ih]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.272,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?m ^ succ ?n\nin the target expression\n  a ^ m = a ^ m * 1\n\ncase zero\na m : MyNat\n⊢ a ^ m = a ^ m * 1"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N23",
+   "block": "induction b with\n| zero => rw [pow_zero, add_zero, add_comm, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc, add_assoc",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.302,
+   "message_now": "unexpected token 'end'; expected ']'"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N24",
+   "block": "intro h\ninduction n with\n| zero => rw [add_zero] at h; exact succ_inj _ _ h\n| succ n ih => rw [add_succ] at h; exact ih h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.297,
+   "message_now": "Application type mismatch: The argument\n  h\nhas type\n  a = b + 0\nbut is expected to have type\n  succ a = succ b\nin the application\n  succ_inj a b h"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N25",
+   "block": "intro hnab\ncases n with\n| zero => rw add_zero at hnab; exact add_right_cancel a b 0\n| succ k => have h : k + a = k + b := by\n    rw add_assoc at hnab; exact hnab; exact add_left_cancel a b k\n  have h2 : succ k + a = succ k + b := by\n    rw add_assoc at h; exact h\n  exact succ_inj a b h2",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.319,
+   "message_now": "unexpected identifier; expected '['"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 4,
+   "id": "N26",
+   "block": "intro h\nrw add_right_cancel at h\nrw add_left_cancel at h\nexact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.263,
+   "message_now": "unexpected identifier; expected '['"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N07",
+   "block": "rw [mul_zero, add_zero]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.27,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a * 0\nin the target expression\n  0 * m = 0\n\nm : MyNat\n⊢ 0 * m = 0"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N08",
+   "block": "rw [mul_succ] at ⊢",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.284,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a * succ ?b\nin the target expression\n  succ a * b = a * b + b\n\na b : MyNat\n⊢ succ a * b = a * b + b"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N09",
+   "block": "induction b with\n| zero => rw mul_zero\n| succ b ih => rw mul_succ at ⊢; rw add_comm at ⊢; rw add_assoc at ⊢; exact add_comm _ (ih a)",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.269,
+   "message_now": "unexpected identifier; expected '['"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N11",
+   "block": "rw [two_eq_succ_one]\nrw [mul_succ]\nrw [add_assoc]\nrw [add_comm]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.286,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a * succ ?b\nin the target expression\n  succ 1 * m = m + m\n\nm : MyNat\n⊢ succ 1 * m = m + m"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N12",
+   "block": "induction b with\n| zero => rw [add_zero, mul_add] at ⊢\n| succ b ih => rw [add_succ, mul_succ, add_assoc, add_comm, ih]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.289,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a + 0\nin the target expression\n  a * (0 + c) = a * 0 + a * c\n\ncase zero\na c : MyNat\n⊢ a * (0 + c) = a * 0 + a * c"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N13",
+   "block": "induction c with\n| zero => rw [add_zero, mul_zero, add_zero] at ⊢\n| succ c ih => rw [add_succ, mul_succ, add_assoc, add_comm, ih]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.255,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a + 0\nin the target expression\n  (a + b) * 0 = a * 0 + b * 0\n\ncase zero\na b : MyNat\n⊢ (a + b) * 0 = a * 0 + b * 0"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N14",
+   "block": "induction c with\n| zero => rw [mul_zero] at h; exact add_zero\n| succ c ih => have h1 : a * b * succ c = a * (b * succ c) := by rw [mul_assoc] at h; exact h\n             have h2 : a * (b * succ c) = a * (b * c + b) := by rw [mul_succ, mul_assoc, add_assoc]\n             have h3 : a * (b * c + b) = a * (b * c) + a * b := by rw [add_mul, mul_assoc, mul_comm]\n             have h4 : a * (b * c) = a * (b * c) := rfl\n             have h5 : a * (b * c) + a * b = a * (b * c) + a * b := by rw [add_assoc",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.319,
+   "message_now": "Unknown identifier `h`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N16",
+   "block": "by_cases h : m = 0 with\n| inl _ =>\n  rw [pow_succ, pow_zero] at h\n  exact mul_zero 0\n| inr hm =>\n  have h1 : 0 ^ m = 1 by rw [pow_zero]\n  have h2 : 0 ^ succ m = 0 by rw [pow_succ, mul_zero]\n  exact h2",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.272,
+   "message_now": "unsolved goals\ncase pos\nm : MyNat\nh : m = 0\n⊢ 0 ^ succ m = 0\n\ncase neg\nm : MyNat\nh : ¬m = 0\n⊢ 0 ^ succ m = 0"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N17",
+   "block": "rw [one_eq_succ_zero]\nrw [pow_succ] at a\nexact one_eq_succ_zero",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.347,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?m ^ succ ?n\nin the target expression\n  MyNat\n\na : MyNat\n⊢ a ^ succ 0 = a"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N18",
+   "block": "induction m with\n| zero => rw [pow_zero]\n| succ n => rw [pow_succ] at h; exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.311,
+   "message_now": "Unknown identifier `h`"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N19",
+   "block": "rw [pow_succ, pow_succ, pow_zero]",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.251,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?m ^ succ ?n\nin the target expression\n  a ^ 2 = a * a\n\na : MyNat\n⊢ a ^ 2 = a * a"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N20",
+   "block": "induction n with\n| zero => rw [add_zero, pow_zero, pow_succ, mul_one]\n| succ n ih => have h1 : (m + succ n) = (m + n) + 1 := by rw [add_succ] ; reflexivity ; exact add_assoc m n 1\n      have h2 : a ^ (m + n + 1) = a ^ (m + n) * a := by rw [pow_succ, mul_assoc, mul_comm] ; exact ih\n      rw [add_assoc, add_assoc, add_assoc] at h2 ; exact h2",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.325,
+   "message_now": "unknown tactic"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N21",
+   "block": "induction n with\n| zero => rw [pow_zero] at a, rw [pow_zero] at b, rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero], rw [pow_zero],",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.474,
+   "message_now": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?m ^ 0\nin the target expression\n  MyNat\n\ncase zero\na b : MyNat\n⊢ (a * b) ^ 0 = a ^ 0 * b ^ 0"
+  },
+  {
+   "run": "feedback_s1",
+   "k": 5,
+   "id": "N22",
+   "block": "induction n with\n| zero => rw [pow_zero] at ⊢\n| succ k ih => have h : (a ^ m) ^ (succ k) = (a ^ m) ^ k * (a ^ m) := by rw [pow_succ] at ⊢; exact ih; rw [pow_succ] at ⊢; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact mul_assoc; exact",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.417,
+   "message_now": "unexpected token 'end'; expected term"
+  },
+  {
+   "run": "sample_s1",
+   "k": 4,
+   "id": "P23",
+   "block": "Classical.em p",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.295,
+   "message_now": "unknown tactic"
+  },
+  {
+   "run": "sample_s1",
+   "k": 5,
+   "id": "P23",
+   "block": "Classical.em p",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.202,
+   "message_now": "unknown tactic"
+  },
+  {
+   "run": "sample_s1",
+   "k": 0,
+   "id": "P29",
+   "block": "intro ha\nsplit\n| @r => exact ha\n| h => exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.244,
+   "message_now": "Tactic `split` failed: Could not split an `if` or `match` expression in the goal\n\nHint: If you meant to destruct this structure, use the `cases` tactic instead\n\nHint: Use `set_option trace.split.failu"
+  },
+  {
+   "run": "sample_s1",
+   "k": 1,
+   "id": "P29",
+   "block": "intro ha\nsplit\n| intro h\n  exact h\n| intro h\n  exact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.201,
+   "message_now": "Tactic `split` failed: Could not split an `if` or `match` expression in the goal\n\nHint: If you meant to destruct this structure, use the `cases` tactic instead\n\nHint: Use `set_option trace.split.failu"
+  },
+  {
+   "run": "sample_s1",
+   "k": 2,
+   "id": "P29",
+   "block": "intro a\nconstructor\nintro h\nexact h a\nintro h\nexact h",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.199,
+   "message_now": "Type mismatch\n  h\nhas type\n  r\nbut is expected to have type\n  ∀ (x : α), r"
+  },
+  {
+   "run": "sample_s1",
+   "k": 3,
+   "id": "P29",
+   "block": "intro a\nconstructor\napply funext\nintro x\napply iff.mpr\nexact a",
+   "logged": "timeout",
+   "now": "error",
+   "seconds_now": 0.196,
+   "message_now": "Tactic `apply` failed: could not unify the conclusion of `@funext`\n  (∀ (x : ?α), ?f x = ?g x) → ?f = ?g\nwith the goal\n  (∀ (x : α), r) → r\n\nNote: The full type of `@funext` is\n  ∀ {α : Sort ?u.9} {β "
+  }
+ ],
+ "guard": {
+  "script": "recheck.py",
+  "minutes": 0.6,
+  "peak_rss_gb": 0.03,
+  "peak_metal_gb": 0.0,
+  "machine": "arm64 26.6.2"
+ }
+}

@@ -3,7 +3,10 @@
 Module 11 read single neurons. This module asks whether neurons are the right
 thing to read, and tries the main alternative: a **sparse autoencoder** (SAE),
 which rewrites each activation as a few directions picked from a large
-dictionary. It has five sections, each with a figure and the numbers beside it:
+dictionary. For the track's question, this module adds a warning: a unit that
+looks clean may owe its look to sparsity or to the activation function, not to
+what the model learned. Section 5 shows how to tell. The module has five
+sections, each with a figure and the numbers beside it:
 
 1. **Toy superposition**: when does a small model pack more features than it has dimensions?
 2. **An SAE from scratch** on module 04's char-GPT: how well it rebuilds the layer, and what its latents read as.
@@ -12,9 +15,7 @@ dictionary. It has five sections, each with a figure and the numbers beside it:
 5. **Neurons or random directions?**: which basis keeps more with k numbers per layer, and how much of the answer GELU gives with nothing learned.
 
 Every number this module measures comes from a JSON file in
-[`results/`](results/), written by the script that measured it. Section 5 also
-quotes an earlier, larger run of the same test, from a separate copy of the
-code.
+[`results/`](results/), written by the script that measured it.
 
 This is the second module of track 4, **Looking inside**. Next,
 [module 13](../13-inside-vision-and-jepa/README.md) turns the same tools on
@@ -40,59 +41,12 @@ By the end you will be able to:
 
 ## Setup
 
-```bash
-cd modules/12-features-and-dictionaries/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
-| GPT-2 small (`gpt2`) | 548 MB | Hugging Face cache, on first run of `gpt2_sae.py` |
-| GPT-2 SAE, layer 8 only (`jbloom/GPT2-Small-SAEs-Reformatted`) | 151 MB, plus a 98 KB sparsity file | Hugging Face cache, on first run of `gpt2_sae.py` |
-| wikitext-103, first 2 row groups | 0.37 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `gpt2_sae.py` |
-| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
-| distilbert fine-tuned on SST-2 (movie-review sentences labelled positive or negative) | ~260 MB | Hugging Face cache; module 05 already fetched it |
-
-`src/corpus.py` reads wikitext the way module 11 does: it opens the Parquet
-file over HTTP and reads only the row groups it needs. Two row groups hold
-2,000 lines and 626,180 characters, more than the 65,024 GPT-2 tokens section 3
-uses.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half of
-the working set Metal recommends, 5.92 GB on this 16 GB Mac) and
-`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. A run that grows past the cap stops
-with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/toy.py` | 0.94 | 0.35 GB | 0 (runs on the CPU) |
-| `src/sae.py` | 3.74 | 1.72 GB | 4.96 GB |
-| `src/gpt2_sae.py` | 0.67 | 2.03 GB | 3.24 GB |
-| `src/steer.py` | 0.30 | 2.39 GB | 1.43 GB |
-| `src/basis.py` | 0.49 | 1.68 GB | 0 (runs on the CPU) |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. No script holds two big
-models at once: `steer.py` frees SmolLM2 before it loads the sentiment scorer.
-Most of `sae.py`'s MPS memory is the one million training activations
-(1,003,776 × 512 floats, 2 GB), kept on the GPU.
-
-**Tools.** Section 3 pins TransformerLens 3.9 and SAELens 6 in this module's
-own uv project. They installed beside torch 2.14.1 and transformers 5.20.1
-with no conflict (TransformerLens 3.9.0, SAELens 6.54.5), so no fallback was
-needed. Exercise (c) still loads the SAE by hand from its weight file, in a
-dozen lines, and checks it against SAELens.
-
-**MPS against CPU.** One GPT-2 forward pass on "The Eiffel Tower is located
-in the city of Paris.", on MPS and then on the CPU: max abs difference in
-logits 1.7 × 10⁻⁴ (logits span −134.6 to −38.9), same top-1 token at every
-position. In `results/gpt2_sae.json`, `mps_vs_cpu`.
+You need module 04's char-GPT, SmolLM2-360M and its sentiment scorer from
+module 05, and GPT-2 small with one published SAE, fetched on first run. The
+same laptop guard as module 11 caps GPU memory; the slowest script, `sae.py`,
+takes under four minutes. You can read the lesson without running anything.
+What to fetch, timings and memory are in [Run it](#run-it); the guard, the
+tool pins and the MPS-against-CPU check are in the [lab notes](#lab-notes).
 
 ## 1 · Toy superposition
 
@@ -451,10 +405,9 @@ experts: keep 320 of 4,096 routed neurons per layer and token, and loss rises
 2.9%; one layer at a time, by KL, 8 neurons do what 128 to 256 random
 directions do.
 
-`src/basis.py` runs top-k at all three layers of module 04's char-GPT at once.
-An earlier run, written down before any training, retrained the model on three
-seeds and used five rotations; this run reads module 04's committed model with
-two rotations, so its numbers differ a little.
+`src/basis.py` runs top-k at all three layers of module 04's char-GPT at once,
+with two rotations. The table's last column is an earlier, larger run of the
+same test; the end of this section says what it was.
 
 Two controls ask what learning added. They use **output kept**, the share of
 one layer's output (`mlp.proj` of h) that top-k keeps, which needs no loss gap:
@@ -485,12 +438,10 @@ directions" needs a null before it means "the model learned a sparse neuron
 basis": the kind of random-weight control section 2 lacks. Section 4's random
 direction was a different control, for a steering push.
 
-Before training, the earlier run guessed a loss exchange rate of 8× at k = 8
-(8 neurons ≈ 64 directions) and that 19% of the neurons would stay within 3%;
-it found 3.9–4.4× (31–35 directions) and 54–55%. Three of its four main bars
-missed: sparsity (within 3% on at most 25% of the neurons), the 4× edge
-(narrowly: one seed at 3.94) and a learned part of at least 1.5×. The fourth,
-the GELU prediction for the untrained copy, hit.
+An earlier, larger run of this test, on three retrained seeds, wrote its
+expectations down before any training. It guessed that 8 neurons would do what
+64 random directions do, and found 31 to 35; three of its four main bars
+missed. The [lab notes](#lab-notes) give all four.
 
 **Limits.** A dense 0.6M-parameter GELU model, against a 40-layer mixture of
 experts with gated SwiGLU neurons. Loss over all layers, against the paper's
@@ -500,6 +451,42 @@ set to zero; three seeds there, one here. A miss on this model does not refute
 the paper.
 
 ## Run it
+
+```bash
+cd modules/12-features-and-dictionaries/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's trained char-GPT | 2.5 MB | committed: `../04-attention-transformer/artifacts/` |
+| GPT-2 small (`gpt2`) | 548 MB | Hugging Face cache, on first run of `gpt2_sae.py` |
+| GPT-2 SAE, layer 8 only (`jbloom/GPT2-Small-SAEs-Reformatted`) | 151 MB, plus a 98 KB sparsity file | Hugging Face cache, on first run of `gpt2_sae.py` |
+| wikitext-103, first 2 row groups | 0.37 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `gpt2_sae.py` |
+| SmolLM2-360M-Instruct | ~700 MB | Hugging Face cache; module 05 already fetched it |
+| distilbert fine-tuned on SST-2 (movie-review sentences labelled positive or negative) | ~260 MB | Hugging Face cache; module 05 already fetched it |
+
+`src/corpus.py` reads wikitext the way module 11 does: it opens the Parquet
+file over HTTP and reads only the row groups it needs. Two row groups hold
+2,000 rows and 626,180 characters; section 3 uses the first 65,024 GPT-2 tokens of that text.
+
+Time and peak memory of each script:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/toy.py` | 0.94 | 0.35 GB | 0 (runs on the CPU) |
+| `src/sae.py` | 3.74 | 1.72 GB | 4.96 GB |
+| `src/gpt2_sae.py` | 0.67 | 2.03 GB | 3.24 GB |
+| `src/steer.py` | 0.30 | 2.39 GB | 1.43 GB |
+| `src/basis.py` | 0.49 | 1.68 GB | 0 (runs on the CPU) |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. No script holds two big
+models at once: `steer.py` frees SmolLM2 before it loads the sentiment scorer.
+Most of `sae.py`'s MPS memory is the one million training activations
+(1,003,776 × 512 floats, 2 GB), kept on the GPU.
 
 Each script prints its numbers, writes `results/<name>.json`, and with
 `--figures` redraws its figure.
@@ -542,6 +529,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_toy.py`**: write the toy model's forward pass and loss for
   one model, and the "kept" count; train 5 features in 2 dimensions, dense and
   sparse. Runs on the CPU in a few seconds.
@@ -565,7 +556,7 @@ you run.
 uv run pytest
 ```
 
-Eighteen tests, under 15 seconds once the GPT-2 SAE is cached. They check the
+Eighteen tests, under 15 seconds once the GPT-2 SAE is cached. They check our
 solutions against the scripts and SAELens, the committed results against the
 laptop budget, and the explorable against the results.
 
@@ -602,10 +593,16 @@ consistently, the same lesson AxBench gave for steering.
 - say what sparsity does in the toy model, and why that is not evidence about real networks;
 - write a TopK SAE and name its knob;
 - read an SAE's numbers: variance explained, L0, dead latents, spliced loss;
-- say why a latent's top ten can look cleaner than a neuron's, beyond meaning;
+- say why a latent's top ten can look cleaner than a neuron's, for reasons other than meaning;
 - load a published SAE with SAELens and by hand;
 - add a steering vector, and say why a sentiment score alone cannot judge the reply;
 - say why "neurons beat random directions" needs an untrained copy or a GELU null before it means "learned".
+
+## Next
+
+[Module 13](../13-inside-vision-and-jepa/README.md) turns the same tools on
+vision models: one InceptionV1 channel, CLIP neurons and a JEPA encoder. The
+question stays the same; only the inputs change, from tokens to pixels.
 
 ## Links
 
@@ -626,3 +623,45 @@ consistently, the same lesson AxBench gave for steering.
 - Cammarata, [Neural networks are already clean](https://already-clean.goodfire.com/) (Goodfire, 2026)
 - Tigges et al., [Neurons as an Interpretable Basis](https://www.goodfire.com/research/neurons-as-an-interpretable-basis) (Goodfire, 2026)
 - [SAELens](https://github.com/jbloomAus/SAELens) · [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens) · [Neuronpedia, GPT-2 small 8-res-jb](https://www.neuronpedia.org/gpt2-small/8-res-jb)
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` (the Apple GPU may take at most half of
+the working set Metal recommends, a cap of 5.92 GB on this 16 GB Mac) and
+`PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`. A run that grows past the cap stops
+with an error instead of pushing the Mac into swap. Each script
+logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`) into its results file; the table is in
+[Run it](#run-it).
+
+### Tools
+
+Section 3 pins TransformerLens 3.9 and SAELens 6 in this module's
+own uv project. They installed beside torch 2.14.1 and transformers 5.20.1
+with no conflict (TransformerLens 3.9.0, SAELens 6.54.5), so no fallback was
+needed. Exercise (c) still loads the SAE by hand from its weight file, in a
+dozen lines, and checks it against SAELens.
+
+### MPS against CPU
+
+One GPT-2 forward pass on "The Eiffel Tower is located
+in the city of Paris.", on MPS and then on the CPU: max abs difference in
+logits 1.7 × 10⁻⁴ (logits span −134.6 to −38.9), same top-1 token at every
+position. In `results/gpt2_sae.json`, `mps_vs_cpu`.
+
+### The earlier run of section 5
+
+An earlier run, written down before any training, retrained the model on three
+seeds and used five rotations; this run reads module 04's committed model with
+two rotations, so its numbers differ a little. The earlier run came from a
+separate copy of the code.
+
+Before training, the earlier run guessed a loss exchange rate of 8× at k = 8
+(8 neurons ≈ 64 directions) and that 19% of the neurons would be enough to stay within 3%;
+it found 3.9–4.4× (31–35 directions) and 54–55%. Three of its four main bars
+missed: sparsity (within 3% on at most 25% of the neurons), the 4× edge
+(narrowly: one seed at 3.94) and a learned part of at least 1.5×. The fourth,
+the GELU prediction for the untrained copy, hit.

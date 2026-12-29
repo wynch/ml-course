@@ -25,7 +25,7 @@ By the end you will be able to:
 - Explain the **SFT objective** (next-token cross-entropy on curated
   instruction/response pairs) and how it differs from pretraining.
 - Explain **why LoRA works** — the *low intrinsic rank* of the update — and
-  where it stops working; read the "you train 0.x%" parameter budget off a
+  where it stops working; read the "you train X%" parameter budget off a
   chart.
 - Run a **real LoRA SFT** of SmolLM2-360M-Instruct with TRL's `SFTTrainer` +
   `peft` on your Mac, track it with **trackio** in local mode, and plot the loss.
@@ -58,13 +58,27 @@ examples, on the M5's MPS backend — start **1.25 → end 0.60**:
 
 This is *training* loss over about three passes (200 steps × 8 examples =
 1,600 draws from 512) through the same examples, so on its own it cannot tell
-learning from memorising. `eval_heldout.py` scores the 119 test conversations,
-which no run trains on: the loss there falls from **1.29 (base) to 0.67**, so the
-gain is real, not memorised. But look at which tokens carry it. On the
-assistant's replies alone the loss moves only from **0.83 to 0.79**; most of
-the drop is on the other tokens: the fixed system prompt, the chat markers and
-the users' turns (see [The SFT objective](#the-sft-objective)). Numbers in
+learning from memorising.
+
+**Guess first.** Score 119 conversations no run trains on, and count only the
+assistant's replies. Does the loss fall there by about as much, by half as
+much, or by hardly anything? Pick one.
+
+`eval_heldout.py` scores the 119 test conversations, which no run trains on:
+the loss there falls from **1.29 (base) to 0.67**, so the gain is real, not
+memorised. But look at which tokens carry it. On the assistant's replies alone
+the loss moves only from **0.83 to 0.79**; most of the drop is on the other
+tokens: the fixed system prompt, the chat markers and the users' turns (see
+[The SFT objective](#the-sft-objective)). Numbers in
 [`python/results/heldout.json`](./python/results/heldout.json).
+
+This is the result [lab 05½](../05a-data-evaluation/README.md#the-evaluation-card)'s
+evaluation card was built for. You can fill most of it: the task, the split
+(119 test conversations no run trains on), the adapter, and the metric with
+its slice, the replies. The leakage line stays empty, since this README
+records no leakage check, and the seed line half empty: `sft_train.py` shuffles
+the data with seed 0 and names no seed for the training. Fill them before you
+trust the number.
 
 **The signature deliverable — before vs after.** Same greedy decoding, same
 prompts, base model vs base+adapter. The fine-tuned model opens in the warmer
@@ -151,7 +165,7 @@ one-to-one.
 One-time setup:
 
 ```bash
-cd python
+cd modules/06-fine-tuning/python
 uv sync                       # ~2 min: transformers, trl, peft, torch, trackio
 ```
 
@@ -219,7 +233,7 @@ same data, measured here: **~479 tok/s (PyTorch/MPS) vs ~3,500 tok/s (MLX)**.
 Full walkthrough and honest caveats in [`mlx/README.md`](./mlx/README.md):
 
 ```bash
-cd mlx
+cd ../mlx
 uv sync
 uv run python convert_dataset.py --n 512
 uv run python -m mlx_lm lora \
@@ -237,7 +251,7 @@ can chew through, run the **same recipe** on a rented GPU with Hugging Face Jobs
 
 ```bash
 hf jobs uv run --name sft-smollm --flavor a10g-small --timeout 2h \
-    --secrets HF_TOKEN cloud/sft_job.py
+    --secrets HF_TOKEN ../cloud/sft_job.py
 ```
 
 - **~$1/h** on `a10g-small` (24 GB, bf16). A T4 (`t4-small`, ~$0.40/h) has no
@@ -271,7 +285,7 @@ answers in [`solutions/`](./python/solutions).
   ~4 min.* The solution uses a pirate persona so the transfer is unmistakable.
 
 ```bash
-cd python
+cd ../python
 uv run python solutions/ex_a_rank.py      # ~8 min
 uv run python solutions/ex_c_your_style.py # ~4 min, prints held-out generations
 ```
@@ -280,8 +294,8 @@ uv run python solutions/ex_c_your_style.py # ~4 min, prints held-out generations
 
 SFT teaches the model to *imitate* good answers. Two families go further:
 
-- **DPO / preference alignment** ([smol-course module 3](https://huggingface.co/learn/smol-course);
-  built from scratch in [module 17](../17-learning-from-preferences/README.md)).
+- **DPO / preference alignment** ([smol-course](https://huggingface.co/learn/smol-course), module 3;
+  built from scratch later, in [module 17](../17-learning-from-preferences/README.md)).
   Instead of one target response, you show the model *pairs* — a preferred and a
   rejected answer — and **Direct Preference Optimization** shifts probability mass
   toward the preferred one *without* a separate reward model. It's how you move
@@ -294,8 +308,8 @@ SFT teaches the model to *imitate* good answers. Two families go further:
   not just imitate. DeepSeek-R1 ([arXiv 2501.12948](https://arxiv.org/abs/2501.12948))
   made it famous; Dr. GRPO ([arXiv 2503.20783](https://arxiv.org/abs/2503.20783))
   removes a bias in GRPO toward long wrong answers. No implementation here:
-  [module 24](../24-reinforcement-learning/README.md) builds policy gradients
-  from scratch.
+  later, [module 24](../24-reinforcement-learning/README.md) builds policy
+  gradients from scratch.
 
 ## Checkpoint — you should now be able to…
 
@@ -308,6 +322,13 @@ SFT teaches the model to *imitate* good answers. Two families go further:
 - [ ] Fine-tune Mac-native with MLX and explain the speed gap vs PyTorch/MPS.
 - [ ] Write a cloud Job, size the cost, and avoid the timeout trap.
 - [ ] Name what DPO and GRPO add on top of SFT.
+
+## Next
+
+[Module 07](../07-inference-internals/README.md): you have built a model,
+opened one, measured one and adapted one. What remains is running one: module
+07 loads module 04's char-GPT in Zig, with no framework, and makes the KV cache
+and quantization visible.
 
 ## Links
 

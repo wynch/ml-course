@@ -6,7 +6,7 @@
    slow machine takes longer to run the same steps but sees the same walk. Only the sections about animation
    frames themselves (a lost context, a hidden page, frame times) use real time, and they wait on events. */
 const path=require('path');
-const { chromium } = require(process.env.PLAYWRIGHT||'/Users/vincentbarthelemy/Perso/learnkit/node_modules/playwright');
+const { chromium } = require(process.env.PLAYWRIGHT||require('os').homedir()+'/Perso/learnkit/node_modules/playwright');
 const URL='file://'+path.resolve(__dirname,'..','index.html');
 const T0=Date.now();let fails=0;const ok=(c,msg)=>{if(!c){fails++;console.log('FAIL',msg);}else console.log('ok  ',msg);};
 async function page(b,vp,opts={}){const ctx=await b.newContext({viewport:vp,deviceScaleFactor:opts.dpr||2,reducedMotion:opts.reduce?'reduce':'no-preference',hasTouch:!!opts.touch});
@@ -21,7 +21,7 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
   {const p=await page(b,{width:390,height:844});await p.goto(URL);await ready(p);
     const n=await p.evaluate(()=>{const P=window.__palace;try{localStorage.clear();}catch(e){}P.goTo(0,{instant:true});return P.STOPS().length;});
     const want=await p.evaluate(()=>{const P=window.__palace;return 2+Object.keys(P.ROOMS).length+P.OBJS.length;});
-    ok(n===177&&want===177,'177 stops: gate, 39 thresholds, 136 loci, lookout ('+n+')');
+    ok(n===182&&want===182,'182 stops: gate, 40 thresholds, 140 loci, lookout ('+n+')');
     /* the shape of the walk: 3 or 4 loci a room, at least 2.8 m apart; the rail is continuous and never runs into a signature piece; no leg takes much over 8 s */
     const shape=await p.evaluate(()=>{const P=window.__palace,out={few:[],near:[],gaps:0,sig:P.sigCrossings().length,legs:P.legTimes()};
       Object.keys(P.ROOMS).forEach(id=>{const o=P.OBJS.filter(o=>o.room===id);if(o.length<3||o.length>4)out.few.push(id+':'+o.length);
@@ -40,6 +40,9 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
     ok(await p.evaluate(()=>{const P=window.__palace,b=P.sigboxes()[0].b;const R=P.PATH();const k=5,sx=R.X[k],sy=R.Y[k],sh=R.H[k];R.X[k]=(b[0]+b[3])/2;R.Y[k]=(b[1]+b[4])/2;R.H[k]=(b[2]+b[5])/2;const n=P.sigCrossings().length;R.X[k]=sx;R.Y[k]=sy;R.H[k]=sh;return n>0&&P.sigCrossings().length===0;}),'a planted signature crossing is caught');
     /* the walk goes from the gate through the stair core and down the residual corridor into the atrium */
     ok(await p.evaluate(()=>{const P=window.__palace,R=P.PATH(),st=P.STOPS();const a=R.stopArc[st.findIndex(s=>s.kind==='room'&&s.room==='03')],b=R.stopArc[st.findIndex(s=>s.kind==='room'&&s.room==='04')];const seen=new Set();for(let k=Math.round(a/.2);k<Math.round(b/.2);k++)seen.add(R.ND[k]);return seen.has('core')&&seen.has('residual_corridor');}),'from the gate to the atrium the walk crosses the core and the residual corridor');
+    /* the proof house has one door, in the greenhouse's back wall: the walk goes in from the greenhouse and comes back out through it to the yard path */
+    ok(await p.evaluate(()=>{const P=window.__palace,R=P.PATH(),st=P.STOPS();const at=id=>R.stopArc[st.findIndex(s=>s.kind==='room'&&s.room===id)];const nodes=(a,b)=>{const seen=[];for(let k=Math.round(a/.2);k<Math.round(b/.2);k++)if(seen[seen.length-1]!==R.ND[k])seen.push(R.ND[k]);return seen.join('>');};
+      const i=st.findIndex(s=>s.kind==='room'&&s.room==='25');return nodes(at('35'),at('36'))==='35>36'&&nodes(R.stopArc[i-1],at('25'))==='36>35>yard_path>25';}),'the walk enters the proof house from the greenhouse and leaves through it to the sand table');
     const walls=await p.evaluate(()=>window.__palace.wallCrossings().length);ok(walls===0,'the rail never crosses a wall ('+walls+' crossings)');
     const floors=await p.evaluate(()=>window.__palace.floorCrossings().length);ok(floors===0,'the rail never passes through a floor or a ceiling ('+floors+' crossings)');
     /* both tests must be able to fail: plant a crossing of each kind, see it reported, take it out */
@@ -64,7 +67,7 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
     ok(p.errs.length===0,'no console errors on the walk '+p.errs.slice(0,3).join(' | '));
     const heap1=await p.evaluate(()=>{if(window.gc)window.gc();return performance.memory?performance.memory.usedJSHeapSize:0;});
     const short=s=>s&&JSON.stringify({points:s.points,lineVerts:s.lineVerts,calls:s.calls,tris:s.tris});
-    console.log('peak per frame over the walk',JSON.stringify(peak));console.log('at #04',short(at['04']),'· at #04/1',short(at['04-1']));console.log('heap after 20 stops',(heap0/1e6).toFixed(1),'MB; after all 177',(heap1/1e6).toFixed(1),'MB');
+    console.log('peak per frame over the walk',JSON.stringify(peak));console.log('at #04',short(at['04']),'· at #04/1',short(at['04-1']));console.log('heap after 20 stops',(heap0/1e6).toFixed(1),'MB; after all 182',(heap1/1e6).toFixed(1),'MB');
     ok(peak.points<=9000,'never more than 9,000 points in a frame ('+peak.points+' at '+peak.pointsAt+')');ok(peak.lineVerts<=20000,'never more than 20,000 line vertices in a frame, both passes ('+peak.lineVerts+' at '+peak.lineVertsAt+')');
     ok(peak.calls<=42,'never more than 42 draw calls ('+peak.calls+' at '+peak.callsAt+')');
     ok(heap1-heap0<8e6,'the heap grows by under 8 MB between stop 20 and the end of the walk');
@@ -112,7 +115,7 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
       await adv(p,300);const t=await p.textContent('#c-title'),a2=await p.textContent('#c-acts');ok(t.includes('You had '+(cap-1)+' of '+cap)&&a2.includes('The 1 I missed'),'rehearsal keeps score and offers the missed ones again ('+t+')');
       await p.click('[data-act="missed"]');await adv(p,300);ok(await p.evaluate(()=>window.__palace.S.rehearse.list.length===1),'"the ones I missed" rehearses only those');await p.click('[data-act="stoprehearse"]');await adv(p,300);}
     await p.click('#btn-list');ok(await p.isVisible('#list'),'list view opens');
-    const li=await p.$$eval('#list ol > li',x=>x.length);ok(li===136,'the list holds 136 loci ('+li+')');
+    const li=await p.$$eval('#list ol > li',x=>x.length);ok(li===140,'the list holds 140 loci ('+li+')');
     const also=await p.evaluate(()=>{const P=window.__palace;const want=Object.values(P.ROOMS).flatMap(r=>r.also.map(a=>a.id));const got=[...document.querySelectorAll('#list [data-also]')].map(e=>e.dataset.also);return{want:want.length,missing:want.filter(w=>!got.includes(w))};});
     ok(also.want===54&&also.missing.length===0,'every one of the 54 demoted ideas appears in the list '+also.missing.join(' '));
     const small=await p.evaluate(()=>[...document.querySelectorAll('#list *')].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)<12).length);
@@ -135,7 +138,7 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
       for(const ob of P.OBJS){const [r,k]=ob.id.split('-');for(const h of ['#'+r+'/'+k,'#'+r+'-'+k]){set(h);const i=P.stopFromHash();if(i<0||st[i].ob!==ob)out.push(h);}}
       set('#gate');if(P.stopFromHash()!==0)out.push('gate');set('#lookout');if(P.stopFromHash()!==st.length-1)out.push('lookout');
       for(const h of ['#99','#04/9','#<script>','#%E0%A4%A','#']){set(h);let i;try{i=P.stopFromHash();}catch(e){i='throws '+e.message;}if(i!==-1)out.push(h+' → '+i);}set('#gate');return out;});
-    ok(bad.length===0,'deep links: 39 rooms, 136 loci in both spellings, gate, lookout; nonsense is refused'+(bad.length?': '+bad.join(' '):''));
+    ok(bad.length===0,'deep links: 40 rooms, 140 loci in both spellings, gate, lookout; nonsense is refused'+(bad.length?': '+bad.join(' '):''));
     /* a typed hash walks there; a far one fades and still arrives */
     const want=await p.evaluate(()=>{location.hash='#33/2';return window.__palace.STOPS().findIndex(s=>s.ob&&s.ob.id==='33-2');});
     await p.waitForFunction(()=>document.getElementById('fade').classList.contains('on')||window.__palace.S.target!==0);await arrived(p,want);
@@ -193,7 +196,10 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
     ok(lowC.bad.length===0,'contrast: '+lowC.n+' text elements, lowest ratio '+lowC.min+':1, none under 4.5:1, none under 12 px '+JSON.stringify(lowC.bad));
     const sem=await p.evaluate(()=>{const L=document.getElementById('list');return{h2:L.querySelectorAll('h2').length,h3:L.querySelectorAll('h3').length,li:L.querySelectorAll('ol > li').length,empty:[...L.querySelectorAll('ol > li')].filter(li=>!li.querySelector('.l-idea').textContent.trim()||!li.querySelector('a[href]')).length,why:[...L.querySelectorAll('.l-why')].filter(e=>e.textContent.trim().length>20).length,
       hiddenCanvas:document.getElementById('stage').getAttribute('aria-hidden')==='true',live:!!document.querySelector('#live[aria-live]'),focusable:[...L.querySelectorAll('a,button')].every(e=>e.tabIndex>=0)};});
-    ok(sem.h2===8&&sem.h3===39&&sem.li===136&&sem.empty===0&&sem.why===39&&sem.hiddenCanvas&&sem.live&&sem.focusable,'the list is whole: 8 zones, 39 rooms each with its sentence, 136 loci each with an idea and a lesson link; all links reachable by Tab '+JSON.stringify(sem));
+    ok(sem.h2===8&&sem.h3===40&&sem.li===140&&sem.empty===0&&sem.why===40&&sem.hiddenCanvas&&sem.live&&sem.focusable,'the list is whole: 8 zones, 40 rooms each with its sentence, 140 loci each with an idea and a lesson link; all links reachable by Tab '+JSON.stringify(sem));
+    /* a stop about the second page of a lesson opens that page; its neighbours open the first */
+    const part=await p.evaluate(()=>['36-3','36-4'].map(id=>{const P=window.__palace,t=P.OBJS.find(o=>o.id===id).data.card.title;const li=[...document.querySelectorAll('#list ol > li')].find(li=>li.querySelector('.l-t').textContent===t);return li.querySelector('a[href*="#/"]').getAttribute('href').split('#/')[1];}));
+    ok(part[0]==='36-proofs-a-machine-can-check'&&part[1]==='36-a-swarm-on-a-blueprint','stop 36-4 opens part 2 of its lesson, 36-3 part 1: '+part.join(', '));
     ok(p.errs.length===0,'no errors in the keyboard test '+p.errs.slice(0,2).join(' | '));await p.close();}
   /* 11. storage that throws: the page still walks */
   {const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(()=>{const boom=()=>{throw new DOMException('denied','SecurityError');};Storage.prototype.getItem=boom;Storage.prototype.setItem=boom;Storage.prototype.removeItem=boom;});
@@ -204,7 +210,7 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
     await p.goto(URL+'#04/2');await p.waitForFunction(()=>window.__palace&&!document.getElementById('list').hidden);
     const r=await p.evaluate(()=>({gl:!!document.createElement('canvas').getContext('webgl'),list:!document.getElementById('list').hidden,app:document.getElementById('app').hidden,note:!document.getElementById('nogl').hidden,btn:document.getElementById('btn-3d').hidden,li:document.querySelectorAll('#list ol > li').length,walk:document.querySelectorAll('#list [data-go]').length,
       atRoom:(()=>{const e=document.getElementById('l-04');const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0;})()}));
-    ok(!r.gl&&r.list&&r.app&&r.note&&r.btn&&r.li===136&&r.walk===0&&r.atRoom&&errs.length===0,'without WebGL: list shown at the linked room, the reason given, no 3-D button, no "Walk here", no errors '+JSON.stringify(r)+' '+errs.slice(0,2).join(' | '));await b2.close();}
+    ok(!r.gl&&r.list&&r.app&&r.note&&r.btn&&r.li===140&&r.walk===0&&r.atRoom&&errs.length===0,'without WebGL: list shown at the linked room, the reason given, no 3-D button, no "Walk here", no errors '+JSON.stringify(r)+' '+errs.slice(0,2).join(' | '));await b2.close();}
   /* 13. the view never turns fast: heading rate and speed on four long legs, stepped at 60 frames a second on the walk's clock */
   {const p=await page(b,{width:390,height:844},{dpr:1});for(const from of ['00c/4','33/4','10/4','03/4']){await p.goto(URL+'#'+from);await p.reload();await ready(p);await adv(p,300);
     const r=await p.evaluate(()=>{const P=window.__palace,dt=1000/60;let last=null,max=0,maxV=0;const v0=P.S.vnow;P.step(1);
@@ -232,6 +238,12 @@ const arrived=(p,i,ms=30000)=>p.evaluate(([i,ms])=>{const r=window.__palace.runU
     for(const v of ['{"stop":1.5,"visited":["04","zz"]}','{"stop":1e9}','{"stop":"7"}','{"stop":-3,"visited":7}','not json']){await p.evaluate(v=>localStorage.setItem('palace.v1',v),v);await p.reload();
       got.push(await p.waitForFunction(()=>window.__palace,null,{timeout:10000}).then(()=>p.evaluate(()=>{const P=window.__palace;return P&&Number.isInteger(P.S.target)&&P.S.target>=0&&P.S.target<P.STOPS().length;})).catch(()=>false));}
     ok(got.every(Boolean)&&p.errs.length===0,'a damaged saved position is survived '+JSON.stringify(got)+' '+p.errs.slice(0,2).join(' | '));await p.close();}
+  /* 16b. a position saved before the proof house was built (no count of rooms) resumes at the same place: the sand table's threshold then stood where the proof house's stands now */
+  {const p=await page(b,{width:390,height:844},{dpr:1});await p.goto(URL);await ready(p,false);
+    const old=await p.evaluate(()=>window.__palace.STOPS().findIndex(s=>s.kind==='room'&&s.room==='36'));
+    let visit=0;const at=async v=>{await p.evaluate(v=>localStorage.setItem('palace.v1',v),v);await p.goto(URL+'?saved'+(visit++));/* no hash: a hash would win over the saved position */await p.waitForFunction(()=>window.__palace,null,{timeout:10000});return p.evaluate(()=>{const P=window.__palace,st=P.STOPS()[P.S.target];return st.kind+':'+st.room;});};
+    const legacy=await at(JSON.stringify({stop:old,visited:['35']})),before=await at(JSON.stringify({stop:old-1,visited:['35']})),now=await at(JSON.stringify({stop:old,rooms:40,visited:['35']}));
+    ok(legacy==='room:25'&&before==='object:35'&&now==='room:36'&&p.errs.length===0,'a position saved on the walk of 39 rooms resumes in place: '+legacy+', '+before+'; one saved now is kept: '+now);await p.close();}
   /* 5. frame times while walking, at each size, on real animation frames (a report, not a check) */
   for(const vp of [{width:390,height:844},{width:844,height:390},{width:1280,height:800}]){const p=await page(b,vp);await p.goto(URL+'#03');await ready(p,false);
     for(let k=0;k<3;k++){await p.click('#next');await p.waitForTimeout(600);}

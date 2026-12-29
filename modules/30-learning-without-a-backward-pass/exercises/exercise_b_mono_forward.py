@@ -10,7 +10,7 @@ best on the test set, the first or the last? Fill in the ``# TODO(you):``
 lines, then:
 
     uv run python ../exercises/exercise_b_mono_forward.py
-    uv run pytest tests/test_solutions.py -k mono -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k mono -v
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def layer_grads(w, b, m, x, y):
     # TODO(you): dlog = (p − onehot(y)) / batch, the gradient of the mean loss at the logits;
     # dM = dlogᵀ a; dz = (dlog M) masked where z > 0; dW = dzᵀ x; db = dz summed over the batch.
     # Return (loss, dW, db, dM, a).
-    ...
+    raise NotImplementedError("exercise_b_mono_forward.py: layer_grads is not written yet")
 
 
 def main() -> None:

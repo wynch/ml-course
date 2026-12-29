@@ -167,6 +167,7 @@ a.tryit:hover{background:var(--soft)}
   <span class="score">Score <b id="scoreNum">0</b> / 10</span>
   <span class="spacer"></span>
   <button id="reset">Reset quiz</button>
+  <a href="review.html">Due today</a>
   <div class="verdict" id="verdict"></div>
 </div>
 
@@ -197,12 +198,12 @@ var QUESTIONS = [
     prompt: "The forward process noises <code>x0</code> one small step at a time, yet module 09 never simulates those steps — <code>Diffusion.q_sample</code> jumps straight to any timestep <code>t</code>. What makes that shortcut <em>exact</em> rather than an approximation?",
     options: [
       "The <code>β_t</code> are tiny, so the drift from skipping the intermediate steps stays below float32 precision.",
-      "A sum of independent Gaussian draws is Gaussian, so composing <code>t</code> noising steps collapses into one draw: <code>x_t = √ᾱ_t·x0 + √(1−ᾱ_t)·ε</code>.",
+      "A sum of independent Gaussian draws is Gaussian, so <code>t</code> noising steps collapse into a single draw.",
       "The denoiser memorises <code>x_t</code> for every <code>t</code> during training, so later timesteps can be looked up instead of simulated.",
       "<code>ᾱ_t</code> is a learned parameter, fitted during training to match the true multi-step marginal."
     ],
     answer: 1,
-    explain: "The composition of <code>t</code> Gaussian steps is itself Gaussian, with mean <code>√ᾱ_t·x0</code> and variance <code>(1−ᾱ_t)I</code> — that is algebra, not a bound. Option A is the tempting one, but nothing is being approximated and no error is being tolerated; and nothing here is learned (D): <code>ᾱ_t = Π(1−β_s)</code> is fixed the moment you choose the schedule.",
+    explain: "The composition of <code>t</code> Gaussian steps is itself Gaussian, with mean <code>√ᾱ_t·x0</code> and variance <code>(1−ᾱ_t)I</code>, so one draw is enough: <code>x_t = √ᾱ_t·x0 + √(1−ᾱ_t)·ε</code>. That is algebra, not a bound. Option A is the tempting one, but nothing is being approximated and no error is being tolerated; and nothing here is learned (D): <code>ᾱ_t = Π(1−β_s)</code> is fixed the moment you choose the schedule.",
     src: "modules/09-diffusion/README.md § “The forward process (fixed)”; python/src/schedules.py module docstring"
   },
   {
@@ -212,13 +213,13 @@ var QUESTIONS = [
     kind: "single",
     prompt: "In <code>train_toy</code> the whole DDPM loss is <code>((pred - noise) ** 2).mean()</code>. What is <code>noise</code>?",
     options: [
-      "The exact <code>ε</code> that was drawn on this batch and used to build <code>x_t</code> — recovering it is the network's entire job.",
+      "The exact <code>ε</code> drawn for this batch and used to build <code>x_t</code>.",
       "The clean data point <code>x0</code>: “removing the noise” means predicting the original.",
       "The residual <code>x_t − x_{t−1}</code>, i.e. only the noise added by the single most recent step.",
       "A fresh <code>N(0, I)</code> sample drawn independently of <code>x_t</code>, acting as a regulariser."
     ],
     answer: 0,
-    explain: "Three lines above the loss: <code>noise = torch.randn_like(x0)</code> then <code>x_t = diffusion.q_sample(x0, t, noise)</code> — the very same tensor is the target. Option B is the tempting distractor because <code>x0</code>-prediction is a genuine alternative parameterisation, but this module trains ε-prediction, identically in 2D and in <code>ddpm_mnist.py</code>. Option D would carry no signal at all.",
+    explain: "Three lines above the loss: <code>noise = torch.randn_like(x0)</code> then <code>x_t = diffusion.q_sample(x0, t, noise)</code> — the very same tensor is the target, and recovering it is the network's entire job. Option B is the tempting distractor because <code>x0</code>-prediction is a genuine alternative parameterisation, but this module trains ε-prediction, identically in 2D and in <code>ddpm_mnist.py</code>. Option D would carry no signal at all.",
     src: "modules/09-diffusion/python/src/toy2d.py, train_toy() lines 103-116"
   },
   {
@@ -230,11 +231,11 @@ var QUESTIONS = [
     options: [
       "It is the gradient of the training loss; it flattens as <code>t</code> falls because the loss is already low there.",
       "It is the fixed noise schedule made visible; its direction never changes with <code>t</code>, only its magnitude.",
-      "It is the denoising direction, proportional to the score <code>∇log p(x_t)</code>: at high <code>t</code> the arrows point broadly toward the data's centre of mass, and as <code>t</code> falls they sharpen onto the spiral's arms.",
+      "It is the denoising direction; it points to the data's centre of mass at high <code>t</code> and sharpens onto the spiral's arms as <code>t</code> falls.",
       "It is the model's uncertainty; arrows are longest near the spiral because that is where the model is least sure."
     ],
     answer: 2,
-    explain: "<code>src/toy2d.py</code> is explicit: <code>vec = -eps  # denoising direction</code>, and the README calls it “proportional to the score of the noised data”. Option B is tempting because the schedule really is fixed — but this field is the <em>only</em> learned object in the whole 2D pipeline; a network that had learned nothing would produce arrows that mean nothing.",
+    explain: "<code>src/toy2d.py</code> is explicit: <code>vec = -eps # denoising direction</code>, and the README calls it “proportional to the score of the noised data”, <code>∇log p(x_t)</code>. At high <code>t</code> the arrows only point broadly toward the centre. Option B is tempting because the schedule really is fixed — but this field is the <em>only</em> learned object in the whole 2D pipeline; a network that had learned nothing would produce arrows that mean nothing.",
     src: "modules/09-diffusion/python/src/toy2d.py, vector_field() line 142; figures/vector_field.png"
   },
   {
@@ -291,10 +292,10 @@ var QUESTIONS = [
       "Identical samples — the sampler always converges, because it takes 200 steps either way.",
       "Sharper samples: linear leaves more signal at high <code>t</code>, so the denoiser has more to work with.",
       "Training diverges immediately, because the linear betas make the noise-MSE loss non-finite.",
-      "Degraded samples: at <code>t = 199</code> the linear forward process still leaves the spiral visible, so pure <code>N(0, I)</code> is a starting point the denoiser was never trained on."
+      "Degraded samples: pure <code>N(0, I)</code> is a starting point the linear-trained denoiser never saw."
     ],
     answer: 3,
-    explain: "The bug is a <em>train/sample mismatch</em> at the top of the chain: the model has only ever seen <code>x_199</code> with the data still at 36% of its scale, and you hand it pure noise. Option B is the tempting one — extra signal during training is harmless, even helpful; the damage is done at the <em>start of sampling</em>. Nothing diverges (C): training stays perfectly stable, the samples just come out wrong. Swapping the schedule and comparing the two reverse GIFs is exercise (b). The image DDPM in <code>run_ddpm.py</code> had the same flaw at <code>T = 300</code> (<code>√ᾱ_T = 0.22</code>) until its linear range was scaled by <code>1000 / T</code>.",
+    explain: "The bug is a <em>train/sample mismatch</em> at the top of the chain: the model has only ever seen <code>x_199</code> with the data still at 36% of its scale, the spiral still visible, and you hand it pure noise. Option B is the tempting one — extra signal during training is harmless, even helpful; the damage is done at the <em>start of sampling</em>. Nothing diverges (C): training stays perfectly stable, the samples just come out wrong. Swapping the schedule and comparing the two reverse GIFs is exercise (b). The image DDPM in <code>run_ddpm.py</code> had the same flaw at <code>T = 300</code> (<code>√ᾱ_T = 0.22</code>) until its linear range was scaled by <code>1000 / T</code>.",
     src: "modules/09-diffusion/README.md § Exercises (b); explorables/09-diffusion.html § “What to notice”, bullet 2; figures/ex_b_linear.gif vs ex_b_cosine.gif",
     tryIt: true
   },
@@ -307,11 +308,11 @@ var QUESTIONS = [
     options: [
       "Nothing — the weights are fixed, so the sampler is deterministic.",
       "Only the wall-clock speed; the point positions are recorded once and replayed identically.",
-      "Both the starting cloud and the path: <code>p_sample_loop</code> begins at a fresh <code>torch.randn</code>, and <code>p_sample_step</code> adds <code>√β_t · z</code> at every step except <code>t = 0</code> — yet both runs land on the same spiral.",
+      "Both the starting cloud and the path, yet both runs land on the same spiral.",
       "The final shape differs each time; DDPM sampling has no fixed target distribution."
     ],
     answer: 2,
-    explain: "Two independent sources of randomness — the initial draw and the noise re-injected at every one of the 199 non-final steps. Option A is the tempting misconception: the <em>network</em> is deterministic, but the network is only half the model; ancestral sampling is stochastic by construction, which is what makes it a sampler and not a decoder. Option D overshoots: the runs differ but the distribution they draw from does not. Turn on <code>trails</code> in the explorable to see the divergent paths converge on one spiral.",
+    explain: "Two independent sources of randomness — the initial draw (a fresh <code>torch.randn</code> in <code>p_sample_loop</code>) and the noise re-injected (<code>√β_t · z</code> in <code>p_sample_step</code>) at every one of the 199 non-final steps. Option A is the tempting misconception: the <em>network</em> is deterministic, but the network is only half the model; ancestral sampling is stochastic by construction, which is what makes it a sampler and not a decoder. Option D overshoots: the runs differ but the distribution they draw from does not. Turn on <code>trails</code> in the explorable to see the divergent paths converge on one spiral.",
     src: "modules/09-diffusion/python/src/schedules.py p_sample_step/p_sample_loop lines 121-170; explorables/09-diffusion.html § “What to notice”, bullet 4",
     tryIt: true
   },
@@ -325,12 +326,12 @@ var QUESTIONS = [
     prompt: "What breaks if the two-line <code>if t == 0: return mean</code> guard is deleted?",
     options: [
       "Nothing measurable — <code>β_0</code> is so small that the extra noise vanishes in rounding.",
-      "The returned sample gets a final dose of fresh Gaussian noise laid on top of it, and no later step ever removes it — every generated point comes out permanently speckled.",
+      "The returned sample gets a final dose of fresh Gaussian noise that no later step removes.",
       "The loop never terminates: <code>t == 0</code> is what ends <code>p_sample_loop</code>.",
       "<code>torch.sqrt(beta_t)</code> raises, because <code>betas[0]</code> is clipped to <code>1e-8</code>."
     ],
     answer: 1,
-    explain: "That guard is what makes the last step a <em>pure</em> denoise. Option A is the tempting one and it is quantitatively wrong here: for the cosine schedule at <code>T = 200</code>, <code>β_0 ≈ 2.55e-4</code>, so <code>√β_0 ≈ 0.016</code> — small, but permanent, on data normalised to unit scale. Option C confuses the guard with the loop bound: termination comes from <code>for t in reversed(range(self.timesteps))</code>, nothing else.",
+    explain: "That guard is what makes the last step a <em>pure</em> denoise. Without it, every generated point comes out permanently speckled. Option A is the tempting one and it is quantitatively wrong here: for the cosine schedule at <code>T = 200</code>, <code>β_0 ≈ 2.55e-4</code>, so <code>√β_0 ≈ 0.016</code> — small, but permanent, on data normalised to unit scale. Option C confuses the guard with the loop bound: termination comes from <code>for t in reversed(range(self.timesteps))</code>, nothing else.",
     src: "modules/09-diffusion/python/src/schedules.py lines 134-146 (unused acp_t line and one comment trimmed)"
   },
   {
@@ -392,7 +393,7 @@ function answeredCount(qs, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return "solid — move on";
   if (score >= 6) return "review the flagged topics";
-  return "re-run the module notebook first";
+  return "re-run the module's code first";
 }
 function wrongTopics(qs, answers) {
   var out = [];
@@ -683,5 +684,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

@@ -398,15 +398,15 @@ var KERNELS = [
   { id:'identity', name:'identity', k:[[0,0,0],[0,1,0],[0,0,0]],
     note:'a no-op — the module asserts exactly this' },
   { id:'sobel_x', name:'sobel_x · vertical edges', k:[[-1,0,1],[-2,0,2],[-1,0,1]],
-    note:'left minus right ⇒ vertical boundaries' },
+    note:'right minus left ⇒ vertical boundaries' },
   { id:'sobel_y', name:'sobel_y · horizontal edges', k:[[-1,-2,-1],[0,0,0],[1,2,1]],
-    note:'top minus bottom ⇒ horizontal boundaries' },
+    note:'bottom minus top ⇒ horizontal boundaries' },
   { id:'laplacian', name:'laplacian · all edges', k:[[0,1,0],[1,-4,1],[0,1,0]],
     note:'weights sum to 0 ⇒ flat regions vanish' },
   { id:'blur', name:'gaussian blur 5×5 σ=1.2', k:gaussianKernel(5,1.2),
     note:'all positive, sums to 1 ⇒ a local average' },
   { id:'sharpen', name:'sharpen', k:[[0,-1,0],[-1,5,-1],[0,-1,0]],
-    note:'identity plus a laplacian ⇒ boosts local contrast' },
+    note:'identity minus the laplacian ⇒ boosts local contrast' },
   // Real weights: TinyCNN.conv1.weight[0,0] after train_tiny_cnn(seed=0),
   // modules/08-vision/python/src/cnn.py. 6 epochs, 79.3% on 1,000 FashionMNIST test images (results/cnn.json).
   { id:'learned', name:'learned 5×5 (real CNN filter)', k:[

@@ -16,7 +16,7 @@
 //! The test below FAILS until you implement `applyTopP`. Once it passes, the
 //! same logic lives in the real engine (zig/src/sampler.zig) behind `--top-p`.
 //!
-//! Run:  zig test ex_b_topp.zig
+//! Run, from zig/:  zig test ../exercises/ex_b_topp.zig
 //! Solution:  ../solutions/ex_b_topp.zig
 
 const std = @import("std");

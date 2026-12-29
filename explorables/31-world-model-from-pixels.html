@@ -461,7 +461,7 @@ function drawGrid(t){
   P.forEach((p,i)=>{const x=(p[1]+.5)*s, y=(p[0]+.5)*s; i?gctx.lineTo(x,y):gctx.moveTo(x,y);}); gctx.stroke();
   gctx.fillStyle=css("--goal"); gctx.beginPath(); gctx.arc((A.goal[1]+.5)*s,(A.goal[0]+.5)*s,s*.3,0,7); gctx.fill();
   const p=P[P.length-1]; gctx.fillStyle=css("--agent"); gctx.beginPath(); gctx.arc((p[1]+.5)*s,(p[0]+.5)*s,s*.22,0,7); gctx.fill();
-  $("#s-grid").innerHTML="arena "+(gi+1)+" of 4 · "+A.bfs+" steps by BFS · "+(e.success?"<b>reached</b> in "+e.steps:"<b>missed</b> in 20 steps");
+  $("#s-grid").innerHTML="arena "+(gi+1)+" of 4 · "+A.bfs+" steps by BFS · "+(e.success?"<b>reached</b> in "+e.steps+" steps":"<b>missed</b> in 20 steps");
 }
 function playGrid(){clearInterval(gtimer); let t=0; const e=DATA.grid.episodes[garm][gi];
   gtimer=setInterval(()=>{drawGrid(t); t++; if(t>e.path.length){clearInterval(gtimer); setTimeout(()=>{gi=(gi+1)%4; playGrid();},700);}},160);}

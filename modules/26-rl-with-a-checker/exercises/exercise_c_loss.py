@@ -10,6 +10,7 @@ characters long, one 28. Under GRPO, how much smaller is the push on each
 character of the long one? Under Dr. GRPO?
 
     uv run python ../exercises/exercise_c_loss.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k loss -v
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ def pg_loss(lp, lp_old, adv, mask, length_norm: bool, eps: float = 0.2):
     per_tok = -torch.minimum(ratio * a, ratio.clamp(1 - eps, 1 + eps) * a) * mask
     # TODO(you): length_norm=True: sum each reply's characters and divide by its own length
     # (mask.sum(1)); False: divide every reply's sum by MAX_REPLY. Then average over replies.
-    ...
+    raise NotImplementedError("exercise_c_loss.py: pg_loss is not written yet")
 
 
 def main() -> None:

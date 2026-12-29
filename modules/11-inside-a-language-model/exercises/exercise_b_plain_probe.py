@@ -9,7 +9,7 @@ Predict before you run: is the residual norm at layer 32 closer to 4, 200 or
 1,600? Fill in the ``# TODO(you):`` lines, then:
 
     uv run python ../exercises/exercise_b_plain_probe.py
-    uv run pytest tests/test_solutions.py -k probe -v
+    CHECK=exercises uv run pytest tests/test_solutions.py -k probe -v
 """
 
 from __future__ import annotations
@@ -47,10 +47,11 @@ def last_token_residuals_plain(model, tokenizer, sentences: list[str]) -> np.nda
             # TODO(you): a decoder layer may return a tensor or a tuple whose
             # first item is the hidden state. Append its last-token vector
             # (as float32, on the CPU) to `seen`.
-            ...
+            raise NotImplementedError("exercise_b_plain_probe.py: last_token_residuals_plain is not written yet")
 
         # TODO(you): register `grab` on embed_tokens and on every layer.
         handles = []
+        raise NotImplementedError("exercise_b_plain_probe.py: last_token_residuals_plain is not written yet")  # delete this line once it is
         try:
             model.model(ids)          # the base model: no 49,152-wide head needed
         finally:
@@ -63,7 +64,7 @@ def last_token_residuals_plain(model, tokenizer, sentences: list[str]) -> np.nda
 def plateau_layer(acc: list[float], points: float = 1.0) -> int:
     """First layer whose accuracy is within ``points`` percentage points of the best."""
     # TODO(you): accuracies are fractions (0.883), points are percentage points.
-    raise NotImplementedError
+    raise NotImplementedError("exercise_b_plain_probe.py: plateau_layer is not written yet")
 
 
 def main() -> None:

@@ -167,6 +167,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -190,7 +191,7 @@ const QUESTIONS = [
           "10,000 pulls; 20 seeds. Which ordering of median regret (lowest first) did the module measure?",
     options: [
       "UCB1, then Thompson, then ε-greedy: UCB1 has the best guarantees.",
-      "Thompson (43), then UCB1 (228) and ε-greedy (237), close together.",
+      "Thompson far ahead, then UCB1 and ε-greedy, close together.",
       "ε-greedy, then UCB1, then Thompson: exploring at random is the cheapest.",
       "All three within 10% of each other."
     ],
@@ -218,14 +219,14 @@ const QUESTIONS = [
     text: "Over the last 5,000 pulls, ε-greedy's (ε 0.1) regret rose by 110, and it pulled the best arm 92% of the time. " +
           "Why does its regret keep growing at a steady rate?",
     options: [
-      "It pulls a random arm 10% of the time forever, which costs 0.1 × 0.22 = 0.022 per pull: 110 over 5,000.",
-      "Its estimates of the arms never settle.",
-      "It has locked onto the 0.6 arm by mistake.",
-      "The coins get harder as the game goes on."
+      "It still pulls a random arm 10% of the time, which costs 0.022 a pull.",
+      "Its estimates of the arms never settle, so its choices wander.",
+      "It has locked onto the 0.6 arm by mistake, at 0.1 lost a pull.",
+      "The arms' probabilities drift, so what it has learned goes stale."
     ],
     answer: 0,
     explain: "Once the best arm is known, the only cost left is the forced exploration: 10% of pulls, each losing 0.22 on " +
-             "average. UCB1's regret rose only 47 over the same pulls: its bonus shrinks as it learns.",
+             "average. That is 0.1 × 0.22 = 0.022 per pull, 110 over 5,000. UCB1's regret rose only 47 over the same pulls: its bonus shrinks as it learns.",
     source: "modules/24-reinforcement-learning/README.md §1 · results/bandits.json → egreedy_expected_late_slope"
   },
   /* ── 4 ─────────────────────────────────────────────────── read-code ── */
@@ -240,11 +241,11 @@ const QUESTIONS = [
     options: [
       "It stays fixed, so the arm is never tried again.",
       "It shrinks, since the arm's estimate gets older.",
-      "It grows slowly, like the square root of ln t, so the arm is tried again some day.",
+      "It grows very slowly, so the arm is tried again some day.",
       "It grows like t, so the arm is tried again within a few pulls."
     ],
     answer: 2,
-    explain: "With its count fixed, only ln t moves. No arm is dropped for good, but a clearly worse one is retried " +
+    explain: "With its count fixed, only ln t moves, and the bonus grows like its square root. No arm is dropped for good, but a clearly worse one is retried " +
              "rarely: over 10,000 pulls UCB1 pulled the 0.2 arm 66 times (median) and the 0.6 arm 957 times.",
     source: "modules/24-reinforcement-learning/results/bandits.json → rules.ucb.pulls_per_mean"
   },
@@ -270,14 +271,13 @@ const QUESTIONS = [
     id: "q6", kind: "single", tag: "conceptual", topic: "Starting Q at zero",
     text: "Every move on the grid gives reward −1, and Q starts at 0 in every cell. Why does that help the agent explore?",
     options: [
-      "It makes the learning rate larger.",
+      "It lets the agent learn from moves it has not made yet.",
       "It does not matter; any starting value gives the same run.",
-      "Zero is the true value of every cell.",
-      "A move never tried keeps Q = 0, which beats any tried move (those fall below 0), so the greedy choice seeks untried moves."
+      "Zero is the true value of every cell, so Q starts out right.",
+      "A move never tried keeps Q = 0, above every move already tried."
     ],
     answer: 3,
-    explain: "Starting above the true values (here −1 to −36) is optimism: the agent is disappointed by each move it tries " +
-             "and moves on to others. In all 20 seeds the greedy move ended up a best move in every free cell.",
+    explain: "Starting above the true values (here −1 to −36) is optimism: each move it tries falls below 0 and disappoints the agent, so the greedy choice goes to moves it has not tried. In all 20 seeds the greedy move ended up a best move in every free cell.",
     source: "modules/24-reinforcement-learning/README.md §2 · results/qlearning.json → summary.share_cells_greedy_optimal_min"
   },
   /* ── 7 ─────────────────────────────────────────────────── read-code ── */
@@ -331,11 +331,11 @@ const QUESTIONS = [
     options: [
       "The same: the clip only matters for large networks.",
       "Better: without the clip it learns faster and stays at 500.",
-      "All three reach a 500-step episode early, then collapse: greedy test returns of about 10, 189 and 111.",
-      "None ever reaches a 500-step episode."
+      "All three reach 500 steps early, then collapse.",
+      "None ever reaches a 500-step episode: each update undoes the last."
     ],
     answer: 2,
-    explain: "Without the clip, single updates moved some action probabilities by about half or more; seed 0 ended " +
+    explain: "The final greedy policies hold the pole for about 10, 189 and 111 steps. Without the clip, single updates moved some action probabilities by about half or more; seed 0 ended " +
              "pushing one way, about 10 steps per episode. One rate and three seeds: a demo, not a measurement.",
     source: "modules/24-reinforcement-learning/results/ppo_fast.json, ppo_fast_noclip.json → runs.*.eval_greedy_mean",
     tryIt: { href: "../explorables/24-reinforcement-learning.html", label: "try it — switch runs in panel 5" }
@@ -391,7 +391,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -695,5 +695,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

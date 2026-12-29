@@ -5,7 +5,11 @@ with smolagents' @tool decorator, and hand it to a CodeAgent alongside the
 existing tools. Then ask the agent a question that needs it.
 
 Run:  uv run python ../exercises/exercise_a_unit_tool.py
-Solution: ../../solutions/solution_a_unit_tool.py
+Solution: ../solutions/solution_a_unit_tool.py
+
+Check your work, from python/ (the test imports this file):
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k unit -v
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ def unit_converter(value: float, from_unit: str, to_unit: str) -> str:
     #   - c  -> f : value * 9/5 + 32     ; f  -> c : (value - 32) * 5/9
     # Return a short string like "10 km = 6.21 mi". If the pair is unsupported,
     # return an "Error: ..." string (never raise) so the agent can recover.
-    raise NotImplementedError("implement unit_converter")
+    raise NotImplementedError("exercise_a_unit_tool.py: unit_converter is not written yet")
 
 
 def main():

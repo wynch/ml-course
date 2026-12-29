@@ -3,19 +3,26 @@
 Big language models are planned with **scaling laws**: curves that say how the
 loss falls as you add parameters, data or compute. This module draws such
 curves from scratch, on six small models you train on this Mac, and asks how
-far they can be trusted. It has five sections, each with a figure and the
-numbers beside it:
+far they can be trusted.
+
+**Track 7 · Scale and context** asks: *What does a model gain from more size and
+data, and from examples in its prompt?* This module measures what size and
+data buy, on six small models; module 20 measures what examples in the
+prompt buy, first on a transformer built to fit lines, then on a real
+language model.
+
+This module has five sections, each with a figure and the numbers beside it:
 
 1. **Six char-GPTs**: module 04's model at six widths, from 51k to 3.2M parameters, on the same 4M characters.
 2. **Fit the laws**: the exponent of L(N) at 4M tokens, L(D) for the two largest, and a check of the fitter first.
 3. **Compute-optimal size**: at each compute budget C = 6ND, which size gives the lowest loss?
 4. **Kaplan and Chinchilla**: what the published laws say, and what a toy fit cannot.
-5. **Mixture of experts**: module 04's GPT with its MLP split into experts; total against active parameters, and how a router spreads tokens.
+5. *A side trip:* **Mixture of experts**: module 04's GPT with its MLP split into experts; total against active parameters, and how a router spreads tokens.
 
 Every number in this README comes from a JSON file in [`results/`](results/),
 written by the script that measured it.
 
-This is the first module of track 7, **Why they work**. Next,
+This is the first module of track 7, **Scale and context**. Next,
 [module 20](../20-in-context-learning/README.md) asks how a transformer can
 learn from the examples in its prompt.
 
@@ -29,7 +36,7 @@ and the cost, see which size wins at each budget.
 
 By the end you will be able to:
 
-- count a GPT's non-embedding parameters N by hand, and its training compute C = 6ND;
+- count a GPT's non-embedding parameters N by hand, and its training compute C = 6ND (about six operations per parameter per training token; section 3 explains it);
 - train a family of models with one recipe and read their loss curves on held-out text;
 - fit a power law in log-log space, after checking the fitter on data with a known answer;
 - say what a noise band from two seeds lets you claim, and what it does not;
@@ -37,60 +44,11 @@ By the end you will be able to:
 - state what Kaplan et al. and Chinchilla found, and why they disagreed;
 - say what a mixture of experts is, count its total and active parameters, and write its router and balancing loss.
 
-## Setup
-
-```bash
-cd modules/19-scaling-laws/python
-```
-
-```bash
-uv sync
-```
-
-| Need | Size | Where |
-|---|---|---|
-| Module 04's char-GPT code | 7 KB | copied into `src/char_gpt.py`; no weights needed, every model trains from scratch. Section 5's `src/moe.py` imports module 04's own `model.py` instead |
-| wikitext-103, first 5,000,000 characters | about 12 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `train.py`; reused if modules 11 or 12 already cached a longer slice |
-
-`src/corpus.py` reads wikitext the way modules 11 and 12 do: it opens the
-Parquet file over HTTP and reads row groups until it has the characters it
-needs. Wikitext is CC BY-SA 3.0. A token here is one character. The vocabulary
-is every character seen at least 10 times in the training part (141), plus one
-id for all the rarer ones.
-
-**The laptop guard.** Every script imports `src/common.py` before torch. It sets
-`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
-the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
-past that stops with an error instead of pushing the Mac into swap. Each script
-logs its time and peak memory (process RSS from `getrusage`, and
-`torch.mps.driver_allocated_memory()`, read at each held-out evaluation and
-the largest value kept) into its results file:
-
-| Script | Minutes | Peak RSS | Peak MPS driver |
-|---|---|---|---|
-| `src/train.py --d 32` (two seeds) | 0.40 | 0.61 GB | 1.13 GB |
-| `src/train.py --d 48` (two seeds) | 0.47 | 0.59 GB | 1.18 GB |
-| `src/train.py --d 64` | 0.27 | 0.61 GB | 1.19 GB |
-| `src/train.py --d 96` | 0.33 | 0.62 GB | 1.22 GB |
-| `src/train.py --d 160` | 0.50 | 0.63 GB | 1.10 GB |
-| `src/train.py --d 256` | 0.87 | 0.65 GB | 1.14 GB |
-| `src/fit.py` | 0.01 | 0.32 GB | 0 (CPU only) |
-| `src/frontier.py` | 0.00 | 0.21 GB | 0 (CPU only) |
-| `src/moe.py` (six arms, two seeds) | 11.31 | 0.59 GB | 2.27 GB |
-| `src/moe.py --arms moe8_all` | 2.15 | 0.61 GB | 1.13 GB |
-| `src/moe.py --controls` (35 runs, review) | 30.57 | 0.53 GB | 2.28 GB |
-
-Measured on an Apple M5 with 16 GB, torch 2.14.1. All six sizes train in 2.8
-minutes. An earlier run of the same recipe, from a separate copy of the code on
-torch 2.14.0, gave held-out losses within 0.001 of these at every size.
-
-**MPS against CPU.** After training, each script runs one forward pass on 8
-held-out windows on MPS, then on the CPU. For d 256: max abs difference in
-logits 1.5 × 10⁻⁵ (logits span −8.2 to 11.3), the same loss to the last digit
-printed, the same top-1 character at every position. In
-`results/train_d256.json`, `mps_vs_cpu`; the other sizes are within 2.1 × 10⁻⁵.
-
 ## 1 · Six char-GPTs
+
+The text is the first 5,000,000 characters of wikitext-103, the corpus of
+modules 11 and 12. A token here is one character, from a vocabulary of 141
+characters plus one id for all rarer ones.
 
 The model is module 04's GPT, unchanged: pre-norm blocks, causal attention
 written by hand, an MLP four times as wide, learned positions, and an output
@@ -164,7 +122,7 @@ What the curves show:
 - The two seeds agree closely at 4M tokens (gaps 0.006 and 0.002), less so
   early (0.066 for d 48 at 0.25M).
 
-Text from d 256 at 4M tokens, 160 characters after "The " at temperature 1:
+Text from d 256 at 4M tokens, the start of 160 characters written after "The " at temperature 1:
 `The of staw ted d0 , Binde , Heng , prifuse mading of the Astariels , gen deat Zhay Fady wadden od tos her bages`.
 Word lengths and spaces are right, most words are not; the explorable has a
 sample from every size.
@@ -363,9 +321,19 @@ finished learning. They neither confirm nor test either paper.
   The usual remedy is μP (Yang et al., [Tensor Programs
   V](https://arxiv.org/abs/2203.03466), 2022): a way to scale the
   initialisation and the learning rate of each layer with width so that the
-  best rate stays put as the model grows.
+  best rate stays put as the model grows. Section 5 checks our rate on models of
+  width 128 trained with the same recipe: every arm ends 0.15 to 0.23 nats
+  lower at 10⁻³ than at this module's 3 × 10⁻⁴, so the rate used here is too
+  low for runs this short.
 
 ## 5 · Mixture of experts: total against active parameters
+
+This section is a side trip into architecture: module 20 does not need it,
+and you can come back to it later.
+
+A mixture of experts belongs in a lesson on scaling because it splits "the
+size of the model" in two: the parameters it has, and the parameters each
+token uses.
 
 Sections 1 to 4 count one N per model: every parameter works on every token.
 A **mixture of experts** (MoE) breaks that. It replaces the MLP of a block
@@ -479,10 +447,10 @@ section 1 only reaches between d 160 and d 256 (3.16M, 1.855).
 **Checks added in review.** Two results above looked too good to take on
 trust: every MoE arm beat a dense model three times dense's size, and that
 wider dense model did worse than dense. The review asked whether the
-comparison was fair, with two controls, all in `results/moe_controls.json`:
+comparison was fair, with two controls, both in `results/moe_controls.json`:
 
 - **dense_gated**: 8 experts of width 64, all 8 run, mixed by the router's weights. That is dense's size (0.80M) with the router's gate: each expert's output is multiplied by a weight that depends on the token, a product the plain MLP does not have.
-- **The learning rate.** Section 1's rate, 3 × 10⁻⁴, was never tuned. We ran every arm again at 10⁻³ (seeds 0 and 1), and dense, dense_wide and moe8_bal at four more rates (seed 0).
+- **The learning rate.** Section 1's rate, 3 × 10⁻⁴, was never tuned. We ran every arm again at 10⁻³ (seeds 0 and 1), and dense, dense_wide and moe8_bal at three more rates (seed 0).
 
 | Arm | 3 × 10⁻⁴, 3 seeds | 10⁻³, 2 seeds |
 |---|---|---|
@@ -513,7 +481,7 @@ shrinks as the rate grows: 0.18 nats at 3 × 10⁻⁴, 0.11 at 10⁻³ (means),
 
 **How evenly the router spreads tokens.** Share of the routed slots each
 expert takes over every held-out token, against the fair share 1/E; the
-busiest and the least-used expert over the four layers and both seeds:
+busiest and the least-used expert over the four layers and seeds 0 and 1:
 
 | Arm | Busiest expert | Least-used expert |
 |---|---|---|
@@ -547,10 +515,10 @@ split layer 0 the same way, with the same expert numbers.
 
 **Grades.**
 
-1. **Wrong.** Every MoE arm beat both dense arms, at all three seeds and at both rates. dense_wide did not beat dense at 3 × 10⁻⁴ (2.150 against 2.102), but the review showed that was the rate: at 2 × 10⁻³ it is 0.048 lower. Most of the MoE gain at equal active size comes from the router's gate, not from the extra experts: dense_gated, at dense's size, takes 0.081 of moe8_bal's 0.108 lead at 10⁻³ (0.022 of 0.131 at 3 × 10⁻⁴, inside the seed spread). The control moe8_all, added after the first run, points the same way: it runs all 8 experts and still beats dense_wide.
+1. **Wrong.** Every MoE arm beat both dense arms, at every seed and at both rates. dense_wide did not beat dense at 3 × 10⁻⁴ (2.150 against 2.102), but the review showed that was the rate: at 2 × 10⁻³ it is 0.048 lower. Most of the MoE gain at equal active size comes from the router's gate, not from the extra experts: dense_gated, at dense's size, takes 0.081 of moe8_bal's 0.108 lead at 10⁻³ (0.022 of 0.131 at 3 × 10⁻⁴, inside the seed spread). The control moe8_all, added after the first run, points the same way: it runs all 8 experts and still beats dense_wide.
 2. **Not shown at the recipe's rate, right at 10⁻³.** At 3 × 10⁻⁴, with three seeds, moe32_bal is 0.006 below moe8_bal and moe30s_bal 0.020 below, both inside the seed spread. At 10⁻³ both are about 0.04 below moe8_bal, twice the spread of two seeds.
 3. **Right.** Without the term the busiest expert reached 2.77 × its fair share; with it, all 8 stayed between 0.73 and 1.30 ×.
-4. **Right, and better than predicted:** the term lowered the loss, by 0.019 at 3 × 10⁻⁴ and 0.024 at 10⁻³ (means). At the first rate that is less than the seed spread; at the second, the two seeds of each arm do not overlap.
+4. **Right, and better than predicted:** the term lowered the loss, by 0.019 at 3 × 10⁻⁴ and 0.024 at 10⁻³ (means). At the first rate that is less than the seed spread; at the second, the seeds of the two arms do not overlap.
 5. **Right.** Expert 4 of layer 0 takes 86.9% spaces, 4.5 times their share.
 
 The seed gaps were larger than section 1's, up to 0.045 over three seeds,
@@ -568,6 +536,52 @@ run cannot say. Large dense models already have a gate in every MLP
 (SwiGLU, module 04's table of later changes); a GELU MLP like ours does
 not, which may make the router's gate worth more here than there. One
 length, three seeds: this neither confirms nor refutes the labs' choices.
+
+## Setup
+
+```bash
+cd modules/19-scaling-laws/python
+```
+
+```bash
+uv sync
+```
+
+| Need | Size | Where |
+|---|---|---|
+| Module 04's char-GPT code | 7 KB | copied into `src/char_gpt.py`; no weights needed, every model trains from scratch. Section 5's `src/moe.py` imports module 04's own `model.py` instead |
+| wikitext-103, first 5,000,000 characters | about 12 MB read from a 157 MB file | `~/.cache/huggingface/mlcourse/`, on first run of `train.py`; reused if modules 11 or 12 already cached a longer slice |
+
+`src/corpus.py` reads wikitext the way modules 11 and 12 do: it opens the
+Parquet file over HTTP and reads row groups until it has the characters it
+needs. Wikitext is CC BY-SA 3.0. A token here is one character. The vocabulary
+is every character seen at least 10 times in the training part (141), plus one
+id for all the rarer ones.
+
+How the memory guard is built, the check of MPS against the CPU and an
+earlier run that matched this one are in [lab notes](#lab-notes).
+
+Each script
+logs its time and peak memory (process RSS from `getrusage`, and
+`torch.mps.driver_allocated_memory()`, read at each held-out evaluation and
+the largest value kept) into its results file:
+
+| Script | Minutes | Peak RSS | Peak MPS driver |
+|---|---|---|---|
+| `src/train.py --d 32` (two seeds) | 0.40 | 0.61 GB | 1.13 GB |
+| `src/train.py --d 48` (two seeds) | 0.47 | 0.59 GB | 1.18 GB |
+| `src/train.py --d 64` | 0.27 | 0.61 GB | 1.19 GB |
+| `src/train.py --d 96` | 0.33 | 0.62 GB | 1.22 GB |
+| `src/train.py --d 160` | 0.50 | 0.63 GB | 1.10 GB |
+| `src/train.py --d 256` | 0.87 | 0.65 GB | 1.14 GB |
+| `src/fit.py` | 0.01 | 0.32 GB | 0 (CPU only) |
+| `src/frontier.py` | 0.00 | 0.21 GB | 0 (CPU only) |
+| `src/moe.py` (six arms, two seeds) | 11.31 | 0.59 GB | 2.27 GB |
+| `src/moe.py --arms moe8_all` | 2.15 | 0.61 GB | 1.13 GB |
+| `src/moe.py --controls` (35 runs, review) | 30.57 | 0.53 GB | 2.28 GB |
+
+Measured on an Apple M5 with 16 GB, torch 2.14.1. All six sizes train in 2.8
+minutes.
 
 ## Run it
 
@@ -613,6 +627,10 @@ Skeletons with `# TODO(you):` live in [`exercises/`](exercises/); reference
 solutions are in [`solutions/`](solutions/). Each asks you to predict before
 you run. All four run on the CPU in a second.
 
+Check your work from `python/` with
+`CHECK=exercises uv run pytest tests/test_solutions.py -v`; each file gives its
+own command. Without `CHECK=exercises`, the tests check our solutions.
+
 - **(a) `exercise_a_count.py`**: count N for module 04's block by hand, and the
   compute C = 6ND. The test checks your count against the model for all six
   widths.
@@ -630,7 +648,7 @@ you run. All four run on the CPU in a second.
 uv run pytest
 ```
 
-Twenty-eight tests, under 10 seconds, no training. They check the solutions
+Twenty-eight tests, under 10 seconds, no training. They check our solutions
 against the scripts, the committed results against the laptop budget, the
 seed band and the frontier, the explorable against the results, and, for
 section 5, that the zero-gated experts give the same outputs and gradients
@@ -646,6 +664,12 @@ as a true dispatch, the arms' sizes, and that the dense arm sits on section
 - explain why every budget's winner here is the smallest size that reaches it;
 - state Kaplan's and Chinchilla's compute-optimal answers and one reason they differ;
 - say why an MoE's training compute follows its active parameters, and what top-k routing, shared and fine-grained experts and a balancing term each do.
+
+## Next
+
+[Module 20](../20-in-context-learning/README.md). This module measured what
+more parameters and more data buy, through training. Module 20 asks what
+examples in the prompt buy, with no change to the weights.
 
 ## Links
 
@@ -669,3 +693,25 @@ as a true dispatch, the arms' sizes, and that the dense arm sits on section
 - Wang et al., [Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts](https://arxiv.org/abs/2408.15664) (2024)
 - [LLM architecture explorer](../../explorables/05b-architecture-explorer.html#m=deepseek-v3): every MoE model in the course's database, its experts drawn from its config
 - Merity et al., [Pointer Sentinel Mixture Models](https://arxiv.org/abs/1609.07843) (2016), which introduced wikitext-103
+
+## Lab notes
+
+### The laptop guard
+
+Every script imports `src/common.py` before torch. It sets
+`PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.5` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.4`:
+the Apple GPU may take at most 5.92 GB on this 16 GB Mac, and a run that grows
+past that stops with an error instead of pushing the Mac into swap.
+
+### An earlier run
+
+An earlier run of the same recipe, from a separate copy of the code on
+torch 2.14.0, gave held-out losses within 0.001 of section 1's at every size.
+
+### MPS against CPU
+
+After training, each script runs one forward pass on 8
+held-out windows on MPS, then on the CPU. For d 256: max abs difference in
+logits 1.5 × 10⁻⁵ (logits span −8.2 to 11.3), the same loss to the last digit
+printed, the same top-1 character at every position. In
+`results/train_d256.json`, `mps_vs_cpu`; the other sizes are within 2.1 × 10⁻⁵.

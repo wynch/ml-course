@@ -13,7 +13,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/library.py`: section 4, MeZO against LoRA backprop on SmolLM2-360M-Instruct for SST-2, in chunks
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the rules against autograd; the solutions against `src/`; the results against the budget, each other and the explorable
+- `tests/`: the rules against autograd; the solutions against `src/`; the results against the budget, each other and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

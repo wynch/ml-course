@@ -137,7 +137,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <body>
 <header class="topbar">
   <h1>Quiz · Beyond attention</h1>
-  <span class="pill">Module 18 · Other recipes</span>
+  <span class="pill">Module 18 · Signal and memory</span>
   <span class="spacer"></span>
   <a class="back" href="index.html">← All quizzes</a>
 </header>
@@ -168,6 +168,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -192,13 +193,13 @@ const QUESTIONS = [
           "each one keeps between tokens change?",
     options: [
       "Both grow 16-fold: every model has to remember every token.",
-      "The GPT's grow 16-fold, from 786,432 to 12,582,912; the SSM's stay at 106,400.",
+      "The GPT's grow 16-fold; the SSM overwrites the same floats.",
       "Both stay fixed: the GPT only keeps the last 128 tokens.",
       "The SSM's grow and the GPT's stay fixed, since the SSM has more layers."
     ],
     answer: 1,
     explain: "The KV cache holds a key and a value for every earlier token in every layer: 2 × 3 × 128 = 768 " +
-             "floats, 3,072 B, per token. The SSM overwrites the same 26,600 floats at every step. The cache passes " +
+             "floats, 3,072 B, per token. From 256 to 4,096 tokens it goes from 786,432 to 12,582,912 bytes. The SSM overwrites the same 26,600 floats at every step, so it stays at 106,400 bytes. The cache passes " +
              "the SSM's state after 35 tokens. (The GPT used here has 4,096 learned positions, so it can run that far.)",
     source: "modules/18-beyond-attention/results/decode.json → devices.cpu.*.at · figures/decode.png",
     tryIt: { href: "../explorables/18-beyond-attention.html", label: "try it — drag the token slider in panel 1" }
@@ -214,7 +215,7 @@ const QUESTIONS = [
           "return (1 - z) * n + z * h",
     file: "modules/18-beyond-attention/solutions/solution_a_gru_cell.py",
     options: [
-      "It keeps almost exactly its old value: the new h is 99.9% old h.",
+      "It hardly moves: each new h is 99.9% the old one.",
       "It copies the candidate n, so it follows the input closely.",
       "It is reset to zero, since z near 1 closes the gate.",
       "It doubles, since both terms add up."
@@ -230,13 +231,13 @@ const QUESTIONS = [
     id: "q3", kind: "single", tag: "conceptual", topic: "Fixed recurrence as a convolution",
     text: "The diagonal linear recurrence of section 2 trains as a convolution; the selective one cannot. Why?",
     options: [
-      "In the fixed one, Δ, A, B and C are the same at every step, so the weight on x_{t−k} depends only on k; in the selective one they come from each input, so it depends on the tokens too.",
-      "The fixed one has fewer parameters.",
-      "Convolutions only work on images.",
-      "The selective one is not causal."
+      "The selective one weighs past inputs by the tokens, not only by their age.",
+      "The selective one mixes many decays, and one kernel can hold only one.",
+      "A convolution needs inputs of one fixed length; the selective one takes any.",
+      "The selective one is not causal: its decay reads later tokens."
     ],
     answer: 0,
-    explain: "Unrolled, the fixed recurrence gives y_t = Σ_k K[k] x_{t−k} with K[k] = Σ_n C B Δ exp(k Δ A): one " +
+    explain: "In the fixed one, Δ, A, B and C are the same at every step; in the selective one, Δ, B and C come from each input. Unrolled, the fixed recurrence gives y_t = Σ_k K[k] x_{t−k} with K[k] = Σ_n C B Δ exp(k Δ A): one " +
              "kernel for every position. Once the decay at step t depends on x_t, the weight from s to t depends on " +
              "every token in between, and no single kernel fits. Exercise (c) shows this: the fixed kernel misses the " +
              "selective output by about 1.08, and the best kernel shared by its two sequences, fitted by least squares, " +
@@ -278,12 +279,12 @@ const QUESTIONS = [
     text: "What does the equal-wall-time comparison of section 3 favour, besides the idea behind each model?",
     options: [
       "Nothing: wall time is the fairest possible measure.",
-      "Whichever model has the most parameters.",
-      "Whichever model was trained first.",
-      "Whichever model runs fastest on this machine, which depends on the kernels PyTorch has for Apple's GPU."
+      "Whichever model has the most parameters to train.",
+      "Whichever model keeps the fewest floats between tokens.",
+      "Whichever model runs fastest on this machine."
     ],
     answer: 3,
-    explain: "Steps per second set how much a model sees in 60 s. The GPT's attention runs as a few large matrix " +
+    explain: "Steps per second set how much a model sees in 60 s, and they depend on the kernels PyTorch has for Apple's GPU. The GPT's attention runs as a few large matrix " +
              "products (30.5 ms per step); the SSM's matrix form and small element-wise steps take 119.0 ms. On " +
              "other hardware or with other kernels, the step counts, and maybe the order, could change.",
     source: "modules/18-beyond-attention/README.md §3, “What equal wall time measures”"
@@ -333,14 +334,14 @@ const QUESTIONS = [
     id: "q10", kind: "single", tag: "conceptual", topic: "Why hybrids keep some attention",
     text: "Griffin and Jamba keep a few attention layers among their recurrent ones. Which reason does the module give?",
     options: [
-      "Attention layers train faster on every machine.",
-      "Recurrent layers cannot be trained in parallel.",
-      "Attention layers need no memory at generation time.",
-      "A fixed state is a summary: it holds only what the model chose to keep, while attention can read any earlier token exactly, which copying and recall need."
+      "Attention layers train faster on every machine, so a few speed up the run.",
+      "Recurrent layers cannot be trained in parallel, and attention layers can.",
+      "Attention layers keep nothing between tokens, which saves memory.",
+      "A fixed state is only a summary; attention reads any earlier token exactly."
     ],
     answer: 3,
     explain: "The recurrent layers keep memory flat; the few attention layers give back exact look-up of earlier " +
-             "tokens. Section 2 of the explorable shows the other half: a selective state can choose what to " +
+             "tokens, which copying and recall need. Section 2 of the explorable shows the other half: a selective state can choose what to " +
              "keep, but it still keeps only that.",
     source: "modules/18-beyond-attention/README.md §4, “RWKV, Hyena and hybrids”",
     tryIt: { href: "../explorables/18-beyond-attention.html", label: "try it — panel 2, gate at 0 and at 1" }
@@ -357,7 +358,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -379,7 +380,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -683,5 +684,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>

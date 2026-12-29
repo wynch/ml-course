@@ -13,7 +13,11 @@ answer: RESULT: OK only means the model wrote a Final Answer. Is it right?
 (384400 / 6371 ≈ 60.3.)
 
 Run:  uv run python ../exercises/exercise_b_break_fix.py
-Solution: ../../solutions/solution_b_break_fix.py
+Solution: ../solutions/solution_b_break_fix.py
+
+The test sees only that your rule is there; the run above shows whether it works:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -k rule -v
 """
 
 from __future__ import annotations

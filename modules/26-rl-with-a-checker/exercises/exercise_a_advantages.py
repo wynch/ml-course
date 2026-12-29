@@ -5,6 +5,7 @@ Predict first: one problem, 8 replies, only the first is right
 under each rule? And the 7 wrong ones?
 
     uv run python ../exercises/exercise_a_advantages.py
+    CHECK=exercises uv run pytest tests/test_solutions.py -k advantages -v
 """
 
 from __future__ import annotations
@@ -15,19 +16,19 @@ import torch
 def adv_group(r: torch.Tensor) -> torch.Tensor:
     """GRPO: (r - group mean) / (group std + 1e-4); r is (problems, G); std with n - 1, torch's default."""
     # TODO(you): subtract each row's mean, divide by each row's std (torch's default, n - 1) + 1e-4.
-    ...
+    raise NotImplementedError("exercise_a_advantages.py: adv_group is not written yet")
 
 
 def adv_no_std(r: torch.Tensor) -> torch.Tensor:
     """Dr. GRPO: r - group mean."""
     # TODO(you): subtract each row's mean.
-    ...
+    raise NotImplementedError("exercise_a_advantages.py: adv_no_std is not written yet")
 
 
 def adv_loo(r: torch.Tensor) -> torch.Tensor:
     """RLOO: r_i - mean of the other G - 1 rewards."""
     # TODO(you): from each reward, subtract the mean of the other G - 1 rewards in its row.
-    ...
+    raise NotImplementedError("exercise_a_advantages.py: adv_loo is not written yet")
 
 
 def main() -> None:

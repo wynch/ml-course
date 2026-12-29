@@ -1,10 +1,17 @@
 """The reference solutions against the module's code, and the models' two forms.
 
 Everything here runs on the CPU with small random models, in a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
 """
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
 from pathlib import Path
 
@@ -12,7 +19,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (MPS guard before torch)
 import torch  # noqa: E402
@@ -20,9 +30,15 @@ import torch  # noqa: E402
 import models  # noqa: E402
 
 
+def load(name: str):
+    """Import e.g. solution_a_gru_cell, or exercise_a_gru_cell when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
+
+
 # ----------------------------------------------------------------- (a) GRU
 def test_gru_cell_matches_nn_gru():
-    import solution_a_gru_cell as sol
+    sol = load("a_gru_cell")
 
     torch.manual_seed(0)
     gru = torch.nn.GRU(16, 32, batch_first=True)
@@ -33,7 +49,7 @@ def test_gru_cell_matches_nn_gru():
 
 
 def test_gru_cell_matches_module_gru_layer():
-    import solution_a_gru_cell as sol
+    sol = load("a_gru_cell")
 
     torch.manual_seed(1)
     m = models.GRULM(65, hidden=24, n_layer=1).eval()
@@ -44,8 +60,8 @@ def test_gru_cell_matches_module_gru_layer():
 
 
 # ---------------------------------------------------------------- (b) scan
-def test_selective_loop_matches_matrix_form():
-    import solution_b_scan as sol
+def test_scan_loop_matches_matrix_form():
+    sol = load("b_scan")
 
     torch.manual_seed(0)
     block = models.SelectiveBlock(32, n_head=4)
@@ -59,7 +75,7 @@ def test_selective_loop_matches_matrix_form():
 
 # -------------------------------------------------------------- (c) kernel
 def test_lti_kernel_and_conv_match_block():
-    import solution_c_lti_kernel as sol
+    sol = load("c_lti_kernel")
 
     torch.manual_seed(0)
     block = models.LTIBlock(16)
@@ -128,8 +144,9 @@ def test_state_sizes():
 
 # ----------------------------------------------------------------- (d) window
 def test_window_solution_matches_script():
-    import solution_d_window as sol
     import window
+
+    sol = load("d_window")
 
     for T, w in ((8, 3), (40, 8), (40, None), (40, 64)):
         assert torch.equal(sol.window_mask(T, w), window.window_mask(T, w))
@@ -141,7 +158,7 @@ def test_window_solution_matches_script():
 def test_window_kv_share_from_records():
     import json
 
-    import solution_d_window as sol
+    sol = load("d_window")
 
     gemma = json.loads((sol.RECORDS / "gemma-3-27b.json").read_text())
     ink = json.loads((sol.RECORDS / "inkling-2-small.json").read_text())

@@ -1,14 +1,25 @@
-"""The task, the checkers and the reference solutions, against src/. CPU only, a few seconds."""
+"""The task, the checkers and the reference solutions, against src/. CPU only, a few seconds.
+
+The tests import solutions/ by default. Set CHECK=exercises to import your
+files from exercises/ instead:
+
+    CHECK=exercises uv run pytest tests/test_solutions.py -v
+"""
 
 from __future__ import annotations
 
+import importlib
 import json
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python" / "src"))
-sys.path.insert(0, str(ROOT / "solutions"))
+CHECK = os.environ.get("CHECK", "solutions")
+if CHECK not in ("solutions", "exercises"):
+    raise ValueError("CHECK must be 'solutions' or 'exercises'")
+sys.path.insert(0, str(ROOT / CHECK))
 
 import common  # noqa: E402,F401  (laptop guard before torch)
 import numpy as np  # noqa: E402
@@ -18,6 +29,12 @@ import torch  # noqa: E402
 import library  # noqa: E402
 import rl  # noqa: E402
 import task  # noqa: E402
+
+
+def load(name: str):
+    """Import e.g. solution_a_advantages, or exercise_a_advantages when CHECK=exercises."""
+    prefix = "solution" if CHECK == "solutions" else "exercise"
+    return importlib.import_module(f"{prefix}_{name}")
 
 
 # ------------------------------------------------------------------ the task
@@ -59,7 +76,7 @@ def test_library_checker():
 
 # ---------------------------------------------------------- (a) advantages
 def test_advantages_match_src():
-    import solution_a_advantages as sol
+    sol = load("a_advantages")
 
     r = (torch.rand(50, 8, generator=torch.Generator().manual_seed(0)) < 0.6).float()
     assert torch.allclose(sol.adv_group(r), rl.adv_group(r))
@@ -73,7 +90,7 @@ def test_advantages_match_src():
 
 # ----------------------------------------------------------- (b) pass@k
 def test_pass_at_k_matches_src_and_results():
-    import solution_b_pass_at_k as sol
+    sol = load("b_pass_at_k")
 
     for n, c, k in [(128, 0, 1), (128, 5, 1), (128, 5, 64), (128, 127, 2), (16, 3, 16), (16, 0, 16)]:
         assert sol.pass_at_k(n, c, k) == pytest.approx(task.pass_at_k(n, c, k))
@@ -86,7 +103,7 @@ def test_pass_at_k_matches_src_and_results():
 
 # ----------------------------------------------------------------- (c) loss
 def test_loss_matches_src():
-    import solution_c_loss as sol
+    sol = load("c_loss")
 
     g = torch.Generator().manual_seed(1)
     N, T = 16, task.MAX_REPLY

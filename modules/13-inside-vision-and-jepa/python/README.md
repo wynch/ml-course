@@ -14,7 +14,7 @@ overview one level up: [`../README.md`](../README.md).
 - `src/jepa_probe.py`: section 4, position, neighbour and path-length probes on the frozen encoder
 - `src/figures.py`: redraws every figure from `../results/*.json`
 - `src/export_explorable.py`: writes the explorable's data block from `../results/*.json`
-- `tests/`: the solutions against the scripts; the results against the budget, the earlier measurement and the explorable
+- `tests/`: the solutions against the scripts; the results against the budget, the earlier measurement and the explorable. `CHECK=exercises` checks your files in `../exercises/` instead of the solutions
 
 ## Quickstart
 

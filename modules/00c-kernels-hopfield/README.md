@@ -60,7 +60,7 @@ prettier, and a *different* kernel.
 
 **One solver, three kernels.** The same projected-gradient code, the same data;
 only `K` changes. The linear panel needs a soft margin to have an answer at all
-and still gets 50% — every point becomes a support vector.
+and still gets 50% — nearly every point becomes a support vector.
 
 ![Linear, quadratic and RBF decision boundaries](figures/kernel_boundaries.png)
 
@@ -81,10 +81,23 @@ towards it as N grows, which the right-hand panel plots directly.
 
 ![Measured Hopfield capacity versus the 0.138 threshold](figures/hopfield_capacity.png)
 
+**Guess first.** With 100 neurons, this network starts to fail somewhere
+between 14 and 20 patterns. Swap its update rule for a softmax, the one
+attention uses. How many patterns can 100 neurons recall now: 30, 300 or
+10,000? Pick one.
+
 **The bridge.** One softmax step retrieves a 35%-destroyed letter, and the bar
 chart under it *is* an attention row. Underneath: how far each rule scales.
 
 ![Modern Hopfield retrieval as one attention step](figures/attention_hopfield.png)
+
+A load of α = 100 is 10,000 patterns in 100 neurons, and the softmax still
+recalls them; part 4 says why.
+
+**Guess first.** Fit a polynomial of each degree from 1 to 80 to the same 20
+noisy points, and measure its error against the true curve. Which does best:
+degree 3; degree 19, the first that can pass through all 20 points; or degree
+80? Pick one.
 
 **And the curve that broke the textbook.** Bias² and variance trade off as
 advertised — up to the point where the model has as many parameters as it has
@@ -93,6 +106,9 @@ training points. There the error explodes, and then falls again.
 ![Bias-variance decomposition and the underfit/fit/overfit picture](figures/bias_variance.png)
 
 ![The double-descent curve](figures/double_descent.png)
+
+Degree 3 wins. The second descent is real, but here it bottoms out well above
+the first; part 5 says when it can go lower.
 
 ## Part 1 — the widest gap
 
@@ -129,7 +145,9 @@ could be deleted and the boundary would not move by a float.
 appearance of x in the whole problem, including in the prediction
 `f(z) = Σᵢ αᵢyᵢ⟨xᵢ, z⟩ + b`. Hold that thought for part 2.
 
-A third reason the margin matters today: train a linear classifier with
+*An aside — skip it on a first read; it names optimizers that
+[module 14](../14-how-training-finds-a-solution/README.md) covers.* A third
+reason the margin matters today: train a linear classifier with
 logistic loss by plain gradient descent on separable data, never mention a
 margin, and its direction drifts, slowly, to the max-margin direction (Soudry et
 al., 2018; their model has no offset b, or treats it as one more weight). For a
@@ -226,7 +244,7 @@ wanted to, which is exactly the point of never needing it.
 The linear panel is the control. The rings are not linearly separable, so the
 *hard*-margin dual has no finite optimum at all; with a box constraint C = 1 it
 returns a soft-margin answer of **50.0% accuracy with 118 of 120 points as
-support vectors**. When everything is a support vector, nothing was learned.
+support vectors**. When nearly everything is a support vector, nothing was learned.
 The script still prints `2/√(Σαᵢ) = 0.1854` for this row, but that is not a
 margin: the identity `‖w‖² = Σαᵢ` holds only at a hard-margin optimum.
 
@@ -322,7 +340,7 @@ layer is doing associative retrieval**: each token's query pulls a weighted blen
 sitting in its context window, once per token, on every forward pass. Module 04's
 attention heatmap and the softmax bars in the bridge figure are the same object.
 
-β is the temperature and it decides what kind of memory you have. At `βN = 1`
+β is an inverse temperature and it decides what kind of memory you have. At `βN = 1`
 the softmax is nearly flat and the "retrieved" pattern is a blur of all five
 letters — a metastable mixture. At `βN = 16` one weight is **0.894** and the
 letter comes back exactly, **in a single step**, where the classical net needed
@@ -522,13 +540,10 @@ gradient descent from zero lands on least squares; for deep networks the
 implicit bias is of the same kind but is not an ℓ₂ norm (see part 1's note on
 the margin).
 
-## What's next
+## Next
 
-Track 0 ends here. Continue with [module 01](../01-autograd/README.md), which
-replaces every closed-form solution in this track with a gradient, and then
-[module 02](../02-neural-networks/README.md), where the training curves you were
-just warned about start appearing for real. If you want the attention side first,
-[module 04](../04-attention-transformer/README.md) picks up part 4 directly.
+Track 0 ends here. Continue with [module 04](../04-attention-transformer/README.md),
+which picks up part 4 directly.
 
 ## Sources
 

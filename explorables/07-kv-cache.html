@@ -329,15 +329,15 @@ row 0 of <code>blocks.0.attn.qkv.weight</code> being quantized.</p>
   <p class="src">Real file sizes: 2,479,104 B → 634,480 B = 3.91×. Perplexity and logit error from the
   module's <code>figures/results.json</code>. Honest caveat carried over from the module: this engine
   <i>dequantizes</i> at load and runs the identical f32 compute path, so decode speed is unchanged
-  (~490 tok/s either way). The win here is bytes on disk and in RAM, at essentially zero quality cost.
+  (~490 tok/s either way). The win here is bytes on disk (in RAM it is f32 again), at essentially zero quality cost.
   Real engines also win speed, but only on large memory-bandwidth-bound models with true int8 kernels.</p>
 </div>
 
 <div class="notice panel">
   <p class="cap" style="margin-bottom:2px">What to notice</p>
   <ul>
-    <li>Slide <b>context n</b> to 128 and play. The left grid paints one thin row per step and stops
-    growing in cost; the right grid keeps re-darkening the <i>same</i> early cells. Row 0's key is
+    <li>Slide <b>context n</b> to 128 and play. The left grid paints one thin row per step, one cell
+    longer than the last; the right grid keeps recomputing the <i>same</i> early cells, which turn yellow. Row 0's key is
     recomputed n times for no reason at all.</li>
     <li>The two totals are exact closed forms, not estimates: cache-on lands on
     <b>n(n+1)/2</b> cells and cache-off on <b>n(n+1)(n+2)/6</b>. At n = 128 that is 8,256 versus

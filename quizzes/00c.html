@@ -161,8 +161,8 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
 <footer>
   <p class="paths">module → <a href="../modules/00c-kernels-hopfield/README.md">../modules/00c-kernels-hopfield/README.md</a>
     · explorable → <a href="../explorables/00c-double-descent.html">../explorables/00c-double-descent.html</a></p>
-  <p>Next in the course: <a href="../modules/01-autograd/README.md">module 01</a> —
-    autograd from scratch, where Track 0 ends.
+  <p>Next in the course: <a href="../modules/04-attention-transformer/README.md">module 04</a> —
+    attention and the transformer. Track 0 ends here.
     Recommended alongside this track: Anil Ananthaswamy, <i>Why Machines Learn</i> (Dutton, 2024) —
     the chapters on support vector machines and the kernel trick, on Hopfield networks and
     associative memory, and the closing discussion of double descent.</p>
@@ -189,6 +189,7 @@ pre.snippet{font-family:var(--mono);font-size:.8rem;line-height:1.5;background:v
     <span class="score"><span id="sc-score">0</span><span class="of"> / 10</span></span>
     <span class="msg" id="sc-msg">Nothing answered yet.</span>
     <button id="sc-reset">Reset quiz</button>
+    <a href="review.html">Due today</a>
   </div>
 </div>
 
@@ -213,12 +214,12 @@ const QUESTIONS = [
           "boundary by a float. Which statement is the <i>reason</i> those 21 must be zero?",
     options: [
       "Projected gradient ascent drives most coordinates to zero on its way to the optimum — the sparsity comes from the solver.",
-      "Complementary slackness: <code>αᵢ·[yᵢ(wᵀxᵢ+b) − 1] = 0</code>, and a point strictly outside the margin makes the bracket positive, so its <code>αᵢ</code> has nowhere to go but zero.",
+      "Complementary slackness: <code>αᵢ·[yᵢ(wᵀxᵢ+b) − 1] = 0</code>, and strictly outside the margin the bracket is positive.",
       "The constraint <code>Σᵢ αᵢyᵢ = 0</code> forces the multipliers to cancel in pairs, and 24 is even, so most of them annihilate.",
       "Points inside the margin are clipped away by the projection onto <code>α ≥ 0</code>, which zeroes every multiplier that would have gone negative."
     ],
     answer: 1,
-    explain: "Sparsity is a property of the KKT conditions, not of the optimiser — which is why " +
+    explain: "If the bracket is positive, <code>αᵢ</code> can only be zero. Sparsity is a property of the KKT conditions, not of the optimiser — which is why " +
              "<code>sklearn.svm.SVC(kernel=\"linear\", C=1e6)</code> picks the <i>same three points</i> " +
              "from a completely different algorithm (SMO), the check in " +
              "<code>tests/test_svm.py::test_matches_sklearn_on_the_blobs</code>. Option A is the " +
@@ -236,7 +237,7 @@ const QUESTIONS = [
     options: [
       "4 / 4 / 4 — the rings are symmetric, so every kernel needs the same four points.",
       "120 / 3 / 40 — the linear fit uses everything, and the RBF's infinite feature space needs a third of the data.",
-      "118 / 4 / 13 — the linear fit turns almost every point into a support vector, the quadratic needs four, the RBF thirteen.",
+      "118 / 4 / 13 — the linear fit leans on nearly every point, and the quadratic needs the fewest.",
       "118 / 13 / 4 — the RBF is the tightest of the three because its bumps are local."
     ],
     answer: 2,
@@ -244,7 +245,7 @@ const QUESTIONS = [
              "0.1854 is <code>2/√Σα</code>, not a margin, since C = 1 makes the fit soft), " +
              "<code>poly acc 1.0000 SVs 4 margin 1.2224</code>, <code>rbf acc 1.0000 SVs 13 " +
              "margin 0.3755</code>. The linear row is the control and it fails twice over: 50% " +
-             "accuracy — a coin flip — with 118 of 120 points carrying a vote. When everything is " +
+             "accuracy — a coin flip — with 118 of 120 points carrying a vote. When nearly everything is " +
              "a support vector, nothing was learned. Option D swaps the last two: the RBF's " +
              "locality costs it support vectors, it does not save them.",
     source: "modules/00c-kernels-hopfield/python/scripts/kernel_lift.py — compare_kernels() · figures/kernel_boundaries.png · README part 2"
@@ -305,13 +306,13 @@ const QUESTIONS = [
       "Replacing <code>rng.permutation(n)</code> with <code>range(n)</code> — a fixed visiting order lets the state cycle instead of settling.",
       "Deleting <code>if not changed: break</code> — without the early exit the extra sweeps keep flipping neurons and the energy climbs back up.",
       "Raising <code>sweeps</code> from 8 to 80 — more sweeps give the state more chances to climb out of the valley it found.",
-      "Hoisting <code>h = W @ s</code> out of the inner loop and indexing <code>h[i]</code> — the update becomes synchronous, and a synchronous net can oscillate between two states forever instead of descending."
+      "Hoisting <code>h = W @ s</code> out of the inner loop and indexing <code>h[i]</code> — every neuron then updates from the same old state."
     ],
     answer: 3,
     explain: "The proof is <code>ΔE = −Δsᵢ·(Ws)ᵢ</code> for <i>one</i> flip, and it needs " +
              "<code>(Ws)ᵢ</code> evaluated at the state as it is right now — which is exactly what " +
              "<code>W[i] @ s</code> inside the loop does. Update everything at once and two neurons " +
-             "can each move downhill with respect to the old state while moving the pair uphill. " +
+             "can each move downhill with respect to the old state while moving the pair uphill: a synchronous net can oscillate between two states forever. " +
              "Option A is the tempting one: a deterministic order is perfectly monotone too — the " +
              "module randomises to sample trajectories fairly, not for correctness — and B and C " +
              "cannot raise the energy because no individual accepted flip ever does.",
@@ -340,15 +341,15 @@ const QUESTIONS = [
           "against <span class=\"mono\">softmax(QKᵀ/√d)·V</span>, with the stored patterns as the " +
           "rows of X. <b>Which reading is the module's?</b>",
     options: [
-      "The probe ξ is the query; the stored patterns X are <i>both</i> the keys (inside the softmax) and the values (the Xᵀ in front of it); β plays the part of 1/√d.",
+      "The probe ξ is the query; X supplies the keys and also the values, one row per stored pattern; β plays the part of 1/√d.",
       "The probe ξ is the value being written; X supplies the queries, one per stored pattern; β is the layer's learning rate.",
       "The probe ξ is the key being looked up; X supplies queries and values; β counts the attention heads.",
       "X supplies queries and keys, ξ is the value; β is a temperature that only has meaning in the classical sign-update limit."
     ],
     answer: 0,
-    explain: "Keys and values are the <i>same</i> matrix here, which is the whole content of the " +
+    explain: "Keys (inside the softmax) and values (the Xᵀ in front of it) are the <i>same</i> matrix here, which is the whole content of the " +
              "analogy: a softmax over similarities to stored items, then a weighted sum of those " +
-             "same items. β is the temperature that decides what kind of memory you have — at " +
+             "same items. β is the inverse temperature that decides what kind of memory you have — at " +
              "<span class=\"mono\">βN = 1</span> the weights are nearly flat (0.142 / 0.221 / 0.259 " +
              "/ 0.167 / 0.212) and you retrieve a blur of all five letters; at " +
              "<span class=\"mono\">βN = 16</span> one weight is <b>0.894</b> and the letter comes " +
@@ -363,12 +364,12 @@ const QUESTIONS = [
           "numbers before you look.",
     options: [
       "Monotone rise — 18 &lt; 19 &lt; 20 — because every extra coefficient is one more thing to overfit with.",
-      "A single spike at 19, lower on <i>both</i> sides: about 4.4e+06 at degree 18, 1.1e+12 at degree 19, 5.6e+07 at degree 20.",
+      "A spike at 19 — as many parameters as data points — and lower on either side.",
       "Flat across all three: training error is already zero, so nothing changes.",
       "A spike at 20 — the first degree with strictly more parameters than data points."
     ],
     answer: 1,
-    explain: "p = degree + 1, so degree 19 is the degree with exactly 20 coefficients for 20 " +
+    explain: "The readout shows about 4.4e+06 at degree 18, 1.1e+12 at degree 19, 5.6e+07 at degree 20. p = degree + 1, so degree 19 is the degree with exactly 20 coefficients for 20 " +
              "training points: one interpolant, no freedom for <code>pinv</code> to pick a " +
              "well-behaved one, and ‖β‖₂ hits 1.26e+06. Option D is the near-miss and it is off by " +
              "one: degree 20 is where slack <i>begins</i>, and the error has already fallen four " +
@@ -386,14 +387,14 @@ const QUESTIONS = [
       "Nothing visible — the two maps differ only by a rotation about the vertical axis.",
       "The rings stop separating: <span class=\"mono\">(aᵀb)²</span> is not a valid kernel for concentric data, which is why the module draws the paraboloid instead.",
       "The classes swap sides of the plane, because squaring the coordinates flips the sign of the decision function.",
-      "The original coordinates are gone — the rings land on a cone — and the cut is no longer the horizontal ceiling <span class=\"mono\">‖x‖² = 2.382</span> but the module's own tilted plane <span class=\"mono\">w = (−1.2030, +0.1131, −1.0677), b = +2.8000</span>."
+      "The original coordinates are gone: the rings land on a cone, and the cut is a tilted plane, no longer a horizontal ceiling."
     ],
     answer: 3,
     explain: "They are two <i>different</i> kernels that both happen to work. The paraboloid keeps " +
              "x₁ and x₂ and adds a height, so a horizontal cut does the job — the module puts it at " +
              "‖x‖² = 2.3824, halfway between the inner ring's largest radius² (1.6747) and the " +
              "outer ring's smallest (3.0901). The quadratic map throws the coordinates away and is " +
-             "the one hiding inside <span class=\"mono\">(aᵀb)²</span>; pulled back to 2D its plane " +
+             "the one hiding inside <span class=\"mono\">(aᵀb)²</span>; its cut is the module's own plane, <span class=\"mono\">w = (−1.2030, +0.1131, −1.0677), b = +2.8000</span>, and pulled back to 2D that plane " +
              "is the ellipse with semi-axes 1.503 and 1.648 — near-circular but tilted, because the " +
              "sampled rings are not exactly symmetric. (1.526 and 1.619 are only where it crosses " +
              "the axes; the x₁x₂ term turns the ellipse about 25°.)",
@@ -432,7 +433,7 @@ const QUESTIONS = [
     options: [
       "It does not change the answer — <code>pinv</code> returns the same <i>function</i> in any basis; Legendre is purely about conditioning.",
       "Because Legendre polynomials are orthogonal, the design matrix is orthogonal too, so <code>pinv</code> collapses to a transpose and the fit becomes exact.",
-      "“Smallest ‖β‖” is a statement about the <i>coefficients</i>, so re-expressing the same family of interpolants in another basis changes which one is smallest — and therefore changes the fitted curve. (Raw monomials are also catastrophically ill-conditioned past degree ~15.)",
+      "“Smallest ‖β‖” is about the <i>coefficients</i>: in another basis a different one of the exact interpolants is the smallest, and the fitted curve changes.",
       "Because raw powers would move the interpolation threshold away from p = n, so the spike would no longer land on degree 19."
     ],
     answer: 2,
@@ -441,7 +442,7 @@ const QUESTIONS = [
              "note: switching from Legendre to raw monomials changes both the conditioning and the " +
              "answer. Option A is the trap — it would be right for the <i>underparameterised</i> " +
              "least-squares fit, where the minimiser is unique and basis-independent, and it stops " +
-             "being right the moment there are infinitely many exact interpolants to choose between.",
+             "being right the moment there are infinitely many exact interpolants to choose between. Raw monomials are also catastrophically ill-conditioned past degree ~15.",
     source: "modules/00c-kernels-hopfield/python/src/kernelmem/polyreg.py:18-22,30-44 · README part 5 'the honest note'"
   }
 ];
@@ -456,7 +457,7 @@ function gradeSingle(q, ans) { return typeof ans === "number" && ans === q.answe
 function gradeMulti(q, ans) { return Array.isArray(ans) && sameSet(ans, q.answer); }
 function gradeNumeric(q, ans) {
   const v = typeof ans === "number" ? ans : parseFloat(String(ans).replace(/[\s,_]/g, ""));
-  return isFinite(v) && Math.abs(v - q.answer) <= q.tol;
+  return isFinite(v) && Math.abs(v - q.answer) <= q.tol + 1e-9;
 }
 function gradeQuestion(q, ans) {
   if (ans === undefined || ans === null) return false;
@@ -478,7 +479,7 @@ function scoreAll(questions, answers) {
 function verdictFor(score, total) {
   if (score >= 9) return { cls: "ok", text: "solid — move on" };
   if (score >= 6) return { cls: "no", text: "review the flagged topics" };
-  return { cls: "no", text: "re-run the module notebook first" };
+  return { cls: "no", text: "re-run the module's code first" };
 }
 /* answer-key balance: how often each option position is the correct single-choice answer */
 function keyBalance(questions) {
@@ -782,5 +783,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
 })();
 </script>
+<script src="review.js"></script>
 <!-- built for ml-course quizzes v1 -->
 </html>
