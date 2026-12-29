@@ -47,14 +47,29 @@ git -C deploy fetch --quiet origin
 git -C deploy checkout --quiet main
 
 if [ -n "$(git status --porcelain -- course)" ]; then
-  echo "deploy: warning: course/ has uncommitted changes; they will be published" >&2
+  echo "deploy: warning: course/ has uncommitted changes; they will not be published" >&2
 fi
 
 copy() {
-  # Ignored files (venvs, model weights, build output) stay out; deploy/ carries
-  # the same .gitignore files, so git there would skip them anyway.
-  rsync -a --delete --exclude .git --exclude-from=course/.gitignore course/ deploy/
+  # Exactly the committed files, taken from git. rsync with --exclude-from cannot
+  # stand in for git here: it reads .gitignore patterns its own way, and on
+  # 2026-12-30 that left 38 tracked files out of the public copy.
+  # Ignored files already in deploy/ (caches, training outputs) are left alone.
+  local gone differ
+  git archive --format=tar HEAD course | tar -x --strip-components 1 -C deploy
+  gone="$(comm -13 <(course_files) <(git -C deploy ls-files | sort))"
+  [ -z "$gone" ] || echo "$gone" | tr '\n' '\0' | xargs -0 git -C deploy rm --quiet --
   git -C deploy add -A
+  differ="$(comm -3 <(course_files) <(git -C deploy ls-files | sort))"
+  if [ -n "$differ" ]; then
+    echo "deploy: refusing: the public copy does not hold the same files as course/:" >&2
+    echo "$differ" | head -20 >&2
+    exit 1
+  fi
+}
+
+course_files() {
+  git ls-tree -r --name-only HEAD course | sed 's#^course/##' | sort
 }
 
 report() {

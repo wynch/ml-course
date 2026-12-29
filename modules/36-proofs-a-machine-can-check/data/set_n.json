@@ -1,0 +1,346 @@
+{
+ "what": "Set N, the blueprint: the levels of the Natural Number Game, worlds Addition, Multiplication, Power and Advanced Addition, taken whole",
+ "source": {
+  "repo": "https://github.com/leanprover-community/NNG4",
+  "commit": "e32d568da864ea82931023609f6f9fff833e7db5",
+  "licence": "Apache-2.0"
+ },
+ "files": [
+  "Game/Levels/Addition/",
+  "Game/Levels/Multiplication/",
+  "Game/Levels/Power/",
+  "Game/Levels/AdvAddition/",
+  "Game/MyNat/"
+ ],
+ "ours": "MyNat is written in core Lean in data/mynat.lean. The game states add_zero, add_succ, mul_zero, mul_succ, pow_zero and pow_succ as axioms about opaque functions; here the functions are defined by recursion and the six facts are theorems proved by rfl. 'deps' lists the earlier lemmas our reference proof cites: the edges of the blueprint graph.",
+ "dropped": [
+  {
+   "what": "Power world, level 10: (a + 1) ^ (n + 3) + (b + 1) ^ (n + 3) ≠ (c + 1) ^ (n + 3)",
+   "why": "this is Fermat's last theorem; the game closes it with a magic tactic that proves anything, and we have no proof in core Lean"
+  }
+ ],
+ "lemmas": [
+  {
+   "id": "N01",
+   "name": "zero_add",
+   "world": "Addition",
+   "level": 1,
+   "binders": "(n : MyNat)",
+   "statement": "0 + n = n",
+   "deps": []
+  },
+  {
+   "id": "N02",
+   "name": "succ_add",
+   "world": "Addition",
+   "level": 2,
+   "binders": "(a b : MyNat)",
+   "statement": "succ a + b = succ (a + b)",
+   "deps": []
+  },
+  {
+   "id": "N03",
+   "name": "add_comm",
+   "world": "Addition",
+   "level": 3,
+   "binders": "(a b : MyNat)",
+   "statement": "a + b = b + a",
+   "deps": [
+    "zero_add",
+    "succ_add"
+   ]
+  },
+  {
+   "id": "N04",
+   "name": "add_assoc",
+   "world": "Addition",
+   "level": 4,
+   "binders": "(a b c : MyNat)",
+   "statement": "a + b + c = a + (b + c)",
+   "deps": []
+  },
+  {
+   "id": "N05",
+   "name": "add_right_comm",
+   "world": "Addition",
+   "level": 5,
+   "binders": "(a b c : MyNat)",
+   "statement": "a + b + c = a + c + b",
+   "deps": [
+    "add_comm",
+    "add_assoc"
+   ]
+  },
+  {
+   "id": "N06",
+   "name": "mul_one",
+   "world": "Multiplication",
+   "level": 1,
+   "binders": "(m : MyNat)",
+   "statement": "m * 1 = m",
+   "deps": [
+    "zero_add"
+   ]
+  },
+  {
+   "id": "N07",
+   "name": "zero_mul",
+   "world": "Multiplication",
+   "level": 2,
+   "binders": "(m : MyNat)",
+   "statement": "0 * m = 0",
+   "deps": []
+  },
+  {
+   "id": "N08",
+   "name": "succ_mul",
+   "world": "Multiplication",
+   "level": 3,
+   "binders": "(a b : MyNat)",
+   "statement": "succ a * b = a * b + b",
+   "deps": [
+    "add_right_comm"
+   ]
+  },
+  {
+   "id": "N09",
+   "name": "mul_comm",
+   "world": "Multiplication",
+   "level": 4,
+   "binders": "(a b : MyNat)",
+   "statement": "a * b = b * a",
+   "deps": [
+    "zero_mul",
+    "succ_mul"
+   ]
+  },
+  {
+   "id": "N10",
+   "name": "one_mul",
+   "world": "Multiplication",
+   "level": 5,
+   "binders": "(m : MyNat)",
+   "statement": "1 * m = m",
+   "deps": [
+    "mul_one",
+    "mul_comm"
+   ]
+  },
+  {
+   "id": "N11",
+   "name": "two_mul",
+   "world": "Multiplication",
+   "level": 6,
+   "binders": "(m : MyNat)",
+   "statement": "2 * m = m + m",
+   "deps": [
+    "succ_mul",
+    "one_mul"
+   ]
+  },
+  {
+   "id": "N12",
+   "name": "mul_add",
+   "world": "Multiplication",
+   "level": 7,
+   "binders": "(a b c : MyNat)",
+   "statement": "a * (b + c) = a * b + a * c",
+   "deps": [
+    "add_assoc"
+   ]
+  },
+  {
+   "id": "N13",
+   "name": "add_mul",
+   "world": "Multiplication",
+   "level": 8,
+   "binders": "(a b c : MyNat)",
+   "statement": "(a + b) * c = a * c + b * c",
+   "deps": [
+    "mul_comm",
+    "mul_add"
+   ]
+  },
+  {
+   "id": "N14",
+   "name": "mul_assoc",
+   "world": "Multiplication",
+   "level": 9,
+   "binders": "(a b c : MyNat)",
+   "statement": "a * b * c = a * (b * c)",
+   "deps": [
+    "mul_add"
+   ]
+  },
+  {
+   "id": "N15",
+   "name": "zero_pow_zero",
+   "world": "Power",
+   "level": 1,
+   "binders": "",
+   "statement": "(0 : MyNat) ^ 0 = 1",
+   "deps": []
+  },
+  {
+   "id": "N16",
+   "name": "zero_pow_succ",
+   "world": "Power",
+   "level": 2,
+   "binders": "(m : MyNat)",
+   "statement": "(0 : MyNat) ^ (succ m) = 0",
+   "deps": []
+  },
+  {
+   "id": "N17",
+   "name": "pow_one",
+   "world": "Power",
+   "level": 3,
+   "binders": "(a : MyNat)",
+   "statement": "a ^ 1 = a",
+   "deps": [
+    "one_mul"
+   ]
+  },
+  {
+   "id": "N18",
+   "name": "one_pow",
+   "world": "Power",
+   "level": 4,
+   "binders": "(m : MyNat)",
+   "statement": "(1 : MyNat) ^ m = 1",
+   "deps": [
+    "mul_one"
+   ]
+  },
+  {
+   "id": "N19",
+   "name": "pow_two",
+   "world": "Power",
+   "level": 5,
+   "binders": "(a : MyNat)",
+   "statement": "a ^ 2 = a * a",
+   "deps": [
+    "pow_one"
+   ]
+  },
+  {
+   "id": "N20",
+   "name": "pow_add",
+   "world": "Power",
+   "level": 6,
+   "binders": "(a m n : MyNat)",
+   "statement": "a ^ (m + n) = a ^ m * a ^ n",
+   "deps": [
+    "mul_one",
+    "mul_assoc"
+   ]
+  },
+  {
+   "id": "N21",
+   "name": "mul_pow",
+   "world": "Power",
+   "level": 7,
+   "binders": "(a b n : MyNat)",
+   "statement": "(a * b) ^ n = a ^ n * b ^ n",
+   "deps": [
+    "mul_one",
+    "mul_comm",
+    "mul_assoc"
+   ]
+  },
+  {
+   "id": "N22",
+   "name": "pow_pow",
+   "world": "Power",
+   "level": 8,
+   "binders": "(a m n : MyNat)",
+   "statement": "(a ^ m) ^ n = a ^ (m * n)",
+   "deps": [
+    "pow_add"
+   ]
+  },
+  {
+   "id": "N23",
+   "name": "add_sq",
+   "world": "Power",
+   "level": 9,
+   "binders": "(a b : MyNat)",
+   "statement": "(a + b) ^ 2 = a ^ 2 + b ^ 2 + 2 * a * b",
+   "deps": [
+    "add_comm",
+    "add_assoc",
+    "mul_comm",
+    "two_mul",
+    "mul_add",
+    "add_mul",
+    "pow_two"
+   ]
+  },
+  {
+   "id": "N24",
+   "name": "add_right_cancel",
+   "world": "Advanced Addition",
+   "level": 1,
+   "binders": "(a b n : MyNat)",
+   "statement": "a + n = b + n → a = b",
+   "deps": []
+  },
+  {
+   "id": "N25",
+   "name": "add_left_cancel",
+   "world": "Advanced Addition",
+   "level": 2,
+   "binders": "(a b n : MyNat)",
+   "statement": "n + a = n + b → a = b",
+   "deps": [
+    "add_comm",
+    "add_right_cancel"
+   ]
+  },
+  {
+   "id": "N26",
+   "name": "add_left_eq_self",
+   "world": "Advanced Addition",
+   "level": 3,
+   "binders": "(x y : MyNat)",
+   "statement": "x + y = y → x = 0",
+   "deps": [
+    "zero_add",
+    "add_right_cancel"
+   ]
+  },
+  {
+   "id": "N27",
+   "name": "add_right_eq_self",
+   "world": "Advanced Addition",
+   "level": 4,
+   "binders": "(x y : MyNat)",
+   "statement": "x + y = x → y = 0",
+   "deps": [
+    "add_comm",
+    "add_left_eq_self"
+   ]
+  },
+  {
+   "id": "N28",
+   "name": "add_right_eq_zero",
+   "world": "Advanced Addition",
+   "level": 5,
+   "binders": "(a b : MyNat)",
+   "statement": "a + b = 0 → a = 0",
+   "deps": []
+  },
+  {
+   "id": "N29",
+   "name": "add_left_eq_zero",
+   "world": "Advanced Addition",
+   "level": 6,
+   "binders": "(a b : MyNat)",
+   "statement": "a + b = 0 → b = 0",
+   "deps": [
+    "add_comm",
+    "add_right_eq_zero"
+   ]
+  }
+ ]
+}
