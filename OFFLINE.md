@@ -37,7 +37,10 @@ Then disconnect from the network and serve it:
 python3 -m http.server 8000 --directory reader
 ```
 
-Open <http://localhost:8000>. Progress and quiz answers stay in the browser.
+Open <http://localhost:8000>. The first visit saves every file, which takes a
+few minutes on the public site. The label in the top bar gives the share saved
+so far; wait for "Offline ready" before you go offline. Progress and quiz
+answers stay in the browser.
 **Export JSON**, in the top-right progress menu, moves the lessons you marked
 complete and your answers to the short quizzes inside lessons to another
 device. Your answers to the 40 quizzes and the "Due today" list do not move.

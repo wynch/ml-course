@@ -361,7 +361,6 @@
   }
 
   function topbar() {
-    const ready = "serviceWorker" in navigator;
     return `<header class="topbar">
       <button class="nav-toggle" type="button" aria-label="Toggle course navigation"><span></span><span></span><span></span></button>
       <div class="search-wrap">
@@ -370,7 +369,7 @@
         <input id="course-search" placeholder="Search concepts, commands, exercises…" autocomplete="off">
         <div class="search-results" hidden></div>
       </div>
-      <div class="offline-status ${navigator.onLine ? "" : "is-offline"}"><i></i><span>${navigator.onLine ? (ready ? "Offline ready" : "Reader mode") : "Working offline"}</span></div>
+      ${offlineStatus()}
       ${installPrompt ? '<button class="install-button" type="button">Install</button>' : ""}
       ${languageSwitch()}
       <details class="progress-menu"><summary aria-label="Progress options">${progress.completed.length}/${DATA.modules.length}</summary>
@@ -522,6 +521,12 @@
     return caches.open(names[0]);
   }
 
+  // The addresses a cache holds. A page reloaded on a lesson is saved with the
+  // route after its "#"; it is the same file.
+  async function savedUrls(cache) {
+    return new Set(cache ? (await cache.keys()).map((request) => request.url.split("#")[0]) : []);
+  }
+
   async function offlineManifest() {
     const response = await fetch(`${BASE}offline-assets.json`, { cache: "no-cache" });
     const manifest = await response.json();
@@ -537,7 +542,7 @@
   async function offlineCounts() {
     const manifest = await offlineManifest();
     const cache = await readerCache();
-    const saved = new Set(cache ? (await cache.keys()).map((request) => request.url) : []);
+    const saved = await savedUrls(cache);
     const has = (path) => saved.has(absolute(path));
     // Groups tagged with a language hold that language's files; the reader
     // counts and saves its own language's group on top of the shared ones.
@@ -599,6 +604,43 @@
     }
   }
 
+  // The label in the top bar. A first visit saves thousands of files and takes
+  // minutes, so it gives the share this device holds until every file is there.
+  const STATUS_EVERY_MS = 4000;
+  let savedShare = null; // whole percent; null until the first count
+  let listedFiles = null;
+  let noWorker = false;
+  let statusTimer = 0;
+
+  function offlineStatus() {
+    const online = navigator.onLine;
+    if (online && canUpdate && !noWorker && savedShare === null) return '<div class="offline-status"></div>';
+    const label = !online ? "Working offline"
+      : !canUpdate || noWorker ? "Reader mode"
+        : savedShare === 100 ? "Offline ready" : `Saved for offline: ${savedShare}%`;
+    const waiting = !online || (label !== "Reader mode" && savedShare !== 100);
+    return `<div class="offline-status ${waiting ? "is-offline" : ""}"><i></i><span>${label}</span></div>`;
+  }
+
+  async function refreshOfflineStatus() {
+    clearTimeout(statusTimer);
+    if (!canUpdate) return;
+    try {
+      listedFiles ||= (await offlineManifest()).groups.filter((group) => !group.lang || group.lang === LANG)
+        .flatMap((group) => group.urls).map(absolute);
+      const saved = await savedUrls(await readerCache());
+      savedShare = Math.floor(listedFiles.filter((url) => saved.has(url)).length / Math.max(1, listedFiles.length) * 100);
+    } catch { /* offline before the list was saved: the label says so already */ }
+    const bar = document.querySelector(".offline-status");
+    if (bar) bar.outerHTML = offlineStatus();
+    if (savedShare === 100 || noWorker) return;
+    const reg = await registration();
+    if (saving || savingLanguage || (reg && (reg.installing || reg.waiting))) {
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(refreshOfflineStatus, STATUS_EVERY_MS);
+    }
+  }
+
   function noteOffline(text) {
     saveNote = text;
     const note = document.querySelector("[data-offline-note]");
@@ -640,7 +682,7 @@
       const manifest = await offlineManifest();
       const cache = await readerCache();
       if (!cache) return;
-      const saved = new Set((await cache.keys()).map((request) => request.url));
+      const saved = await savedUrls(cache);
       const missing = manifest.groups.filter((group) => group.lang === LANG)
         .flatMap((group) => group.urls).filter((path) => !saved.has(absolute(path)));
       if (missing.length) {
@@ -649,6 +691,7 @@
       }
     } catch { /* offline, or no cache yet: the next start tries again */ } finally {
       savingLanguage = false;
+      refreshOfflineStatus();
     }
   }
 
@@ -677,6 +720,7 @@
       const current = document.querySelector("[data-offline-save]");
       if (current) current.textContent = "Save for offline";
       showOfflineCounts();
+      refreshOfflineStatus();
     }
   }
 
@@ -967,6 +1011,7 @@
 
     navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE }).then((reg) => {
       skipWaiting(reg.waiting);
+      refreshOfflineStatus();
       const check = () => {
         if (Date.now() - lastCheck >= CHECK_THROTTLE_MS) updateRegistration(reg);
       };
@@ -984,7 +1029,11 @@
           if (installing.state === "installed" || installing.state === "activated") askVersion(installing).then(onNewVersion);
         });
       });
-    }).catch(() => {});
+    }).catch(() => {
+      // No worker, or offline with one already at work.
+      noWorker = navigator.onLine && !navigator.serviceWorker.controller;
+      refreshOfflineStatus();
+    });
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController) return;
       askVersion(navigator.serviceWorker.controller).then(onNewVersion);
@@ -993,7 +1042,9 @@
     // resumes without navigating, so this is how it learns of a new version.
     // Not gated on hadController: a first install posts this page's own build.
     navigator.serviceWorker.addEventListener("message", (event) => {
-      if (event.data && event.data.type === "ACTIVATED") onNewVersion(event.data.version || null);
+      if (!event.data || event.data.type !== "ACTIVATED") return;
+      onNewVersion(event.data.version || null);
+      refreshOfflineStatus();
     });
   }
 

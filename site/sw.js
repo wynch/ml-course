@@ -38,23 +38,28 @@ async function offlineShell(url) {
   return local || (await caches.match(HOME)) || Response.error();
 }
 
-async function warm(urls) {
+async function warm(urls, again = true) {
   const cache = await caches.open(CACHE);
   const queue = [...new Set(urls)];
+  const failed = [];
   for (let start = 0; start < queue.length; start += BATCH) {
     let full = false;
     await Promise.all(queue.slice(start, start + BATCH).map(async (url) => {
       try {
         const response = await fetch(url, { cache: "reload" });
         if (response.ok) await cache.put(url, response);
+        else failed.push(url);
       } catch (error) {
         // One optional asset must not prevent the rest of the reader installing.
         if (error && error.name === "QuotaExceededError") full = true;
+        else failed.push(url);
       }
     }));
     // Out of room: what is saved stays saved; the rest stays online-only.
     if (full) return;
   }
+  // Among thousands of files a server refuses one now and then: one more try.
+  if (again && failed.length) await warm(failed, false);
 }
 
 async function fetchAndStore(request, init) {
@@ -92,7 +97,7 @@ self.addEventListener("install", (event) => {
       const response = await fetch("./offline-assets.json", { cache: "no-cache" });
       if (response.ok) {
         const cache = await caches.open(CACHE);
-        const saved = new Set((await cache.keys()).map((request) => request.url));
+        const saved = new Set((await cache.keys()).map((request) => request.url.split("#")[0]));
         await warm(assetList(await response.json())
           .map((path) => new URL(path, self.location).href)
           .filter((url) => !saved.has(url)));
